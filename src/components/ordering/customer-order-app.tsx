@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, CheckCircle2, Clock, ChevronRight, RotateCcw, ShieldCheck, Sparkles, Type, Utensils, Contrast } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Clock, ChevronRight, RotateCcw, ShieldCheck, Type, Utensils, Contrast } from "lucide-react";
 import type { ChannelMenu, MenuProduct } from "@/server/services/menu";
 import { calculateOrder } from "@/lib/order-calc";
 import { formatMoney } from "@/lib/money";
@@ -12,7 +12,8 @@ import { ProductCard } from "@/components/ui/product-card";
 import { CartRow } from "@/components/ui/cart-row";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useToast } from "@/components/ui/client";
-import { ChefMascot, TruckMascot, IngredientMascot, ConfettiBurst } from "@/components/kiosk/mascots";
+import { IngredientMascot, ConfettiBurst } from "@/components/kiosk/mascots";
+import { KioskWelcomeScene } from "@/components/kiosk/welcome-scene";
 
 export type PlaceOrderResult =
   | { ok: true; data: { orderNumber: string; publicToken: string; status: string; totalPaise: number } }
@@ -267,60 +268,13 @@ export function CustomerOrderApp({
 
       {/* STEP 1: Welcome (kiosk) */}
       {step === "welcome" ? (
-        <div className="relative flex flex-1 flex-col items-center justify-center overflow-hidden bg-gradient-to-b from-brand-950 via-brand-900 to-brand-950 px-6 text-center text-white ft-welcome-burst">
-          {/* Decorative floating gradients */}
-          <div className="pointer-events-none absolute -top-40 size-[700px] rounded-full bg-emerald-500/10 blur-[120px] ft-float" style={{ animationDelay: "0s" }} />
-          <div className="pointer-events-none absolute -bottom-40 size-[700px] rounded-full bg-accent-500/6 blur-[120px] ft-float" style={{ animationDelay: "1.5s" }} />
-          <div className="pointer-events-none absolute top-1/3 left-10 size-[400px] rounded-full bg-brand-600/10 blur-[100px] ft-float" style={{ animationDelay: "3s" }} />
-
-          <div className="relative z-10 flex max-w-xl flex-col items-center gap-6 ft-reveal">
-            {/* Mascot lineup on welcome */}
-            <div className="flex items-end gap-4 mt-4 mb-2">
-              <ChefMascot className="chef-wave" />
-              <TruckMascot className="truck-bounce" />
-            </div>
-
-            <span className="inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-4 py-1.5 text-sm font-semibold tracking-wide text-emerald-300 ft-shimmer">
-              <Sparkles className="size-4" /> Freshly prepared on the truck
-            </span>
-
-            <div className="space-y-2">
-              <h1 className="text-4xl font-black tracking-tight sm:text-6xl font-[family-name:var(--font-display)]">
-                {welcomeMessage || `Welcome to ${businessName}`}
-              </h1>
-              <p className="text-lg text-brand-200 sm:text-xl max-w-md">
-                Order directly from our kitchen and skip the queue.
-              </p>
-            </div>
-
-            <button
-              onClick={() => setStep("menu")}
-              className="group relative flex w-full max-w-md items-center justify-center gap-3 rounded-3xl bg-accent-500 py-6 text-2xl font-bold text-white shadow-2xl shadow-accent-500/40 ft-press transition-all hover:bg-accent-600 hover:shadow-accent-500/50 active:scale-98 ft-cart-pop"
-            >
-              <span>Tap to Start Order</span>
-              <ChevronRight className="size-7 transition-transform group-hover:translate-x-1" />
-            </button>
-
-            <div className="grid grid-cols-3 gap-3 pt-6 text-xs text-brand-200/90 sm:text-sm">
-              <div className="flex flex-col items-center gap-1.5 rounded-2xl border border-white/10 bg-white/5 p-3 text-center">
-                <span className="flex size-7 items-center justify-center rounded-full bg-emerald-500/20 font-bold text-emerald-300">1</span>
-                <span className="font-medium">Browse menu</span>
-              </div>
-              <div className="flex flex-col items-center gap-1.5 rounded-2xl border border-white/10 bg-white/5 p-3 text-center">
-                <span className="flex size-7 items-center justify-center rounded-full bg-emerald-500/20 font-bold text-emerald-300">2</span>
-                <span className="font-medium">Customize meal</span>
-              </div>
-              <div className="flex flex-col items-center gap-1.5 rounded-2xl border border-white/10 bg-white/5 p-3 text-center">
-                <span className="flex size-7 items-center justify-center rounded-full bg-emerald-500/20 font-bold text-emerald-300">3</span>
-                <span className="font-medium">Pick up with #</span>
-              </div>
-            </div>
-
-            <p className="text-xs text-brand-300/70 max-w-md">
-              {pickupInstructions || "Pay at the counter · Collect your fresh food when your order number is called"}
-            </p>
-          </div>
-        </div>
+        <KioskWelcomeScene
+          businessName={businessName}
+          welcomeMessage={welcomeMessage}
+          pickupInstructions={pickupInstructions}
+          onStartOrder={() => setStep("menu")}
+          mode={mode}
+        />
       ) : null}
 
       {/* STEP 2: Menu */}

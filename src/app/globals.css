@@ -459,6 +459,50 @@ dialog::backdrop {
   100% { transform: translate(var(--tx), var(--ty)) scale(0) rotate(360deg); opacity: 0; }
 }
 
+/* ------------------------------------------------------------
+   Kiosk welcome scene animations (reference-inspired)
+   ------------------------------------------------------------ */
+
+/* Gentle float for food characters */
+@keyframes float-char {
+  0%, 100% { transform: translateY(0) rotate(var(--start-rot)); }
+  33% { transform: translateY(-12px) rotate(calc(var(--start-rot) + 3deg)); }
+  66% { transform: translateY(-4px) rotate(calc(var(--start-rot) - 2deg)); }
+}
+
+/* Gentle drift for ingredient accents */
+@keyframes float-accent {
+  0%, 100% { transform: translate(0, 0) rotate(0deg); opacity: 0.6; }
+  50% { transform: translate(10px, -10px) rotate(180deg); opacity: 0.9; }
+}
+
+/* Cloud drift (very slow, subtle) */
+@keyframes ft-cloud-drift {
+  0%, 100% { transform: translateX(0) scale(var(--cloud-scale)); }
+  50% { transform: translateX(15px) scale(calc(var(--cloud-scale) * 1.03)); }
+}
+.cloud-drift {
+  animation: ft-cloud-drift 8s var(--ft-ease-in) infinite;
+}
+
+/* Text entrance — scale + fade for headline */
+@keyframes ft-headline-reveal {
+  0% { opacity: 0; transform: scale(0.92) translateY(10px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+.ft-headline-reveal {
+  animation: ft-headline-reveal 0.8s var(--ft-ease-out) both;
+}
+
+/* Button gentle pulse for idle state */
+@keyframes ft-idle-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.4); }
+  70% { box-shadow: 0 0 0 14px rgba(245, 158, 11, 0); }
+}
+.ft-idle-pulse {
+  animation: ft-idle-pulse 2.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
 /* Thermal receipt printing */
 @media print {
   @page {
