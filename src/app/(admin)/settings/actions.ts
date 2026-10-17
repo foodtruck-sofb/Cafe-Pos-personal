@@ -1,0 +1,44 @@
+"use server";
+
+import { z } from "zod";
+import { db } from "@/server/db/client";
+import { action } from "@/server/actions/safe-action";
+import { updateSettings } from "@/server/services/business";
+
+export const SaveSettingsInput = z.object({
+  displayName: z.string().trim().min(2).max(100),
+  legalName: z.string().trim().max(120).nullish(),
+  taxRegistrationNumber: z.string().trim().max(60).nullish(),
+  addressLine: z.string().trim().max(200).nullish(),
+  city: z.string().trim().max(100).nullish(),
+  state: z.string().trim().max(100).nullish(),
+  postalCode: z.string().trim().max(20).nullish(),
+  phone: z.string().trim().max(30).nullish(),
+  email: z.string().trim().email().nullish(),
+  brandColor: z.string().trim().regex(/^#[0-9a-f]{6}$/i).default("#1d4a3a"),
+  timezone: z.string().default("Asia/Kolkata"),
+  currency: z.string().default("INR"),
+  pricesIncludeTax: z.boolean().default(true),
+  orderNumberPrefix: z.string().trim().max(10).default("T"),
+  invoicePrefix: z.string().trim().max(10).default("INV-"),
+  receiptHeader: z.string().trim().max(300).nullish(),
+  receiptFooter: z.string().trim().max(300).nullish(),
+  receiptShowTaxBreakdown: z.boolean().default(true),
+  defaultPrepMinutes: z.number().int().min(1).max(120).default(10),
+  kdsWarnMinutes: z.number().int().min(1).max(120).default(10),
+  kdsCriticalMinutes: z.number().int().min(2).max(240).default(20),
+  allowNegativeStock: z.boolean().default(true),
+  roundingMode: z.enum(["none", "nearest_rupee"]).default("nearest_rupee"),
+  refundApprovalThresholdPaise: z.number().int().min(0).default(50000),
+});
+
+export const saveSettingsAction = action(
+  {
+    schema: SaveSettingsInput,
+    permission: "settings.manage",
+    revalidate: ["/settings", "/dashboard"],
+  },
+  async (input, actor) => {
+    return updateSettings(db, actor, input);
+  },
+);

@@ -1,0 +1,122 @@
+import { sql } from "drizzle-orm";
+import { boolean, check, date, index, integer, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { businessRef, createdAt, id, locations, trucks, ts, users } from "./core";
+
+export const staffProfiles = pgTable("staff_profiles", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  jobTitle: text("job_title"),
+  payType: text("pay_type").$type<"hourly" | "daily" | "monthly">().notNull().default("hourly"),
+  /** Hourly or daily rate in paise; monthly salaries are tracked as expenses. */
+  payRatePaise: integer("pay_rate_paise").notNull().default(0),
+  overtimeAfterMinutes: integer("overtime_after_minutes"),
+  overtimeMultiplierBps: integer("overtime_multiplier_bps").notNull().default(10000),
+  emergencyContact: text("emergency_contact"),
+  joinedOn: date("joined_on"),
+  notes: text("notes"),
+});
+
+export const shiftSchedules = pgTable(
+  "shift_schedules",
+  {
+    id: id(),
+    businessId: businessRef(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id),
+    truckId: uuid("truck_id").references(() => trucks.id),
+    locationId: uuid("location_id").references(() => locations.id),
+    startsAt: ts("starts_at").notNull(),
+    endsAt: ts("ends_at").notNull(),
+    role: text("role"),
+    notes: text("notes"),
+    status: text("status").$type<"scheduled" | "cancelled">().notNull().default("scheduled"),
+    createdBy: uuid("created_by").references(() => users.id),
+    createdAt: createdAt(),
+  },
+  (t) => [check("shift_window_ck", sql`${t.endsAt} > ${t.startsAt}`), index("shift_user_idx").on(t.userId, t.startsAt)],
+);
+
+export const attendance = pgTable(
+  "attendance",
+  {
+    id: id(),
+    businessId: businessRef(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id),
+    shiftId: uuid("shift_id").references(() => shiftSchedules.id),
+    clockInAt: ts("clock_in_at").notNull(),
+    clockOutAt: ts("clock_out_at"),
+    breakMinutes: integer("break_minutes").notNull().default(0),
+    source: text("source").$type<"self" | "manager">().notNull().default("self"),
+    status: text("status").$type<"open" | "submitted" | "approved" | "rejected">().notNull().default("open"),
+    approvedBy: uuid("approved_by").references(() => users.id),
+    notes: text("notes"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("attendance_open_uq").on(t.userId).where(sql`${t.clockOutAt} is null`),
+    index("attendance_user_idx").on(t.userId, t.clockInAt),
+  ],
+);
+
+export const customers = pgTable(
+  "customers",
+  {
+    id: id(),
+    businessId: businessRef(),
+    name: text("name"),
+    phone: text("phone"),
+    email: text("email"),
+    birthday: date("birthday"),
+    marketingConsent: boolean("marketing_consent").notNull().default(false),
+    consentAt: ts("consent_at"),
+    consentSource: text("consent_source"),
+    unsubscribedAt: ts("unsubscribed_at"),
+    referralCode: text("referral_code"),
+    referredBy: uuid("referred_by"),
+    pointsBalance: integer("points_balance").notNull().default(0),
+    notes: text("notes"),
+    anonymizedAt: ts("anonymized_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("customers_phone_uq").on(t.businessId, t.phone).where(sql`${t.phone} is not null`),
+    uniqueIndex("customers_referral_uq").on(t.referralCode).where(sql`${t.referralCode} is not null`),
+    check("customer_points_ck", sql`${t.pointsBalance} >= 0`),
+  ],
+);
+
+export const loyaltyLedger = pgTable(
+  "loyalty_ledger",
+  {
+    id: id(),
+    customerId: uuid("customer_id")
+      .notNull()
+      .references(() => customers.id),
+    orderId: uuid("order_id"),
+    points: integer("points").notNull(),
+    reason: text("reason").$type<"earn" | "redeem" | "reversal" | "adjustment" | "referral">().notNull(),
+    idempotencyKey: text("idempotency_key").notNull(),
+    actorId: uuid("actor_id").references(() => users.id),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("loyalty_idem_uq").on(t.idempotencyKey)],
+);
+
+export const feedback = pgTable(
+  "feedback",
+  {
+    id: id(),
+    businessId: businessRef(),
+    orderId: uuid("order_id"),
+    customerId: uuid("customer_id").references(() => customers.id),
+    rating: integer("rating").notNull(),
+    comment: text("comment"),
+    source: text("source").notNull().default("qr"),
+    createdAt: createdAt(),
+  },
+  (t) => [check("feedback_rating_ck", sql`${t.rating} between 1 and 5`)],
+);

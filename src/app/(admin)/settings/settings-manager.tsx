@@ -1,0 +1,533 @@
+"use client";
+
+import { useState } from "react";
+import {
+  Building2,
+  Clock,
+  Palette,
+  Percent,
+  Receipt,
+  Save,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card, CardBody, CardHeader } from "@/components/ui/layout";
+import { useAction, useToast } from "@/components/ui/client";
+import { saveSettingsAction } from "./actions";
+
+export type SettingsData = {
+  displayName: string;
+  legalName: string | null;
+  taxRegistrationNumber: string | null;
+  addressLine: string | null;
+  city: string | null;
+  state: string | null;
+  postalCode: string | null;
+  phone: string | null;
+  email: string | null;
+  brandColor: string;
+  timezone: string;
+  currency: string;
+  pricesIncludeTax: boolean;
+  orderNumberPrefix: string;
+  invoicePrefix: string;
+  receiptHeader: string | null;
+  receiptFooter: string | null;
+  receiptShowTaxBreakdown: boolean;
+  defaultPrepMinutes: number;
+  kdsWarnMinutes: number;
+  kdsCriticalMinutes: number;
+  allowNegativeStock: boolean;
+  roundingMode: "none" | "nearest_rupee";
+  refundApprovalThresholdPaise: number;
+};
+
+export function SettingsManager({
+  settings,
+  canManage,
+}: {
+  settings: SettingsData;
+  canManage: boolean;
+}) {
+  const toast = useToast();
+
+  const [displayName, setDisplayName] = useState(settings.displayName);
+  const [legalName, setLegalName] = useState(settings.legalName || "");
+  const [taxReg, setTaxReg] = useState(settings.taxRegistrationNumber || "");
+  const [addressLine, setAddressLine] = useState(settings.addressLine || "");
+  const [city, setCity] = useState(settings.city || "");
+  const [state, setState] = useState(settings.state || "");
+  const [postalCode, setPostalCode] = useState(settings.postalCode || "");
+  const [phone, setPhone] = useState(settings.phone || "");
+  const [email, setEmail] = useState(settings.email || "");
+  const [brandColor, setBrandColor] = useState(settings.brandColor);
+  const [timezone, setTimezone] = useState(settings.timezone);
+  const [currency, setCurrency] = useState(settings.currency);
+
+  const [pricesIncludeTax, setPricesIncludeTax] = useState(settings.pricesIncludeTax);
+  const [roundingMode, setRoundingMode] = useState<"none" | "nearest_rupee">(settings.roundingMode);
+
+  const [orderNumberPrefix, setOrderNumberPrefix] = useState(settings.orderNumberPrefix);
+  const [invoicePrefix, setInvoicePrefix] = useState(settings.invoicePrefix);
+  const [receiptHeader, setReceiptHeader] = useState(settings.receiptHeader || "");
+  const [receiptFooter, setReceiptFooter] = useState(settings.receiptFooter || "");
+  const [receiptShowTaxBreakdown, setReceiptShowTaxBreakdown] = useState(settings.receiptShowTaxBreakdown);
+
+  const [defaultPrepMinutes, setDefaultPrepMinutes] = useState(settings.defaultPrepMinutes);
+  const [kdsWarnMinutes, setKdsWarnMinutes] = useState(settings.kdsWarnMinutes);
+  const [kdsCriticalMinutes, setKdsCriticalMinutes] = useState(settings.kdsCriticalMinutes);
+  const [allowNegativeStock, setAllowNegativeStock] = useState(settings.allowNegativeStock);
+  const [refundApprovalRs, setRefundApprovalRs] = useState(
+    (settings.refundApprovalThresholdPaise / 100).toString(),
+  );
+
+  const { run: runSave, pending: saving } = useAction(saveSettingsAction, {
+    onSuccess: () => {
+      toast({ tone: "success", message: "Business operational settings saved successfully." });
+    },
+  });
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!displayName.trim()) return;
+
+    runSave({
+      displayName: displayName.trim(),
+      legalName: legalName.trim() || null,
+      taxRegistrationNumber: taxReg.trim() || null,
+      addressLine: addressLine.trim() || null,
+      city: city.trim() || null,
+      state: state.trim() || null,
+      postalCode: postalCode.trim() || null,
+      phone: phone.trim() || null,
+      email: email.trim() || null,
+      brandColor,
+      timezone,
+      currency,
+      pricesIncludeTax,
+      orderNumberPrefix: orderNumberPrefix.trim() || "T",
+      invoicePrefix: invoicePrefix.trim() || "INV-",
+      receiptHeader: receiptHeader.trim() || null,
+      receiptFooter: receiptFooter.trim() || null,
+      receiptShowTaxBreakdown,
+      defaultPrepMinutes: Number(defaultPrepMinutes) || 10,
+      kdsWarnMinutes: Number(kdsWarnMinutes) || 10,
+      kdsCriticalMinutes: Number(kdsCriticalMinutes) || 20,
+      allowNegativeStock,
+      roundingMode,
+      refundApprovalThresholdPaise: Math.round((parseFloat(refundApprovalRs) || 0) * 100),
+    });
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-6 max-w-5xl">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-ink">Business & Operations Settings</h1>
+          <p className="text-sm text-muted">
+            Configure legal identity, branding, GST tax settings, receipts, KDS thresholds, and operational rules.
+          </p>
+        </div>
+
+        {canManage && (
+          <Button type="submit" variant="primary" disabled={saving}>
+            <Save className={`h-4 w-4 mr-1.5 ${saving ? "animate-spin" : ""}`} />
+            {saving ? "Saving Changes..." : "Save Settings"}
+          </Button>
+        )}
+      </div>
+
+      {/* SECTION 1: PROFILE & LEGAL */}
+      <Card>
+        <CardHeader
+          title={
+            <div className="flex items-center gap-2">
+              <Building2 className="h-5 w-5 text-brand-700" />
+              <span>Business Profile & Legal Details</span>
+            </div>
+          }
+          description="Your trade name, legal entity name, FSSAI / GSTIN registration, and contact information."
+        />
+        <CardBody className="space-y-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="block text-xs font-semibold text-ink uppercase mb-1">
+                Display Name (Brand / Truck Trade Name) *
+              </label>
+              <input
+                type="text"
+                required
+                value={displayName}
+                onChange={(e) => setDisplayName(e.target.value)}
+                className="w-full rounded-lg border border-line px-3 py-2 text-sm bg-surface font-semibold"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-ink uppercase mb-1">
+                Legal Entity Name
+              </label>
+              <input
+                type="text"
+                placeholder="e.g. Apex Street Foods Private Limited"
+                value={legalName}
+                onChange={(e) => setLegalName(e.target.value)}
+                className="w-full rounded-lg border border-line px-3 py-2 text-sm bg-surface"
+              />
+            </div>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-3">
+            <div>
+              <label className="block text-xs font-semibold text-ink uppercase mb-1">
+                GSTIN / Tax ID / FSSAI License
+              </label>
+              <input
+                type="text"
+                placeholder="27ABCDE1234F1Z5"
+                value={taxReg}
+                onChange={(e) => setTaxReg(e.target.value)}
+                className="w-full rounded-lg border border-line px-3 py-2 text-sm bg-surface font-mono"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-ink uppercase mb-1">
+                Primary Phone Number
+              </label>
+              <input
+                type="text"
+                placeholder="+91 98765 43210"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                className="w-full rounded-lg border border-line px-3 py-2 text-sm bg-surface"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-ink uppercase mb-1">
+                Contact Email Address
+              </label>
+              <input
+                type="email"
+                placeholder="billing@foodtruck.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="w-full rounded-lg border border-line px-3 py-2 text-sm bg-surface"
+              />
+            </div>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-4">
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-semibold text-ink uppercase mb-1">
+                Registered Address
+              </label>
+              <input
+                type="text"
+                placeholder="Shop 4, Food Street, Indiranagar"
+                value={addressLine}
+                onChange={(e) => setAddressLine(e.target.value)}
+                className="w-full rounded-lg border border-line px-3 py-2 text-sm bg-surface"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-ink uppercase mb-1">City</label>
+              <input
+                type="text"
+                placeholder="Bengaluru"
+                value={city}
+                onChange={(e) => setCity(e.target.value)}
+                className="w-full rounded-lg border border-line px-3 py-2 text-sm bg-surface"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-ink uppercase mb-1">State / Region</label>
+              <input
+                type="text"
+                placeholder="Karnataka"
+                value={state}
+                onChange={(e) => setState(e.target.value)}
+                className="w-full rounded-lg border border-line px-3 py-2 text-sm bg-surface"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-ink uppercase mb-1">Postal PIN Code</label>
+              <input
+                type="text"
+                placeholder="560038"
+                value={postalCode}
+                onChange={(e) => setPostalCode(e.target.value)}
+                className="w-full rounded-lg border border-line px-3 py-2 text-sm bg-surface font-mono"
+              />
+            </div>
+          </div>
+        </CardBody>
+      </Card>
+
+      {/* SECTION 2: BRANDING & LOCALIZATION */}
+      <Card>
+        <CardHeader
+          title={
+            <div className="flex items-center gap-2">
+              <Palette className="h-5 w-5 text-brand-700" />
+              <span>Branding & Regional Localization</span>
+            </div>
+          }
+          description="Color scheme, currency, and operational timezone."
+        />
+        <CardBody className="space-y-4">
+          <div className="grid gap-4 sm:grid-cols-3">
+            <div>
+              <label className="block text-xs font-semibold text-ink uppercase mb-1">
+                Primary Brand Accent Color
+              </label>
+              <div className="flex items-center gap-2">
+                <input
+                  type="color"
+                  value={brandColor}
+                  onChange={(e) => setBrandColor(e.target.value)}
+                  className="h-9 w-12 rounded cursor-pointer border border-line p-0.5 bg-surface"
+                />
+                <input
+                  type="text"
+                  value={brandColor}
+                  onChange={(e) => setBrandColor(e.target.value)}
+                  className="flex-1 rounded-lg border border-line px-3 py-2 text-sm bg-surface font-mono font-bold"
+                />
+              </div>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-ink uppercase mb-1">Timezone</label>
+              <select
+                value={timezone}
+                onChange={(e) => setTimezone(e.target.value)}
+                className="w-full rounded-lg border border-line px-3 py-2 text-sm bg-surface"
+              >
+                <option value="Asia/Kolkata">Asia/Kolkata (IST +5:30)</option>
+                <option value="Asia/Dubai">Asia/Dubai (GST +4:00)</option>
+                <option value="Asia/Singapore">Asia/Singapore (SGT +8:00)</option>
+                <option value="UTC">UTC (+0:00)</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-ink uppercase mb-1">Currency</label>
+              <select
+                value={currency}
+                onChange={(e) => setCurrency(e.target.value)}
+                className="w-full rounded-lg border border-line px-3 py-2 text-sm bg-surface font-semibold"
+              >
+                <option value="INR">Indian Rupee (₹ INR)</option>
+                <option value="AED">UAE Dirham (AED)</option>
+                <option value="USD">US Dollar ($ USD)</option>
+              </select>
+            </div>
+          </div>
+        </CardBody>
+      </Card>
+
+      {/* SECTION 3: TAXES & PRICING */}
+      <Card>
+        <CardHeader
+          title={
+            <div className="flex items-center gap-2">
+              <Percent className="h-5 w-5 text-brand-700" />
+              <span>Tax Configuration & Billing Rounding</span>
+            </div>
+          }
+          description="Manage GST inclusion in menu prices and bill total rounding preferences."
+        />
+        <CardBody className="space-y-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="block text-xs font-semibold text-ink uppercase mb-1">
+                Final Bill Rounding Rule
+              </label>
+              <select
+                value={roundingMode}
+                onChange={(e) => setRoundingMode(e.target.value as "none" | "nearest_rupee")}
+                className="w-full rounded-lg border border-line px-3 py-2 text-sm bg-surface"
+              >
+                <option value="nearest_rupee">Round to Nearest Rupee (₹1.00)</option>
+                <option value="none">Exact Paise (No Rounding)</option>
+              </select>
+              <p className="text-[11px] text-muted mt-1">
+                Rounds the final cash or online payable amount to the nearest whole rupee.
+              </p>
+            </div>
+
+            <div className="flex items-center pt-5">
+              <label className="flex items-center gap-2.5 text-sm font-semibold text-ink cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={pricesIncludeTax}
+                  onChange={(e) => setPricesIncludeTax(e.target.checked)}
+                  className="rounded border-line h-4 w-4"
+                />
+                Menu prices include GST / Taxes (Inclusive Pricing)
+              </label>
+            </div>
+          </div>
+        </CardBody>
+      </Card>
+
+      {/* SECTION 4: RECEIPT FORMATTING */}
+      <Card>
+        <CardHeader
+          title={
+            <div className="flex items-center gap-2">
+              <Receipt className="h-5 w-5 text-brand-700" />
+              <span>Thermal Receipt & Invoice Formatting</span>
+            </div>
+          }
+          description="Customize the printed ticket layout, header announcement, and footer legal text."
+        />
+        <CardBody className="space-y-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="block text-xs font-semibold text-ink uppercase mb-1">
+                Order Ticket Prefix
+              </label>
+              <input
+                type="text"
+                value={orderNumberPrefix}
+                onChange={(e) => setOrderNumberPrefix(e.target.value)}
+                className="w-full rounded-lg border border-line px-3 py-2 text-sm bg-surface font-mono"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-ink uppercase mb-1">
+                Tax Invoice Prefix
+              </label>
+              <input
+                type="text"
+                value={invoicePrefix}
+                onChange={(e) => setInvoicePrefix(e.target.value)}
+                className="w-full rounded-lg border border-line px-3 py-2 text-sm bg-surface font-mono"
+              />
+            </div>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="block text-xs font-semibold text-ink uppercase mb-1">
+                Receipt Header Message
+              </label>
+              <textarea
+                rows={2}
+                placeholder="e.g. Fresh Hot Meals on Wheels! Connect to Guest Wi-Fi: FoodTruck123"
+                value={receiptHeader}
+                onChange={(e) => setReceiptHeader(e.target.value)}
+                className="w-full rounded-lg border border-line p-2 text-xs bg-surface"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-ink uppercase mb-1">
+                Receipt Footer Disclaimer
+              </label>
+              <textarea
+                rows={2}
+                placeholder="e.g. Thank you for your patronage! Follow us on Instagram @foodtruck"
+                value={receiptFooter}
+                onChange={(e) => setReceiptFooter(e.target.value)}
+                className="w-full rounded-lg border border-line p-2 text-xs bg-surface"
+              />
+            </div>
+          </div>
+
+          <label className="flex items-center gap-2 text-xs font-medium text-ink cursor-pointer pt-1">
+            <input
+              type="checkbox"
+              checked={receiptShowTaxBreakdown}
+              onChange={(e) => setReceiptShowTaxBreakdown(e.target.checked)}
+              className="rounded border-line"
+            />
+            Print detailed CGST / SGST breakdown table on receipts
+          </label>
+        </CardBody>
+      </Card>
+
+      {/* SECTION 5: OPERATIONS & THRESHOLDS */}
+      <Card>
+        <CardHeader
+          title={
+            <div className="flex items-center gap-2">
+              <Clock className="h-5 w-5 text-brand-700" />
+              <span>Kitchen Operational Limits & Manager Approvals</span>
+            </div>
+          }
+          description="Preparation SLAs, KDS color thresholds, and refund protection limits."
+        />
+        <CardBody className="space-y-4">
+          <div className="grid gap-4 sm:grid-cols-3">
+            <div>
+              <label className="block text-xs font-semibold text-ink uppercase mb-1">
+                Default Target Prep Time (Minutes)
+              </label>
+              <input
+                type="number"
+                min={1}
+                max={120}
+                value={defaultPrepMinutes}
+                onChange={(e) => setDefaultPrepMinutes(Number(e.target.value))}
+                className="w-full rounded-lg border border-line px-3 py-2 text-sm bg-surface font-semibold"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-ink uppercase mb-1">
+                KDS Amber Alert SLA (Minutes)
+              </label>
+              <input
+                type="number"
+                min={1}
+                max={120}
+                value={kdsWarnMinutes}
+                onChange={(e) => setKdsWarnMinutes(Number(e.target.value))}
+                className="w-full rounded-lg border border-line px-3 py-2 text-sm bg-surface font-semibold text-amber-700"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-ink uppercase mb-1">
+                KDS Red Critical SLA (Minutes)
+              </label>
+              <input
+                type="number"
+                min={2}
+                max={240}
+                value={kdsCriticalMinutes}
+                onChange={(e) => setKdsCriticalMinutes(Number(e.target.value))}
+                className="w-full rounded-lg border border-line px-3 py-2 text-sm bg-surface font-semibold text-red-600"
+              />
+            </div>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2 pt-2 border-t border-line">
+            <div>
+              <label className="block text-xs font-semibold text-ink uppercase mb-1">
+                Refund Approval Threshold (₹) *
+              </label>
+              <input
+                type="number"
+                min={0}
+                value={refundApprovalRs}
+                onChange={(e) => setRefundApprovalRs(e.target.value)}
+                className="w-full rounded-lg border border-line px-3 py-2 text-sm bg-surface font-bold text-ink"
+              />
+              <p className="text-[11px] text-muted mt-1">
+                Refunds exceeding this amount require manager PIN confirmation (`orders.refund_approve`).
+              </p>
+            </div>
+
+            <div className="flex items-center pt-5">
+              <label className="flex items-center gap-2 text-sm font-semibold text-ink cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={allowNegativeStock}
+                  onChange={(e) => setAllowNegativeStock(e.target.checked)}
+                  className="rounded border-line h-4 w-4"
+                />
+                Allow POS billing when ingredient stock reaches zero (Negative Stock Permitted)
+              </label>
+            </div>
+          </div>
+        </CardBody>
+      </Card>
+    </form>
+  );
+}

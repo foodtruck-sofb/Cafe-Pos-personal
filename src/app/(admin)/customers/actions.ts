@@ -1,0 +1,36 @@
+"use server";
+
+import { z } from "zod";
+import { db } from "@/server/db/client";
+import { action } from "@/server/actions/safe-action";
+import {
+  adjustCustomerPoints,
+  CustomerInput,
+  getCustomer,
+  saveCustomer,
+} from "@/server/services/customers";
+
+export const saveCustomerAction = action(
+  { schema: CustomerInput, permission: "customers.manage", revalidate: ["/customers"] },
+  async (i, actor) => saveCustomer(db, actor, i),
+);
+
+export const adjustCustomerPointsAction = action(
+  {
+    schema: z.object({
+      customerId: z.uuid(),
+      pointsDelta: z.number().int(),
+      reason: z.string().trim().min(3).max(200),
+    }),
+    permission: "customers.manage",
+    revalidate: ["/customers"],
+  },
+  async (i, actor) => adjustCustomerPoints(db, actor, i.customerId, i.pointsDelta, i.reason),
+);
+
+export async function getCustomerDetailsAction(customerId: string) {
+  const { getActor } = await import("@/server/auth/context");
+  const actor = await getActor();
+  if (!actor) return null;
+  return getCustomer(db, actor.businessId, customerId);
+}

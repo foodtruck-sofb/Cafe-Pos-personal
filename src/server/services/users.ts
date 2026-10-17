@@ -1,0 +1,208 @@
+import { and, eq, sql } from "drizzle-orm";
+import { z } from "zod";
+import type { Db } from "../db/create";
+import * as s from "../db/schema";
+import { assertCan, type Actor } from "../actor";
+import { audit } from "../audit";
+import { hashPassword } from "../crypto";
+import { conflict, invalid, notFound } from "../errors";
+import { ALL_PERMISSIONS, type Permission } from "../auth/permissions";
+
+export const SaveUserInput = z.object({
+  id: z.uuid().optional(),
+  name: z.string().trim().min(2).max(100),
+  email: z.string().trim().toLowerCase().email(),
+  phone: z.string().trim().max(30).nullish(),
+  status: z.enum(["active", "invited", "suspended"]).default("active"),
+  roleIds: z.array(z.uuid()).min(1),
+  password: z.string().min(8).optional(),
+});
+
+export async function listUsers(db: Db, businessId: string) {
+  const userRows = await db
+    .select({
+      id: s.users.id,
+      name: s.users.name,
+      email: s.users.email,
+      phone: s.users.phone,
+      status: s.users.status,
+      isOwner: s.users.isOwner,
+      mfaEnabled: sql<boolean>`${s.users.mfaEnabledAt} is not null`,
+      lastLoginAt: s.users.lastLoginAt,
+      createdAt: s.users.createdAt,
+    })
+    .from(s.users)
+    .where(eq(s.users.businessId, businessId))
+    .orderBy(s.users.name);
+
+  const roleMappings = await db
+    .select({
+      userId: s.userRoles.userId,
+      roleId: s.roles.id,
+      roleName: s.roles.name,
+    })
+    .from(s.userRoles)
+    .innerJoin(s.roles, eq(s.roles.id, s.userRoles.roleId))
+    .where(eq(s.roles.businessId, businessId));
+
+  return userRows.map((u) => ({
+    ...u,
+    roles: roleMappings.filter((r) => r.userId === u.id).map((r) => ({ id: r.roleId, name: r.roleName })),
+  }));
+}
+
+export async function saveUser(db: Db, actor: Actor, raw: z.input<typeof SaveUserInput>) {
+  assertCan(actor, "users.manage");
+  const input = SaveUserInput.parse(raw);
+
+  return db.transaction(async (tx) => {
+    let userId = input.id;
+
+    if (userId) {
+      const [existing] = await tx
+        .select()
+        .from(s.users)
+        .where(and(eq(s.users.id, userId), eq(s.users.businessId, actor.businessId)));
+      if (!existing) throw notFound("User");
+
+      const updateData: Partial<typeof s.users.$inferInsert> = {
+        name: input.name,
+        phone: input.phone ?? null,
+        status: existing.isOwner ? "active" : input.status,
+      };
+
+      if (input.password) {
+        updateData.passwordHash = await hashPassword(input.password);
+      }
+
+      await tx.update(s.users).set(updateData).where(eq(s.users.id, userId));
+    } else {
+      const [dup] = await tx
+        .select({ id: s.users.id })
+        .from(s.users)
+        .where(sql`lower(${s.users.email}) = ${input.email}`);
+      if (dup) throw conflict("A user with that email already exists.");
+
+      if (!input.password) throw invalid("A password is required for new users.");
+      const passwordHash = await hashPassword(input.password);
+
+      const [created] = await tx
+        .insert(s.users)
+        .values({
+          businessId: actor.businessId,
+          name: input.name,
+          email: input.email,
+          phone: input.phone ?? null,
+          passwordHash,
+          status: input.status,
+        })
+        .returning();
+
+      userId = created.id;
+    }
+
+    // Sync Roles
+    await tx.delete(s.userRoles).where(eq(s.userRoles.userId, userId!));
+    if (input.roleIds.length > 0) {
+      await tx.insert(s.userRoles).values(
+        input.roleIds.map((rId) => ({
+          userId: userId!,
+          roleId: rId,
+        })),
+      );
+    }
+
+    await audit(tx, actor, {
+      action: input.id ? "user.updated" : "user.created",
+      entityType: "user",
+      entityId: userId!,
+      summary: `${input.name} (${input.email})`,
+    });
+
+    return { id: userId };
+  });
+}
+
+export const SaveRoleInput = z.object({
+  id: z.uuid().optional(),
+  name: z.string().trim().min(2).max(60),
+  description: z.string().trim().max(200).nullish(),
+  permissions: z.array(z.string()).min(1),
+});
+
+export async function listRolesWithPermissions(db: Db, businessId: string) {
+  const roles = await db
+    .select()
+    .from(s.roles)
+    .where(eq(s.roles.businessId, businessId))
+    .orderBy(s.roles.name);
+
+  const permissions = await db
+    .select({
+      roleId: s.rolePermissions.roleId,
+      permission: s.rolePermissions.permission,
+    })
+    .from(s.rolePermissions);
+
+  return roles.map((r) => ({
+    ...r,
+    permissions: permissions.filter((p) => p.roleId === r.id).map((p) => p.permission as Permission),
+  }));
+}
+
+export async function saveRole(db: Db, actor: Actor, raw: z.input<typeof SaveRoleInput>) {
+  assertCan(actor, "users.manage");
+  const input = SaveRoleInput.parse(raw);
+
+  // Validate permissions
+  const validPerms = input.permissions.filter((p) => ALL_PERMISSIONS.includes(p as Permission));
+  if (validPerms.length === 0) throw invalid("Select at least one valid permission.");
+
+  return db.transaction(async (tx) => {
+    let roleId = input.id;
+
+    if (roleId) {
+      const [existing] = await tx
+        .select()
+        .from(s.roles)
+        .where(and(eq(s.roles.id, roleId), eq(s.roles.businessId, actor.businessId)));
+      if (!existing) throw notFound("Role");
+
+      await tx
+        .update(s.roles)
+        .set({
+          name: input.name,
+          description: input.description ?? null,
+        })
+        .where(eq(s.roles.id, roleId));
+    } else {
+      const [created] = await tx
+        .insert(s.roles)
+        .values({
+          businessId: actor.businessId,
+          name: input.name,
+          description: input.description ?? null,
+        })
+        .returning();
+      roleId = created.id;
+    }
+
+    // Sync Permissions
+    await tx.delete(s.rolePermissions).where(eq(s.rolePermissions.roleId, roleId!));
+    await tx.insert(s.rolePermissions).values(
+      validPerms.map((p) => ({
+        roleId: roleId!,
+        permission: p,
+      })),
+    );
+
+    await audit(tx, actor, {
+      action: input.id ? "role.updated" : "role.created",
+      entityType: "role",
+      entityId: roleId!,
+      summary: `${input.name} (${validPerms.length} permissions)`,
+    });
+
+    return { id: roleId };
+  });
+}

@@ -1,26 +1,256 @@
 @import "tailwindcss";
 
+@theme {
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --font-display: var(--font-display), var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+
+  /* Premium Artisanal Forest Green Palette */
+  --color-brand-50: #f0f7f3;
+  --color-brand-100: #d8ece0;
+  --color-brand-200: #b4dcc4;
+  --color-brand-300: #85c4a1;
+  --color-brand-400: #55a87e;
+  --color-brand-500: #338d62;
+  --color-brand-600: #26714e;
+  --color-brand-700: #1f593f;
+  --color-brand-800: #194432;
+  --color-brand-900: #123326;
+  --color-brand-950: #0a1f17;
+
+  /* Warm Gold / Golden Amber Accent Palette */
+  --color-accent-50: #fffbeb;
+  --color-accent-100: #fef3c7;
+  --color-accent-200: #fde68a;
+  --color-accent-300: #fcd34d;
+  --color-accent-400: #f59e0b;
+  --color-accent-500: #d97706;
+  --color-accent-600: #b45309;
+  --color-accent-700: #92400e;
+
+  /* Surfaces & Warm Neutral Ivory / Alabaster Scale */
+  --color-surface: #ffffff;
+  --color-surface-subtle: #fcfbf8;
+  --color-canvas: #f8f6f0;
+  --color-canvas-alt: #f1eee6;
+  --color-ink: #111a15;
+  --color-ink-secondary: #4a5d52;
+  --color-muted: #5e7367;
+  --color-line: #e3eae4;
+  --color-line-subtle: #edf2ee;
+}
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: light;
+  --ft-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --ft-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ft-duration-quick: 140ms;
+  --ft-duration-base: 220ms;
+  --ft-duration-slow: 380ms;
+
+  /* Viewport safe areas */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  -webkit-text-size-adjust: 100%;
+  scroll-behavior: smooth;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  min-height: 100dvh;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
+
+/* Prevent unwanted automatic zoom on mobile iOS when focusing form inputs */
+@media (max-width: 640px) {
+  input[type="text"],
+  input[type="search"],
+  input[type="tel"],
+  input[type="number"],
+  input[type="date"],
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
+/* Accessible, high-visibility keyboard focus rings for WCAG 2.2 AA */
+:focus-visible {
+  outline: 2px solid var(--color-brand-600);
+  outline-offset: 2px;
+}
+
+/* Custom smooth ergonomic scrollbars for POS touch screens & desktop tables */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #cbd8cf;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #9ab3a1;
+}
+
+/* Double-bezel & tactile utility classes */
+.ft-double-bezel {
+  padding: 0.375rem;
+  background: rgba(18, 27, 22, 0.025);
+  border: 1px solid var(--color-line);
+  border-radius: 1.25rem;
+  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.02);
+}
+
+.ft-double-bezel-inner {
+  background: var(--color-surface);
+  border: 1px solid rgba(227, 234, 228, 0.6);
+  border-radius: calc(1.25rem - 0.375rem);
+  box-shadow: inset 0 1px 1px 0 rgba(255, 255, 255, 0.8), 0 1px 2px 0 rgba(0, 0, 0, 0.03);
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+dialog::backdrop {
+  background: rgba(10, 31, 23, 0.55);
+  backdrop-filter: blur(4px);
+}
+
+/* ==========================================================================
+   Motion System — 60fps transform & opacity only; respect prefers-reduced-motion
+   ========================================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .ft-enter, .ft-exit-done, .ft-row-insert, .ft-row-remove, .ft-toast, .ft-ticket-arrive,
+  .ft-confirm-burst, .ft-press, .ft-card-hover {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* Page / section entrance */
+@keyframes ft-page-enter {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.ft-enter {
+  animation: ft-page-enter var(--ft-duration-base) var(--ft-ease) both;
+}
+
+/* Staggered children reveal */
+.ft-stagger > * {
+  opacity: 0;
+  transform: translateY(6px);
+  animation: ft-page-enter var(--ft-duration-base) var(--ft-ease) both;
+}
+.ft-stagger > *:nth-child(1) { animation-delay: 40ms;  animation-fill-mode: both; }
+.ft-stagger > *:nth-child(2) { animation-delay: 80ms;  animation-fill-mode: both; }
+.ft-stagger > *:nth-child(3) { animation-delay: 120ms; animation-fill-mode: both; }
+.ft-stagger > *:nth-child(4) { animation-delay: 160ms; animation-fill-mode: both; }
+.ft-stagger > *:nth-child(5) { animation-delay: 200ms; animation-fill-mode: both; }
+.ft-stagger > *:nth-child(6) { animation-delay: 240ms; animation-fill-mode: both; }
+
+/* Cart row insertion & removal */
+@keyframes ft-row-insert {
+  from { opacity: 0; transform: scale(0.97) translateY(6px); }
+  to   { opacity: 1; transform: scale(1) translateY(0); }
+}
+.ft-row-insert {
+  animation: ft-row-insert var(--ft-duration-base) var(--ft-ease) both;
+}
+
+@keyframes ft-row-remove {
+  to { opacity: 0; transform: scale(0.96) translateY(4px); height: 0; padding: 0; margin: 0; border-width: 0; }
+}
+.ft-row-remove {
+  animation: ft-row-remove var(--ft-duration-base) cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+/* Add-to-cart tactile burst feedback */
+@keyframes ft-confirm-burst {
+  0%   { box-shadow: 0 0 0 0 rgba(31, 89, 63, 0.4); }
+  70%  { box-shadow: 0 0 0 12px rgba(31, 89, 63, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(31, 89, 63, 0); }
+}
+.ft-confirm-burst {
+  animation: ft-confirm-burst 480ms cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+/* Button & tile pressed tactile feedback */
+.ft-press:active {
+  transform: scale(0.975);
+}
+
+/* Toast entrance */
+@keyframes ft-toast {
+  from { opacity: 0; transform: translateX(20px) scale(0.95); }
+  to   { opacity: 1; transform: translateX(0) scale(1); }
+}
+.ft-toast {
+  animation: ft-toast var(--ft-duration-quick) var(--ft-ease) both;
+}
+
+/* Kitchen ticket arrival */
+@keyframes ft-ticket-arrive {
+  from { opacity: 0; transform: translateX(-14px) scale(0.98); }
+  to   { opacity: 1; transform: translateX(0) scale(1); }
+}
+.ft-ticket-arrive {
+  animation: ft-ticket-arrive var(--ft-duration-base) var(--ft-ease) both;
+}
+
+/* Checkout authoritative success burst */
+@keyframes ft-checkout-burst {
+  0%   { transform: scale(0.7); opacity: 0; }
+  65%  { transform: scale(1.06); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.ft-checkout-burst {
+  animation: ft-checkout-burst 450ms var(--ft-spring) both;
+}
+
+/* Smooth micro-interaction transitions */
+.ft-transition {
+  transition: transform var(--ft-duration-quick) var(--ft-ease),
+              opacity var(--ft-duration-quick) var(--ft-ease),
+              box-shadow var(--ft-duration-quick) var(--ft-ease),
+              border-color var(--ft-duration-quick) var(--ft-ease),
+              background-color var(--ft-duration-quick) var(--ft-ease);
+}
+
+/* Thermal receipt printing */
+@media print {
+  @page {
+    margin: 4mm;
+  }
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #fff;
+    color: #000;
+  }
+}
+
+

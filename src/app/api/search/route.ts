@@ -1,0 +1,199 @@
+import { ilike, or, eq, and, sql } from "drizzle-orm";
+import { db } from "@/server/db/client";
+import * as s from "@/server/db/schema";
+import { getActor } from "@/server/auth/context";
+
+export async function GET(req: Request) {
+  const actor = await getActor();
+  if (!actor) return Response.json({ results: [] }, { status: 401 });
+
+  const { searchParams } = new URL(req.url);
+  const q = searchParams.get("q")?.trim() ?? "";
+  if (q.length < 2) return Response.json({ results: [] });
+
+  const pattern = `%${q}%`;
+  const results: { type: string; label: string; sub?: string; href: string }[] = [];
+
+  try {
+    // 1. Search Orders
+    if (actor.permissions.has("orders.view") || actor.isOwner) {
+      const orders = await db
+        .select({
+          id: s.orders.id,
+          orderNumber: s.orders.orderNumber,
+          customerName: s.orders.customerName,
+          customerPhone: s.orders.customerPhone,
+          totalPaise: s.orders.totalPaise,
+        })
+        .from(s.orders)
+        .where(
+          and(
+            eq(s.orders.businessId, actor.businessId),
+            or(
+              ilike(s.orders.orderNumber, pattern),
+              ilike(s.orders.customerName, pattern),
+              ilike(s.orders.customerPhone, pattern),
+              ilike(s.orders.externalOrderId, pattern),
+            ),
+          ),
+        )
+        .limit(5);
+
+      for (const o of orders) {
+        results.push({
+          type: "Order",
+          label: o.orderNumber,
+          sub: `${o.customerName ?? "Guest"}${o.customerPhone ? ` · ${o.customerPhone}` : ""} · ₹${(o.totalPaise / 100).toFixed(0)}`,
+          href: `/orders/${o.id}`,
+        });
+      }
+    }
+
+    // 2. Search Products
+    if (actor.permissions.has("menu.view") || actor.isOwner) {
+      const products = await db
+        .select({
+          id: s.products.id,
+          name: s.products.name,
+          description: s.products.description,
+        })
+        .from(s.products)
+        .where(
+          and(
+            eq(s.products.businessId, actor.businessId),
+            or(ilike(s.products.name, pattern), ilike(s.products.description, pattern)),
+          ),
+        )
+        .limit(5);
+
+      for (const p of products) {
+        results.push({
+          type: "Product",
+          label: p.name,
+          sub: p.description ? p.description.slice(0, 40) : "Menu item",
+          href: `/menu/products/${p.id}`,
+        });
+      }
+    }
+
+    // 3. Search Ingredients
+    if (actor.permissions.has("inventory.view") || actor.isOwner) {
+      const ingredients = await db
+        .select({
+          id: s.ingredients.id,
+          name: s.ingredients.name,
+          baseUnit: s.ingredients.baseUnit,
+        })
+        .from(s.ingredients)
+        .where(
+          and(
+            eq(s.ingredients.businessId, actor.businessId),
+            ilike(s.ingredients.name, pattern),
+          ),
+        )
+        .limit(5);
+
+      for (const i of ingredients) {
+        results.push({
+          type: "Ingredient",
+          label: i.name,
+          sub: `Base unit: ${i.baseUnit}`,
+          href: `/inventory/ingredients/${i.id}`,
+        });
+      }
+    }
+
+    // 4. Search Customers
+    if (actor.permissions.has("customers.view") || actor.isOwner) {
+      const customers = await db
+        .select({
+          id: s.customers.id,
+          name: s.customers.name,
+          phone: s.customers.phone,
+          pointsBalance: s.customers.pointsBalance,
+        })
+        .from(s.customers)
+        .where(
+          and(
+            eq(s.customers.businessId, actor.businessId),
+            or(ilike(s.customers.name, pattern), ilike(s.customers.phone, pattern)),
+          ),
+        )
+        .limit(5);
+
+      for (const c of customers) {
+        results.push({
+          type: "Customer",
+          label: c.name ?? c.phone ?? "Customer",
+          sub: `${c.phone ?? "No phone"} · ${c.pointsBalance} pts`,
+          href: `/customers`,
+        });
+      }
+    }
+
+    // 5. Search Suppliers
+    if (actor.permissions.has("suppliers.manage") || actor.isOwner) {
+      const suppliers = await db
+        .select({
+          id: s.suppliers.id,
+          name: s.suppliers.name,
+          contactName: s.suppliers.contactName,
+          phone: s.suppliers.phone,
+        })
+        .from(s.suppliers)
+        .where(
+          and(
+            eq(s.suppliers.businessId, actor.businessId),
+            or(ilike(s.suppliers.name, pattern), ilike(s.suppliers.contactName, pattern)),
+          ),
+        )
+        .limit(5);
+
+      for (const sup of suppliers) {
+        results.push({
+          type: "Supplier",
+          label: sup.name,
+          sub: sup.contactName ? `Contact: ${sup.contactName}` : "Supplier",
+          href: `/suppliers`,
+        });
+      }
+    }
+
+    // 6. Search Staff
+    if (actor.permissions.has("staff.view") || actor.isOwner) {
+      const staffMembers = await db
+        .select({
+          id: s.users.id,
+          name: s.users.name,
+          email: s.users.email,
+          phone: s.users.phone,
+          status: s.users.status,
+        })
+        .from(s.users)
+        .where(
+          and(
+            eq(s.users.businessId, actor.businessId),
+            or(
+              ilike(s.users.name, pattern),
+              ilike(s.users.email, pattern),
+              sql`coalesce(${s.users.phone}, '') ilike ${pattern}`,
+            ),
+          ),
+        )
+        .limit(5);
+
+      for (const st of staffMembers) {
+        results.push({
+          type: "Staff",
+          label: st.name,
+          sub: `${st.phone ?? st.email} · ${st.status}`,
+          href: `/staff`,
+        });
+      }
+    }
+  } catch (err) {
+    console.error("Global search error:", err);
+  }
+
+  return Response.json({ results });
+}
