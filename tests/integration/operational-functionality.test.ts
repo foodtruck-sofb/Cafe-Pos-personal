@@ -1,6 +1,4 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { eq } from "drizzle-orm";
-import * as s from "@/server/db/schema";
 import { freshDb, setupBusiness } from "../helpers/db";
 import type { Db } from "@/server/db/create";
 import type { UserActor } from "@/server/actor";
@@ -13,7 +11,6 @@ import {
 } from "@/server/services/purchasing";
 import { sniff, getStorageDriver } from "@/server/uploads";
 import { swiggyAdapter, zomatoAdapter } from "@/server/services/integrations/marketplace";
-import { AppError } from "@/server/errors";
 
 let db: Db;
 let owner: UserActor;

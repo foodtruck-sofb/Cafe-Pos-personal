@@ -8,7 +8,6 @@ import { purgeDemoData } from "@/server/services/data-exchange";
 import { createOrder } from "@/server/services/orders/create";
 import { recordPayment } from "@/server/services/payments";
 import { openCashSession } from "@/server/services/cash";
-import { saveProduct } from "@/server/services/catalog";
 
 let db: Db;
 let owner: UserActor;
