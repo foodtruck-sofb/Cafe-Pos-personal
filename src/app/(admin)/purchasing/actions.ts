@@ -9,6 +9,10 @@ import {
   receiveGoods,
   ReceiveGoodsInput,
   transitionPOStatus,
+  createPurchaseInvoice,
+  CreatePurchaseInvoiceInput,
+  recordSupplierPayment,
+  RecordSupplierPaymentInput,
 } from "@/server/services/purchasing";
 
 export const createPOAction = action(
@@ -31,3 +35,14 @@ export const receiveGoodsAction = action(
   { schema: ReceiveGoodsInput, permission: "purchasing.manage" },
   async (i, actor) => receiveGoods(db, actor, i),
 );
+
+export const createPurchaseInvoiceAction = action(
+  { schema: CreatePurchaseInvoiceInput, permission: "purchasing.manage" },
+  async (i, actor) => createPurchaseInvoice(db, actor, i),
+);
+
+export const recordSupplierPaymentAction = action(
+  { schema: RecordSupplierPaymentInput, permission: "purchasing.manage" },
+  async (i, actor) => recordSupplierPayment(db, actor, i),
+);
+

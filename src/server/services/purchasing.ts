@@ -2,9 +2,9 @@ import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Db, DbOrTx } from "../db/create";
 import * as s from "../db/schema";
-import { actorUserId, assertCan, type Actor } from "../actor";
+import { actorUserId, assertCan, can, type Actor } from "../actor";
 import { audit } from "../audit";
-import { notFound } from "../errors";
+import { forbidden, invalid, notFound } from "../errors";
 import { postMovement, round3 } from "./inventory";
 
 /* ---------------- Suppliers ---------------- */
@@ -527,3 +527,235 @@ export async function receiveGoods(db: Db, actor: Actor, raw: z.input<typeof Rec
     return { receiptId: grn.id };
   });
 }
+
+/* ---------------- Supplier Invoices & Payments ---------------- */
+
+export const CreatePurchaseInvoiceInput = z.object({
+  supplierId: z.uuid(),
+  invoiceNumber: z.string().trim().min(1).max(100),
+  invoiceDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD"),
+  dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD").nullish(),
+  subtotalPaise: z.number().int().min(0),
+  taxPaise: z.number().int().min(0).default(0),
+  totalPaise: z.number().int().min(0),
+  purchaseOrderId: z.uuid().nullish(),
+  receiptId: z.uuid().nullish(),
+  attachmentPath: z.string().trim().max(300).nullish(),
+  notes: z.string().trim().max(500).nullish(),
+});
+
+export async function createPurchaseInvoice(
+  db: Db,
+  actor: Actor,
+  raw: z.input<typeof CreatePurchaseInvoiceInput>,
+) {
+  if (!can(actor, "suppliers.pay") && !can(actor, "purchasing.manage")) {
+    throw forbidden("You need permission to create supplier invoices.");
+  }
+  const input = CreatePurchaseInvoiceInput.parse(raw);
+
+  const [supplier] = await db
+    .select({ id: s.suppliers.id, name: s.suppliers.name })
+    .from(s.suppliers)
+    .where(and(eq(s.suppliers.id, input.supplierId), eq(s.suppliers.businessId, actor.businessId)));
+  if (!supplier) throw notFound("Supplier");
+
+  // Check duplicate invoice number for this supplier
+  const [existing] = await db
+    .select({ id: s.purchaseInvoices.id })
+    .from(s.purchaseInvoices)
+    .where(and(eq(s.purchaseInvoices.supplierId, input.supplierId), eq(s.purchaseInvoices.invoiceNumber, input.invoiceNumber)));
+  if (existing) {
+    throw invalid(`Invoice ${input.invoiceNumber} has already been recorded for ${supplier.name}.`);
+  }
+
+  const [invoice] = await db
+    .insert(s.purchaseInvoices)
+    .values({
+      businessId: actor.businessId,
+      supplierId: input.supplierId,
+      purchaseOrderId: input.purchaseOrderId ?? null,
+      receiptId: input.receiptId ?? null,
+      invoiceNumber: input.invoiceNumber,
+      invoiceDate: input.invoiceDate,
+      dueDate: input.dueDate ?? null,
+      subtotalPaise: input.subtotalPaise,
+      taxPaise: input.taxPaise,
+      totalPaise: input.totalPaise,
+      paidPaise: 0,
+      status: "unpaid",
+      attachmentPath: input.attachmentPath ?? null,
+      notes: input.notes ?? null,
+      createdBy: actorUserId(actor),
+    })
+    .returning();
+
+  await audit(db, actor, {
+    action: "purchase_invoice.created",
+    entityType: "purchase_invoice",
+    entityId: invoice.id,
+    summary: `Invoice ${invoice.invoiceNumber} for ${supplier.name} (₹${(invoice.totalPaise / 100).toFixed(2)})`,
+  });
+
+  return invoice;
+}
+
+export async function listPurchaseInvoices(
+  db: DbOrTx,
+  businessId: string,
+  filters?: { supplierId?: string; status?: "unpaid" | "partially_paid" | "paid" | "void" },
+) {
+  const conditions = [eq(s.purchaseInvoices.businessId, businessId)];
+  if (filters?.supplierId) {
+    conditions.push(eq(s.purchaseInvoices.supplierId, filters.supplierId));
+  }
+  if (filters?.status) {
+    conditions.push(eq(s.purchaseInvoices.status, filters.status));
+  }
+
+  const rows = await db
+    .select({
+      id: s.purchaseInvoices.id,
+      businessId: s.purchaseInvoices.businessId,
+      supplierId: s.purchaseInvoices.supplierId,
+      supplierName: s.suppliers.name,
+      purchaseOrderId: s.purchaseInvoices.purchaseOrderId,
+      poNumber: s.purchaseOrders.poNumber,
+      receiptId: s.purchaseInvoices.receiptId,
+      invoiceNumber: s.purchaseInvoices.invoiceNumber,
+      invoiceDate: s.purchaseInvoices.invoiceDate,
+      dueDate: s.purchaseInvoices.dueDate,
+      subtotalPaise: s.purchaseInvoices.subtotalPaise,
+      taxPaise: s.purchaseInvoices.taxPaise,
+      totalPaise: s.purchaseInvoices.totalPaise,
+      paidPaise: s.purchaseInvoices.paidPaise,
+      status: s.purchaseInvoices.status,
+      attachmentPath: s.purchaseInvoices.attachmentPath,
+      notes: s.purchaseInvoices.notes,
+      createdAt: s.purchaseInvoices.createdAt,
+    })
+    .from(s.purchaseInvoices)
+    .innerJoin(s.suppliers, eq(s.suppliers.id, s.purchaseInvoices.supplierId))
+    .leftJoin(s.purchaseOrders, eq(s.purchaseOrders.id, s.purchaseInvoices.purchaseOrderId))
+    .where(and(...conditions))
+    .orderBy(desc(s.purchaseInvoices.invoiceDate), desc(s.purchaseInvoices.createdAt));
+
+  return rows;
+}
+
+export const RecordSupplierPaymentInput = z.object({
+  supplierId: z.uuid(),
+  invoiceId: z.uuid().nullish(),
+  amountPaise: z.number().int().positive("Payment amount must be greater than zero."),
+  method: z.enum(["cash", "bank_transfer", "upi", "cheque", "other"]),
+  reference: z.string().trim().max(100).nullish(),
+  paidOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD"),
+  cashSessionId: z.uuid().nullish(),
+});
+
+export async function recordSupplierPayment(
+  db: Db,
+  actor: Actor,
+  raw: z.input<typeof RecordSupplierPaymentInput>,
+) {
+  if (!can(actor, "suppliers.pay") && !can(actor, "purchasing.manage")) {
+    throw forbidden("You need permission to record supplier payments.");
+  }
+  const input = RecordSupplierPaymentInput.parse(raw);
+
+  const [supplier] = await db
+    .select({ id: s.suppliers.id, name: s.suppliers.name })
+    .from(s.suppliers)
+    .where(and(eq(s.suppliers.id, input.supplierId), eq(s.suppliers.businessId, actor.businessId)));
+  if (!supplier) throw notFound("Supplier");
+
+  return db.transaction(async (tx) => {
+    let linkedInvoiceNumber: string | null = null;
+
+    if (input.invoiceId) {
+      const [invoice] = await tx
+        .select()
+        .from(s.purchaseInvoices)
+        .where(and(eq(s.purchaseInvoices.id, input.invoiceId), eq(s.purchaseInvoices.businessId, actor.businessId)))
+        .for("update");
+      if (!invoice) throw notFound("Purchase Invoice");
+      if (invoice.status === "void") throw invalid("Cannot record payment against a void invoice.");
+
+      const unpaidBalance = invoice.totalPaise - invoice.paidPaise;
+      if (input.amountPaise > unpaidBalance) {
+        throw invalid(`Payment of ₹${(input.amountPaise / 100).toFixed(2)} exceeds remaining invoice balance of ₹${(unpaidBalance / 100).toFixed(2)}.`);
+      }
+
+      const newPaid = invoice.paidPaise + input.amountPaise;
+      const newStatus = newPaid >= invoice.totalPaise ? "paid" : "partially_paid";
+      await tx
+        .update(s.purchaseInvoices)
+        .set({ paidPaise: newPaid, status: newStatus })
+        .where(eq(s.purchaseInvoices.id, invoice.id));
+
+      linkedInvoiceNumber = invoice.invoiceNumber;
+    }
+
+    const [payment] = await tx
+      .insert(s.supplierPayments)
+      .values({
+        businessId: actor.businessId,
+        supplierId: input.supplierId,
+        invoiceId: input.invoiceId ?? null,
+        amountPaise: input.amountPaise,
+        method: input.method,
+        reference: input.reference ?? null,
+        paidOn: input.paidOn,
+        cashSessionId: input.cashSessionId ?? null,
+        createdBy: actorUserId(actor),
+      })
+      .returning();
+
+    await audit(tx, actor, {
+      action: "supplier_payment.recorded",
+      entityType: "supplier_payment",
+      entityId: payment.id,
+      summary: `Paid ₹${(payment.amountPaise / 100).toFixed(2)} to ${supplier.name} via ${payment.method}${linkedInvoiceNumber ? ` (Inv #${linkedInvoiceNumber})` : ""}`,
+    });
+
+    return payment;
+  });
+}
+
+export async function listSupplierPayments(
+  db: DbOrTx,
+  businessId: string,
+  filters?: { supplierId?: string; invoiceId?: string },
+) {
+  const conditions = [eq(s.supplierPayments.businessId, businessId)];
+  if (filters?.supplierId) {
+    conditions.push(eq(s.supplierPayments.supplierId, filters.supplierId));
+  }
+  if (filters?.invoiceId) {
+    conditions.push(eq(s.supplierPayments.invoiceId, filters.invoiceId));
+  }
+
+  const rows = await db
+    .select({
+      id: s.supplierPayments.id,
+      businessId: s.supplierPayments.businessId,
+      supplierId: s.supplierPayments.supplierId,
+      supplierName: s.suppliers.name,
+      invoiceId: s.supplierPayments.invoiceId,
+      invoiceNumber: s.purchaseInvoices.invoiceNumber,
+      amountPaise: s.supplierPayments.amountPaise,
+      method: s.supplierPayments.method,
+      reference: s.supplierPayments.reference,
+      paidOn: s.supplierPayments.paidOn,
+      cashSessionId: s.supplierPayments.cashSessionId,
+      createdAt: s.supplierPayments.createdAt,
+    })
+    .from(s.supplierPayments)
+    .innerJoin(s.suppliers, eq(s.suppliers.id, s.supplierPayments.supplierId))
+    .leftJoin(s.purchaseInvoices, eq(s.purchaseInvoices.id, s.supplierPayments.invoiceId))
+    .where(and(...conditions))
+    .orderBy(desc(s.supplierPayments.paidOn), desc(s.supplierPayments.createdAt));
+
+  return rows;
+}
+

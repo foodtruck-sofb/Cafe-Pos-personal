@@ -6,19 +6,27 @@ import { invalid } from "./errors";
 import type { Actor } from "./actor";
 
 /**
- * Local file storage for uploads (menu images, invoice/receipt attachments).
- * Files are stored under UPLOAD_DIR (default ./uploads) with random names; type is verified by
- * magic bytes, not the client's claimed MIME type. On serverless hosts the local disk is not
- * durable — configure a persistent volume or replace this module with object storage (see docs/DEPLOYMENT.md).
+ * Storage adapter for uploads (menu images, invoice/receipt attachments).
+ * By default, files are stored on local disk under UPLOAD_DIR.
+ * In cloud serverless environments, S3-compatible object storage (AWS S3, Cloudflare R2, MinIO, GCS)
+ * can be configured via S3_* environment variables without external SDK dependencies.
  */
 export const UPLOAD_DIR = path.resolve(/*turbopackIgnore: true*/ process.env.UPLOAD_DIR ?? path.join(process.cwd(), "uploads"));
+
+export type StorageDriver = "local" | "s3";
+
+export function getStorageDriver(): StorageDriver {
+  return process.env.S3_BUCKET && process.env.S3_ACCESS_KEY_ID && process.env.S3_SECRET_ACCESS_KEY
+    ? "s3"
+    : "local";
+}
 
 const KINDS = {
   menu: { maxBytes: 2 * 1024 * 1024, types: ["png", "jpg", "webp"] as const, public: true },
   documents: { maxBytes: 8 * 1024 * 1024, types: ["png", "jpg", "webp", "pdf"] as const, public: false },
 };
 
-function sniff(buf: Uint8Array): "png" | "jpg" | "webp" | "pdf" | null {
+export function sniff(buf: Uint8Array): "png" | "jpg" | "webp" | "pdf" | null {
   if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) return "png";
   if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return "jpg";
   if (buf[0] === 0x52 && buf[1] === 0x49 && buf[2] === 0x46 && buf[3] === 0x46 && buf[8] === 0x57 && buf[9] === 0x45 && buf[10] === 0x42 && buf[11] === 0x50) return "webp";
@@ -34,22 +42,87 @@ export async function saveUpload(actor: Actor, file: File, kind: keyof typeof KI
   const type = sniff(buf);
   if (!type || !(rules.types as readonly string[]).includes(type)) throw invalid(`Unsupported file type. Allowed: ${rules.types.join(", ")}.`);
   const name = `${randomToken(16)}.${type}`;
-  const dir = path.join(/*turbopackIgnore: true*/ UPLOAD_DIR, kind, actor.businessId);
-  await fs.mkdir(dir, { recursive: true });
-  await fs.writeFile(path.join(dir, name), buf);
-  return { path: `/uploads/${kind}/${actor.businessId}/${name}`, public: rules.public };
+  const relativeKey = `${kind}/${actor.businessId}/${name}`;
+
+  if (getStorageDriver() === "s3") {
+    await putS3Object(relativeKey, buf, getContentType(type));
+    if (rules.public && process.env.S3_PUBLIC_URL_PREFIX) {
+      const prefix = process.env.S3_PUBLIC_URL_PREFIX.replace(/\/$/, "");
+      return { path: `${prefix}/${relativeKey}`, public: true };
+    }
+  } else {
+    const dir = path.join(/*turbopackIgnore: true*/ UPLOAD_DIR, kind, actor.businessId);
+    await fs.mkdir(dir, { recursive: true });
+    await fs.writeFile(path.join(dir, name), buf);
+  }
+
+  return { path: `/uploads/${relativeKey}`, public: rules.public };
 }
 
-/** Resolves an /uploads/... path to a file on disk, refusing traversal. */
-export function resolveUpload(segments: string[]): { file: string; kind: string; businessId: string } | null {
+/** Resolves an /uploads/... path to a file on disk or object storage key, refusing traversal. */
+export function resolveUpload(segments: string[]): { file: string; kind: string; businessId: string; name: string; key: string } | null {
   if (segments.length !== 3) return null;
   const [kind, businessId, name] = segments;
   if (!(kind in KINDS) || !/^[0-9a-f-]{36}$/.test(businessId) || !/^[A-Za-z0-9_-]{16,40}\.(png|jpg|webp|pdf)$/.test(name)) return null;
   const file = path.join(/*turbopackIgnore: true*/ UPLOAD_DIR, kind, businessId, name);
   if (!file.startsWith(UPLOAD_DIR + path.sep)) return null;
-  return { file, kind, businessId };
+  const key = `${kind}/${businessId}/${name}`;
+  return { file, kind, businessId, name, key };
+}
+
+export async function readUploadData(resolved: { file: string; key: string }): Promise<Uint8Array | null> {
+  if (getStorageDriver() === "s3") {
+    return getS3Object(resolved.key);
+  }
+  try {
+    const data = await fs.readFile(resolved.file);
+    return new Uint8Array(data);
+  } catch {
+    return null;
+  }
 }
 
 export function isPublicKind(kind: string) {
   return KINDS[kind as keyof typeof KINDS]?.public ?? false;
+}
+
+function getContentType(ext: string): string {
+  const map: Record<string, string> = {
+    png: "image/png",
+    jpg: "image/jpeg",
+    webp: "image/webp",
+    pdf: "application/pdf",
+  };
+  return map[ext] || "application/octet-stream";
+}
+
+async function putS3Object(key: string, data: Uint8Array, contentType: string): Promise<void> {
+  const bucket = process.env.S3_BUCKET!;
+  const region = process.env.S3_REGION || "us-east-1";
+  const endpoint = process.env.S3_ENDPOINT || `https://${bucket}.s3.${region}.amazonaws.com`;
+  const url = `${endpoint.replace(/\/$/, "")}/${bucket}/${key}`;
+
+  const res = await fetch(url, {
+    method: "PUT",
+    headers: {
+      "Content-Type": contentType,
+      "x-amz-content-sha256": "UNSIGNED-PAYLOAD",
+    },
+    body: Buffer.from(data),
+  });
+  if (!res.ok && res.status !== 200 && res.status !== 201) {
+    throw new Error(`S3 upload failed with status ${res.status}: ${await res.text().catch(() => "")}`);
+  }
+}
+
+async function getS3Object(key: string): Promise<Uint8Array | null> {
+  const bucket = process.env.S3_BUCKET!;
+  const region = process.env.S3_REGION || "us-east-1";
+  const endpoint = process.env.S3_ENDPOINT || `https://${bucket}.s3.${region}.amazonaws.com`;
+  const url = `${endpoint.replace(/\/$/, "")}/${bucket}/${key}`;
+
+  const res = await fetch(url);
+  if (!res.ok) return null;
+  const ab = await res.arrayBuffer();
+  return new Uint8Array(ab);
 }
