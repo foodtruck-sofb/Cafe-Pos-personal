@@ -13,13 +13,13 @@ export default async function LocationsPage() {
   const actor = await requirePermission("inventory.view");
   const locations = await inventoryLocations(db, actor.businessId);
   return (
-    <>
+    <div className="ft-reveal space-y-6">
       <PageHeader title="Inventory" description="Where stock is kept: the truck, a commissary kitchen, a store room. Sales deduct from the default location." actions={can(actor, "inventory.adjust") ? <AddLocation /> : null} />
       <InventoryTabs active="locations" />
-      <Card>
+      <Card className="ft-card-hover shadow-sm">
         <ul className="divide-y divide-line">
           {locations.map((l) => (
-            <li key={l.id} className="flex items-center justify-between px-5 py-3">
+            <li key={l.id} className="flex items-center justify-between px-5 py-3 hover:bg-brand-50/30 transition-colors">
               <span className="font-medium">{l.name}</span>
               <span className="flex gap-2">
                 <Badge>{humanize(l.kind)}</Badge>
@@ -29,6 +29,6 @@ export default async function LocationsPage() {
           ))}
         </ul>
       </Card>
-    </>
+    </div>
   );
 }

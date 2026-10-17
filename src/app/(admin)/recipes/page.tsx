@@ -45,18 +45,18 @@ export default async function RecipesPage({ searchParams }: { searchParams: Prom
   const avgFoodCost = withRecipe.length ? Math.round(withRecipe.reduce((a, r) => a + r.foodCostBps!, 0) / withRecipe.length) : null;
 
   return (
-    <>
+    <div className="ft-reveal space-y-6">
       <PageHeader title="Recipes & Food Costing" description="Recipe cost per portion from current weighted-average ingredient costs. Past orders keep the cost snapshot from when they were sold." />
-      <div className="mb-5 grid gap-3 sm:grid-cols-3">
+      <div className="mb-5 grid gap-3 sm:grid-cols-3 ft-reveal">
         <StatCard label="Items without a recipe" value={variants.filter((v) => !costs.has(v.variantId)).length} tone={variants.some((v) => !costs.has(v.variantId)) ? "warn" : "good"} href="/recipes?filter=missing" />
         <StatCard label="Average food cost (base price)" value={avgFoodCost === null ? "—" : formatBps(avgFoodCost)} sub={`Target ${formatBps(settings.targetFoodCostBps)}`} estimate />
         <StatCard label="Above target" value={withRecipe.filter((r) => r.foodCostBps! > settings.targetFoodCostBps).length} href="/recipes?filter=over" tone="warn" />
       </div>
-      <div className="mb-4 flex flex-wrap gap-2">
+      <div className="mb-4 flex flex-wrap gap-2 ft-reveal">
         <SearchBox placeholder="Search products" />
         <FilterSelect param="filter" label="Show" options={[{ value: "missing", label: "Missing recipe" }, { value: "over", label: "Above food-cost target" }]} />
       </div>
-      <Card>
+      <Card className="ft-card-hover shadow-sm">
         <DataTable
           rows={rows}
           rowKey={(r) => r.variantId}
@@ -78,6 +78,6 @@ export default async function RecipesPage({ searchParams }: { searchParams: Prom
         />
       </Card>
       <p className="mt-3 text-xs text-muted">* Some ingredients have no cost yet — record opening stock or a goods receipt with a price. Percentages use base price excluding tax.</p>
-    </>
+    </div>
   );
 }

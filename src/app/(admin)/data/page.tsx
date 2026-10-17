@@ -37,7 +37,7 @@ export default async function DataPage() {
   ]);
 
   return (
-    <div className="space-y-6">
+    <div className="ft-reveal space-y-6">
       <PageHeader
         title="Import & Export"
         description="Bulk import ingredients, menu products, and supplier contacts via CSV spreadsheets, export system data, or reset test orders before launch."

@@ -43,14 +43,16 @@ export default async function IntegrationsPage() {
   ]);
 
   return (
-    <IntegrationsHub
-      providers={providers as Parameters<typeof IntegrationsHub>[0]["providers"]}
-      mappings={mappings as Parameters<typeof IntegrationsHub>[0]["mappings"]}
-      webhooks={webhooks as Parameters<typeof IntegrationsHub>[0]["webhooks"]}
-      logs={logs as Parameters<typeof IntegrationsHub>[0]["logs"]}
-      channels={channels}
-      variants={variants}
-      canManage={canManage}
-    />
+    <div className="ft-reveal space-y-6">
+      <IntegrationsHub
+        providers={providers as Parameters<typeof IntegrationsHub>[0]["providers"]}
+        mappings={mappings as Parameters<typeof IntegrationsHub>[0]["mappings"]}
+        webhooks={webhooks as Parameters<typeof IntegrationsHub>[0]["webhooks"]}
+        logs={logs as Parameters<typeof IntegrationsHub>[0]["logs"]}
+        channels={channels}
+        variants={variants}
+        canManage={canManage}
+      />
+    </div>
   );
 }

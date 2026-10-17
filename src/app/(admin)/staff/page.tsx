@@ -23,14 +23,16 @@ export default async function StaffPage() {
   ]);
 
   return (
-    <StaffManager
-      staff={staff as Parameters<typeof StaffManager>[0]["staff"]}
-      shifts={shifts as Parameters<typeof StaffManager>[0]["shifts"]}
-      attendance={attendance as Parameters<typeof StaffManager>[0]["attendance"]}
-      trucks={trucks}
-      locations={locations}
-      currentUserId={currentUserId}
-      canManage={canManage}
-    />
+    <div className="ft-reveal space-y-6">
+      <StaffManager
+        staff={staff as Parameters<typeof StaffManager>[0]["staff"]}
+        shifts={shifts as Parameters<typeof StaffManager>[0]["shifts"]}
+        attendance={attendance as Parameters<typeof StaffManager>[0]["attendance"]}
+        trucks={trucks}
+        locations={locations}
+        currentUserId={currentUserId}
+        canManage={canManage}
+      />
+    </div>
   );
 }

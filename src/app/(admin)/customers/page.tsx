@@ -18,10 +18,12 @@ export default async function CustomersPage() {
   ]);
 
   return (
-    <CustomerManager
-      customers={customers as Parameters<typeof CustomerManager>[0]["customers"]}
-      feedback={feedback as Parameters<typeof CustomerManager>[0]["feedback"]}
-      canManage={canManage}
-    />
+    <div className="ft-reveal space-y-6">
+      <CustomerManager
+        customers={customers as Parameters<typeof CustomerManager>[0]["customers"]}
+        feedback={feedback as Parameters<typeof CustomerManager>[0]["feedback"]}
+        canManage={canManage}
+      />
+    </div>
   );
 }

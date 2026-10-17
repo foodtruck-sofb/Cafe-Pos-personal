@@ -31,7 +31,7 @@ export default async function NotificationsPage() {
   }));
 
   return (
-    <div className="space-y-6">
+    <div className="ft-reveal space-y-6">
       <PageHeader
         title="Notifications &amp; System Alerts"
         description="Low inventory warnings, failed deliveries, offline sync status, and system alerts with automatic deduplication."

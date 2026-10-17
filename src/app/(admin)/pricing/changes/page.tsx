@@ -31,10 +31,10 @@ export default async function ChangesPage() {
     .limit(100);
   const f = formatters(settings);
   return (
-    <>
+    <div className="ft-reveal space-y-6">
       <PageHeader title="Menu Pricing" description="Draft → validate → approve (for big changes) → publish. Every publication is recorded per channel." />
       <PricingTabs active="changes" />
-      <Card>
+      <Card className="ft-card-hover shadow-sm">
         <DataTable
           rows={rows}
           rowKey={(r) => r.b.id}
@@ -50,6 +50,6 @@ export default async function ChangesPage() {
           ]}
         />
       </Card>
-    </>
+    </div>
   );
 }

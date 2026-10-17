@@ -83,7 +83,7 @@ export default async function SuppliersPage() {
   }));
 
   return (
-    <div className="space-y-6">
+    <div className="ft-reveal space-y-6">
       <PageHeader
         title="Supplier & Vendor Directory"
         description="Maintain authorized raw food, beverage, and packaging suppliers with negotiated unit price books."

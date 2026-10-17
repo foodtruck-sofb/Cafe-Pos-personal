@@ -22,13 +22,15 @@ export default async function SafetyPage() {
   ]);
 
   return (
-    <SafetyManager
-      templates={templates as Parameters<typeof SafetyManager>[0]["templates"]}
-      runs={runs as Parameters<typeof SafetyManager>[0]["runs"]}
-      trucks={trucks}
-      locations={locations}
-      canOperate={canOperate}
-      canManage={canManage}
-    />
+    <div className="ft-reveal space-y-6">
+      <SafetyManager
+        templates={templates as Parameters<typeof SafetyManager>[0]["templates"]}
+        runs={runs as Parameters<typeof SafetyManager>[0]["runs"]}
+        trucks={trucks}
+        locations={locations}
+        canOperate={canOperate}
+        canManage={canManage}
+      />
+    </div>
   );
 }

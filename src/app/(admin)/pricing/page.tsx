@@ -22,7 +22,6 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
   ]);
   const unverified = channels.filter((c) => c.kind === "marketplace" && c.isActive && !c.commissionVerified);
 
-  // Calculate pricing health KPIs
   let totalMarginBps = 0;
   let marginCount = 0;
   let belowMarginCount = 0;
@@ -38,15 +37,14 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
   const avgMarginPct = marginCount > 0 ? (totalMarginBps / (marginCount * 100)).toFixed(0) : "0";
 
   return (
-    <>
+    <div className="ft-reveal space-y-6">
       <PageHeader
         title="Menu Pricing"
         description="Independent prices per channel. Explicit channel prices beat rules, rules beat the base price, and base-price edits never overwrite a channel price."
       />
       <PricingTabs active="matrix" />
 
-      {/* Pricing Intelligence StatCards */}
-      <div className="mb-5 grid gap-3 sm:grid-cols-4">
+      <div className="mb-5 grid gap-3 sm:grid-cols-4 ft-reveal">
         <StatCard
           label="Average Menu Margin"
           value={`${avgMarginPct}%`}
@@ -88,19 +86,19 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
       </div>
 
       {unverified.length ? (
-        <div className="mb-4">
+        <div className="mb-4 ft-fade-in">
           <Notice tone="amber" title="Unverified marketplace fees">
             {unverified.map((c) => c.name).join(", ")}: commission settings haven&apos;t been confirmed against your agreement, so margins shown are estimates. Update them under Channels &amp; fees.
           </Notice>
         </div>
       ) : null}
-      <div className="mb-4 flex flex-wrap gap-2">
+      <div className="mb-4 flex flex-wrap gap-2 ft-reveal">
         <SearchBox placeholder="Search products" />
         <FilterSelect param="category" label="Category" options={cats.map((c) => ({ value: c.id, label: c.name }))} />
       </div>
       {rows.length === 0 ? (
-        <Card>
-          <EmptyState title="No products" description="Add products under Menu & Products first." />
+        <Card className="ft-card-hover shadow-sm">
+          <EmptyState title="No products" description="Add products under Menu &amp; Products first." />
         </Card>
       ) : (
         <PriceMatrix
@@ -112,6 +110,6 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
           canEdit={can(actor, "pricing.manage")}
         />
       )}
-    </>
+    </div>
   );
 }

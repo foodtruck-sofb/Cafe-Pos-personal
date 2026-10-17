@@ -25,7 +25,7 @@ export default async function BackupPage() {
   const daysSinceLastBackup = runs[0]?.daysAgo ?? 999;
 
   return (
-    <div className="space-y-6">
+    <div className="ft-reveal space-y-6">
       <PageHeader
         title="Backup & Recovery"
         description="Point-in-time database snapshots, JSON master exports, and emergency disaster recovery workflows for food truck operations."

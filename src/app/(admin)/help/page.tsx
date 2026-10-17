@@ -10,7 +10,7 @@ export default async function HelpPage() {
   await requireActor();
 
   return (
-    <div className="space-y-6">
+    <div className="ft-reveal space-y-6">
       <PageHeader
         title="Help &amp; Operational Documentation"
         description="Standard operating procedures, POS speed shortcuts, aggregator troubleshooting, and food truck operational guides."

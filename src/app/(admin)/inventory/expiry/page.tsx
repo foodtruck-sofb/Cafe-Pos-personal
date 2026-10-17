@@ -17,16 +17,16 @@ export default async function ExpiryPage() {
   const today = businessDay(new Date(), settings.timezone);
   const f = formatters(settings);
   return (
-    <>
+    <div className="ft-reveal space-y-6">
       <PageHeader title="Inventory" description="Received batches with an expiry date in the next 7 days or already past." />
       <InventoryTabs active="expiry" />
-      <div className="mb-4">
+      <div className="mb-4 ft-fade-in">
         <Notice tone="blue">
           Expiry tracking is per received batch. Stock isn&apos;t depleted batch-by-batch, so a listed batch may already be used — confirm on the shelf, then record
           any write-off as “Expired”.
         </Notice>
       </div>
-      <Card>
+      <Card className="ft-card-hover shadow-sm">
         <DataTable
           rows={lots}
           rowKey={(r) => r.lot.id}
@@ -40,6 +40,6 @@ export default async function ExpiryPage() {
           ]}
         />
       </Card>
-    </>
+    </div>
   );
 }

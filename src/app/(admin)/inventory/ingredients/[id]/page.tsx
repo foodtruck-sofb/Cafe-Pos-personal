@@ -47,7 +47,7 @@ export default async function IngredientPage({ params, searchParams }: { params:
   const perLabel = ing.baseUnit === "pc" ? "pc" : ing.baseUnit === "g" ? "kg" : "L";
 
   return (
-    <>
+    <div className="ft-reveal space-y-6">
       <PageHeader
         crumbs={[{ label: "Inventory", href: "/inventory" }, { label: ing.name }]}
         title={ing.name}
@@ -76,8 +76,8 @@ export default async function IngredientPage({ params, searchParams }: { params:
           ) : null
         }
       />
-      <div className="grid gap-6 lg:grid-cols-3">
-        <Card>
+      <div className="grid gap-6 lg:grid-cols-3 ft-reveal">
+        <Card className="ft-card-hover shadow-sm">
           <CardHeader title="Stock" />
           <CardBody>
             <DescriptionList
@@ -94,7 +94,7 @@ export default async function IngredientPage({ params, searchParams }: { params:
             {ing.storageNotes ? <p className="mt-4 text-sm text-muted">{ing.storageNotes}</p> : null}
           </CardBody>
         </Card>
-        <Card>
+        <Card className="ft-card-hover shadow-sm">
           <CardHeader title="Used in recipes" />
           <CardBody>
             {usedIn.length === 0 ? (
@@ -102,7 +102,7 @@ export default async function IngredientPage({ params, searchParams }: { params:
             ) : (
               <ul className="space-y-1.5 text-sm">
                 {usedIn.map((u) => (
-                  <li key={u.variantId} className="flex justify-between gap-2">
+                  <li key={u.variantId} className="flex justify-between gap-2 hover:bg-brand-50/30 rounded-lg p-2 transition-colors">
                     <a href={`/recipes/${u.variantId}`} className="hover:underline">
                       {u.product}
                       {u.variant !== "Regular" ? ` (${u.variant})` : ""}
@@ -114,7 +114,7 @@ export default async function IngredientPage({ params, searchParams }: { params:
             )}
           </CardBody>
         </Card>
-        <Card>
+        <Card className="ft-card-hover shadow-sm">
           <CardHeader title="Supplier prices" />
           <CardBody>
             {supplierPrices.length === 0 ? (
@@ -122,7 +122,7 @@ export default async function IngredientPage({ params, searchParams }: { params:
             ) : (
               <ul className="space-y-1.5 text-sm">
                 {supplierPrices.map((p) => (
-                  <li key={p.item.id} className="flex justify-between gap-2">
+                  <li key={p.item.id} className="flex justify-between gap-2 hover:bg-brand-50/30 rounded-lg p-2 transition-colors">
                     <span>{p.supplier}</span>
                     <span className="tabular">
                       {f.money(p.item.pricePaise)} / {p.item.purchaseUnit}
@@ -134,7 +134,7 @@ export default async function IngredientPage({ params, searchParams }: { params:
           </CardBody>
         </Card>
       </div>
-      <Card className="mt-6">
+      <Card className="ft-card-hover shadow-sm mt-6">
         <CardHeader title="Stock ledger" description="Every movement for this ingredient, newest first." />
         <DataTable
           rows={moves.rows}
@@ -151,6 +151,6 @@ export default async function IngredientPage({ params, searchParams }: { params:
         />
         <Pagination basePath={`/inventory/ingredients/${id}`} params={lp.params} page={lp.page} pageSize={lp.pageSize} total={moves.total} />
       </Card>
-    </>
+    </div>
   );
 }

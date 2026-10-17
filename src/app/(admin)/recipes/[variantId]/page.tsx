@@ -45,21 +45,21 @@ export default async function RecipePage({ params }: { params: Promise<{ variant
   const f = formatters(settings);
 
   return (
-    <>
+    <div className="ft-reveal space-y-6">
       <PageHeader
         crumbs={[{ label: "Recipes & Costing", href: "/recipes" }, { label: row.p.name }]}
         title={`${row.p.name}${row.v.name !== "Regular" ? ` (${row.v.name})` : ""}`}
         description={active ? `Active recipe: version ${active.version}, saved ${f.dateTime(active.createdAt)}` : "No recipe yet — sales of this item don't deduct stock."}
       />
       {row.p.ingredientsText ? (
-        <div className="mb-4">
+        <div className="mb-4 ft-fade-in">
           <Notice tone="blue" title="Menu ingredient list">
             {row.p.ingredientsText}
             {row.p.servingText ? ` · Serving ${row.p.servingText}` : ""}
           </Notice>
         </div>
       ) : null}
-      <div className="grid gap-6 xl:grid-cols-[1fr_300px]">
+      <div className="grid gap-6 xl:grid-cols-[1fr_300px] ft-reveal">
         <div className="space-y-6">
           <RecipeEditor
             variantId={variantId}
@@ -76,7 +76,7 @@ export default async function RecipePage({ params }: { params: Promise<{ variant
             ingredients={ingredients.map((i) => ({ id: i.id, name: i.name, baseUnit: i.baseUnit }))}
           />
         </div>
-        <Card className="h-fit">
+        <Card className="ft-card-hover shadow-sm h-fit">
           <CardHeader title="Version history" description="Saving creates a new version; old versions stay linked to past orders." />
           <CardBody>
             {history.length === 0 ? (
@@ -84,7 +84,7 @@ export default async function RecipePage({ params }: { params: Promise<{ variant
             ) : (
               <ol className="space-y-2 text-sm">
                 {history.map((h) => (
-                  <li key={h.id} className="flex items-center justify-between">
+                  <li key={h.id} className="flex items-center justify-between hover:bg-brand-50/30 rounded-lg p-2 transition-colors">
                     <span>
                       v{h.version} · {f.date(h.createdAt)}
                     </span>
@@ -96,6 +96,6 @@ export default async function RecipePage({ params }: { params: Promise<{ variant
           </CardBody>
         </Card>
       </div>
-    </>
+    </div>
   );
 }

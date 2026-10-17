@@ -59,7 +59,7 @@ export default async function PurchasingPage() {
   const ingredientOptions: IngredientOption[] = ingredients;
 
   return (
-    <div className="space-y-6">
+    <div className="ft-reveal space-y-6">
       <PageHeader
         title="Purchase Orders & Procurement"
         description="Issue restocking orders, monitor vendor fulfillments, and receive goods directly into inventory valuation."

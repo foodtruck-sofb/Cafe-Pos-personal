@@ -13,7 +13,7 @@ export default async function SystemPage() {
   const healthData = await getSystemHealth(db, actor.businessId);
 
   return (
-    <div className="space-y-6">
+    <div className="ft-reveal space-y-6">
       <PageHeader
         title="System Health & Diagnostics"
         description="Real-time telemetry for database engine, server memory, background queues, and system record counts."

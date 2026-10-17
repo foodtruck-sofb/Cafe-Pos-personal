@@ -41,13 +41,13 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   const f = formatters(settings);
 
   return (
-    <>
+    <div className="ft-reveal space-y-6">
       <PageHeader
         title="Orders"
         description="Every order from every channel — POS, kiosk, QR, marketplaces and catering."
-        actions={<LinkButton href="/pos">Open POS</LinkButton>}
+        actions={<LinkButton href="/pos" className="bg-brand-800 hover:bg-brand-700 shadow-sm">Open POS</LinkButton>}
       />
-      <div className="mb-4 flex flex-col gap-3">
+      <div className="mb-4 flex flex-col gap-3 ft-reveal">
         <DateRangeFilter defaultPreset="all" allowAll />
         <div className="flex flex-wrap items-center gap-2">
           <SearchBox placeholder="Order #, customer, phone, platform ID" />
@@ -66,7 +66,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
           }}
         />
       </div>
-      <Card>
+      <Card className="ft-card-hover shadow-sm">
         <DataTable
           rows={rows}
           rowKey={(r) => r.id}
@@ -101,6 +101,6 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
         />
         <Pagination basePath="/orders" params={lp.params} page={lp.page} pageSize={lp.pageSize} total={total} />
       </Card>
-    </>
+    </div>
   );
 }

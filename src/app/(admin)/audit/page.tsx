@@ -11,5 +11,9 @@ export default async function AuditPage() {
   const actor = await requirePermission("audit.view");
   const logs = await listAuditLogs(db, actor.businessId, { limit: 150 });
 
-  return <AuditViewer logs={logs} />;
+  return (
+    <div className="ft-reveal space-y-6">
+      <AuditViewer logs={logs} />
+    </div>
+  );
 }

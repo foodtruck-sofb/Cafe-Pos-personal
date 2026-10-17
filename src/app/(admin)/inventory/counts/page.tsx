@@ -29,14 +29,14 @@ export default async function CountsPage() {
   ]);
   const f = formatters(settings);
   return (
-    <>
+    <div className="ft-reveal space-y-6">
       <PageHeader
         title="Inventory"
         description="Count what's physically there. Posting a count records variances against live stock as ledger movements."
         actions={can(actor, "inventory.adjust") ? <StartCount locations={locations.map((l) => ({ id: l.id, name: l.name }))} /> : null}
       />
       <InventoryTabs active="counts" />
-      <Card>
+      <Card className="ft-card-hover shadow-sm">
         <DataTable
           rows={counts}
           rowKey={(r) => r.c.id}
@@ -51,6 +51,6 @@ export default async function CountsPage() {
           ]}
         />
       </Card>
-    </>
+    </div>
   );
 }

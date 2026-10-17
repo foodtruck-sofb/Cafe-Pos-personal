@@ -18,10 +18,12 @@ export default async function UsersPage() {
   ]);
 
   return (
-    <UsersManager
-      users={users as Parameters<typeof UsersManager>[0]["users"]}
-      roles={roles as Parameters<typeof UsersManager>[0]["roles"]}
-      canManage={canManage}
-    />
+    <div className="ft-reveal space-y-6">
+      <UsersManager
+        users={users as Parameters<typeof UsersManager>[0]["users"]}
+        roles={roles as Parameters<typeof UsersManager>[0]["roles"]}
+        canManage={canManage}
+      />
+    </div>
   );
 }

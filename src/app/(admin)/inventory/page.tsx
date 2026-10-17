@@ -32,7 +32,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
   const out = rows.filter((r) => r.state === "out").length;
 
   return (
-    <>
+    <div className="ft-reveal space-y-6">
       <PageHeader
         title="Inventory"
         description="Ingredient and packaging stock, driven by an auditable ledger. Sales deduct stock automatically from recipes."
@@ -45,7 +45,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
         }
       />
       <InventoryTabs active="stock" />
-      <div className="mb-5 grid gap-3 sm:grid-cols-3">
+      <div className="mb-5 grid gap-3 sm:grid-cols-3 ft-reveal">
         <StatCard
           label="Stock Value (Avg Cost)"
           value={f.money(totalValue)}
@@ -73,7 +73,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
           href="/inventory?status=low"
         />
       </div>
-      <div className="mb-4 flex flex-col gap-2">
+      <div className="mb-4 flex flex-col gap-2 ft-reveal">
         <div className="flex flex-wrap items-center gap-2">
           <SearchBox placeholder="Search ingredients" />
           <FilterSelect param="kind" label="Type" options={[{ value: "ingredient", label: "Ingredients" }, { value: "packaging", label: "Packaging" }, { value: "supply", label: "Supplies" }]} />
@@ -88,7 +88,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
           }}
         />
       </div>
-      <Card>
+      <Card className="ft-card-hover shadow-sm">
         <DataTable
           rows={rows}
           rowKey={(r) => r.id}
@@ -144,6 +144,6 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
           ]}
         />
       </Card>
-    </>
+    </div>
   );
 }

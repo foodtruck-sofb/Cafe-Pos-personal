@@ -26,7 +26,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
   const pendingRefunds = d.refunds.filter((r) => r.refund.status === "pending_approval").reduce((a, r) => a + r.refund.amountPaise, 0);
 
   return (
-    <>
+    <div className="ft-reveal space-y-6">
       <PageHeader
         crumbs={[{ label: "Orders", href: "/orders" }, { label: o.orderNumber }]}
         title={
@@ -37,17 +37,17 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
         description={`${d.channelName} · placed ${f.dateTime(o.placedAt)}${d.createdByName ? ` by ${d.createdByName}` : ""}`}
         actions={
           <>
-            <LinkButton href={`/receipt/${o.id}?print=1`} variant="secondary" target="_blank">
+            <LinkButton href={`/receipt/${o.id}?print=1`} variant="secondary" target="_blank" className="shadow-sm">
               <Printer className="size-4" /> Receipt
             </LinkButton>
-            <LinkButton href={`/receipt/${o.id}?print=1&type=kitchen`} variant="secondary" target="_blank">
+            <LinkButton href={`/receipt/${o.id}?print=1&type=kitchen`} variant="secondary" target="_blank" className="shadow-sm">
               Kitchen ticket
             </LinkButton>
           </>
         }
       />
       {o.needsReview ? (
-        <div className="mb-4">
+        <div className="mb-4 ft-fade-in">
           <Notice tone="amber" title="Needs review">
             <span className="inline-flex items-center gap-1.5">
               <AlertTriangle className="size-4" /> {o.reviewReason}
@@ -55,7 +55,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
           </Notice>
         </div>
       ) : null}
-      <div className="mb-6">
+      <div className="mb-6 ft-reveal">
         <OrderActions
           orderId={o.id}
           status={o.status}
@@ -71,9 +71,9 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
         />
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid gap-6 lg:grid-cols-3 ft-reveal">
         <div className="space-y-6 lg:col-span-2">
-          <Card>
+          <Card className="ft-card-hover shadow-sm">
             <CardHeader title="Items" description="Prices, tax and cost are snapshots taken when the order was placed." />
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
@@ -87,9 +87,9 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
                     <th className="px-5 py-2 text-right">Line total</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className="divide-y divide-line/60">
                   {d.items.map((i) => (
-                    <tr key={i.id} className="border-b border-line last:border-0">
+                    <tr key={i.id} className="border-b border-line last:border-0 hover:bg-brand-50/30 transition-colors">
                       <td className="px-5 py-3">
                         <p className="font-medium">
                           {i.name}
@@ -129,13 +129,13 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
             </CardBody>
           </Card>
 
-          <Card>
+          <Card className="ft-card-hover shadow-sm">
             <CardHeader title="Payments & refunds" />
             <CardBody>
               {d.payments.length === 0 && d.refunds.length === 0 ? <p className="text-sm text-muted">No payments recorded.</p> : null}
               <ul className="divide-y divide-line text-sm">
                 {d.payments.map(({ payment: p, recordedByName }) => (
-                  <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+                  <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 hover:bg-brand-50/30 transition-colors">
                     <span>
                       <span className="font-medium">{p.method.toUpperCase()}</span> · {humanize(p.status)} · <Badge tone={p.verification === "provider_webhook" || p.verification === "provider_api" ? "green" : p.verification === "offline_unverified" ? "amber" : "neutral"}>{humanize(p.verification)}</Badge>
                       <span className="block text-xs text-muted">
@@ -146,7 +146,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
                   </li>
                 ))}
                 {d.refunds.map(({ refund: r, requestedByName }) => (
-                  <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+                  <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 hover:bg-brand-50/30 transition-colors">
                     <span>
                       <span className="font-medium text-red-700">Refund · {r.method.toUpperCase()}</span> · {humanize(r.status)}
                       <span className="block text-xs text-muted">
@@ -165,7 +165,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
         </div>
 
         <div className="space-y-6">
-          <Card>
+          <Card className="ft-card-hover shadow-sm">
             <CardHeader title="Details" />
             <CardBody>
               <DescriptionList
@@ -188,12 +188,12 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
               />
             </CardBody>
           </Card>
-          <Card>
+          <Card className="ft-card-hover shadow-sm">
             <CardHeader title="History" />
             <CardBody>
               <ol className="space-y-3 text-sm">
                 {d.history.map(({ h, actorName }) => (
-                  <li key={h.id}>
+                  <li key={h.id} className="hover:bg-brand-50/30 rounded-lg p-2 transition-colors">
                     <p className="font-medium">
                       {h.fromStatus ? `${STATUS_LABEL[h.fromStatus as keyof typeof STATUS_LABEL] ?? h.fromStatus} → ` : ""}
                       {STATUS_LABEL[h.toStatus as keyof typeof STATUS_LABEL] ?? h.toStatus}
@@ -209,7 +209,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
           </Card>
         </div>
       </div>
-    </>
+    </div>
   );
 }
 

@@ -44,9 +44,9 @@ export default async function CashPage() {
     .where(and(eq(s.refunds.businessId, actor.businessId), eq(s.refunds.status, "succeeded"), sql`${s.refunds.createdAt} >= ${start}`, sql`${s.refunds.createdAt} < ${end}`));
 
   return (
-    <>
+    <div className="ft-reveal space-y-6">
       <PageHeader title="Cash & Daily Close" description="Drawer float, cash movements, counted cash and variance. Expected cash is calculated from recorded sales, refunds and movements." />
-      <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4 ft-reveal">
         {byMethod.length === 0 ? <StatCard label="Takings today" value={f.money(0)} sub="No payments recorded today" /> : null}
         {byMethod.map((m) => (
           <StatCard key={m.method} label={`${m.method.toUpperCase()} today`} value={f.money(Number(m.total))} sub={`${m.n} payment(s)`} />
@@ -55,12 +55,12 @@ export default async function CashPage() {
       </div>
 
       {!open ? (
-        <div className="max-w-lg">
+        <div className="max-w-lg ft-reveal">
           <OpenSessionForm currency={settings.currency} locale={settings.locale} />
         </div>
       ) : (
-        <div className="grid gap-6 lg:grid-cols-2">
-          <Card>
+        <div className="grid gap-6 lg:grid-cols-2 ft-reveal">
+          <Card className="ft-card-hover shadow-sm">
             <CardHeader title="Open drawer" description={`Opened ${f.dateTime(open.openedAt)}`} actions={<CashMovementButtons sessionId={open.id} />} />
             <CardBody>
               <dl className="tabular space-y-1.5 text-sm">
@@ -81,7 +81,7 @@ export default async function CashPage() {
               {moves.length ? (
                 <ul className="mt-4 divide-y divide-line border-t border-line text-sm">
                   {moves.map(({ m, by }) => (
-                    <li key={m.id} className="flex justify-between py-2">
+                    <li key={m.id} className="flex justify-between py-2 hover:bg-brand-50/30 transition-colors">
                       <span>
                         {m.kind.replace("_", " ")} · {m.reason}
                         <span className="block text-xs text-muted">
@@ -99,7 +99,7 @@ export default async function CashPage() {
         </div>
       )}
 
-      <Card className="mt-8">
+      <Card className="ft-card-hover shadow-sm mt-8">
         <CardHeader title="Closed sessions" />
         <DataTable
           rows={history}
@@ -124,7 +124,7 @@ export default async function CashPage() {
           ]}
         />
       </Card>
-    </>
+    </div>
   );
 }
 

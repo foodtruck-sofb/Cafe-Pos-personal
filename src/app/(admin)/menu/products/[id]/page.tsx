@@ -60,14 +60,14 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
   const costs = detail ? await Promise.all(detail.variants.filter((v) => v.isActive).map(async (v) => ({ v, cost: await recipeCostBreakdown(db, actor.businessId, v.id) }))) : [];
 
   return (
-    <>
+    <div className="ft-reveal space-y-6">
       <PageHeader
         crumbs={[{ label: "Menu & Products", href: "/menu" }, { label: isNew ? "New product" : detail!.product.name }]}
         title={isNew ? "New product" : detail!.product.name}
         description={detail?.product.status === "archived" ? "Archived — hidden from all ordering channels. Past orders are unaffected." : undefined}
-        actions={!isNew ? <LinkButton href={`/pricing?product=${id}`} variant="secondary">Channel prices</LinkButton> : null}
+        actions={!isNew ? <LinkButton href={`/pricing?product=${id}`} variant="secondary" className="shadow-sm">Channel prices</LinkButton> : null}
       />
-      <div className="grid gap-6 xl:grid-cols-[1fr_320px]">
+      <div className="grid gap-6 xl:grid-cols-[1fr_320px] ft-reveal">
         <ProductForm
           initial={detail ? toFormData(detail.product, detail.variants, detail.modifierGroupIds, detail.comboComponents) : EMPTY}
           categories={cats}
@@ -81,8 +81,8 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
           canManage={can(actor, "menu.manage")}
         />
         {!isNew ? (
-          <div className="space-y-4">
-            <Card>
+          <div className="space-y-4 ft-reveal">
+            <Card className="ft-card-hover shadow-sm">
               <CardHeader title="Food cost" description="From the active recipe at current average ingredient costs." />
               <CardBody className="space-y-3 text-sm">
                 {costs.map(({ v, cost }) => (
@@ -112,6 +112,6 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
           </div>
         ) : null}
       </div>
-    </>
+    </div>
   );
 }

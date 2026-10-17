@@ -27,11 +27,13 @@ export default async function PromotionsPage() {
   ]);
 
   return (
-    <PromotionManager
-      coupons={coupons as Parameters<typeof PromotionManager>[0]["coupons"]}
-      redemptions={redemptions as Parameters<typeof PromotionManager>[0]["redemptions"]}
-      channels={channels}
-      canManage={canManage}
-    />
+    <div className="ft-reveal space-y-6">
+      <PromotionManager
+        coupons={coupons as Parameters<typeof PromotionManager>[0]["coupons"]}
+        redemptions={redemptions as Parameters<typeof PromotionManager>[0]["redemptions"]}
+        channels={channels}
+        canManage={canManage}
+      />
+    </div>
   );
 }

@@ -72,7 +72,7 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
   const needsManual = rows.some((r) => r.it.status === "manual_action_required");
 
   return (
-    <>
+    <div className="ft-reveal space-y-6">
       <PageHeader
         crumbs={[{ label: "Price changes", href: "/pricing/changes" }, { label: batch.name }]}
         title={
@@ -83,7 +83,7 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
         description={`${batch.reason ?? "No reason given"} · ${batch.effectiveAt ? `effective ${f.dateTime(batch.effectiveAt)}` : "effective when published"}`}
         actions={
           <>
-            <LinkButton href={`/api/export/price-batch/${id}`} variant="secondary">
+            <LinkButton href={`/api/export/price-batch/${id}`} variant="secondary" className="shadow-sm">
               <Download className="size-4" /> Export CSV
             </LinkButton>
             <BatchActions batchId={id} status={batch.status} canApprove={can(actor, "pricing.approve")} requiresApproval={batch.requiresApproval} />
@@ -91,18 +91,18 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
         }
       />
       {rows.some((r) => r.belowMin) ? (
-        <div className="mb-4">
+        <div className="mb-4 ft-fade-in">
           <Notice tone="amber" title="Some prices fall below your minimum margin">Check the highlighted rows before approving.</Notice>
         </div>
       ) : null}
       {needsManual ? (
-        <div className="mb-4">
+        <div className="mb-4 ft-fade-in">
           <Notice tone="amber" title="Manual action required on delivery platforms">
             These prices are applied in this system, but the platform has no verified price API connected. Update them in the partner portal (use Export CSV), then confirm each row.
           </Notice>
         </div>
       ) : null}
-      <Card className="overflow-x-auto">
+      <Card className="ft-card-hover shadow-sm overflow-x-auto">
         <table className="w-full min-w-[860px] text-sm">
           <thead>
             <tr className="border-b border-line text-left text-xs text-muted uppercase">
@@ -117,9 +117,9 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
               <th className="px-4 py-2.5">Publication</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="divide-y divide-line/60">
             {rows.map((r) => (
-              <tr key={r.it.id} className={`border-b border-line last:border-0 ${r.belowMin ? "bg-red-50/60" : ""}`}>
+              <tr key={r.it.id} className={`border-b border-line last:border-0 hover:bg-brand-50/30 transition-colors ${r.belowMin ? "bg-red-50/60" : ""}`}>
                 <td className="px-4 py-2.5 font-medium">{r.name}</td>
                 <td className="px-3 py-2.5">{r.channel.name}</td>
                 <td className="tabular px-3 py-2.5 text-right">{r.it.oldPricePaise !== null ? f.money(r.it.oldPricePaise) : "—"}</td>
@@ -144,6 +144,6 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
           </tbody>
         </table>
       </Card>
-    </>
+    </div>
   );
 }

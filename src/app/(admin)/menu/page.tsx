@@ -30,13 +30,13 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
   const unpriced = rows.filter((r) => r.maxPrice === 0).length;
 
   return (
-    <>
+    <div className="ft-reveal space-y-6">
       <PageHeader
         title="Menu & Products"
         description="One master catalog for every channel. Channel-specific prices live in Menu Pricing."
         actions={
           manage ? (
-            <LinkButton href="/menu/products/new">
+            <LinkButton href="/menu/products/new" className="bg-brand-800 hover:bg-brand-700 shadow-sm">
               <Plus className="size-4" /> Add product
             </LinkButton>
           ) : null
@@ -44,11 +44,11 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
       />
       <MenuTabs active="products" />
       {unpriced > 0 ? (
-        <p className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-900">
+        <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-900 shadow-xs ft-fade-in">
           {unpriced} product(s) on this page have no price yet and are hidden from ordering screens. Open a product to set its price.
-        </p>
+        </div>
       ) : null}
-      <div className="mb-4 flex flex-wrap items-center gap-2">
+      <div className="mb-4 flex flex-wrap items-center gap-2 ft-reveal">
         <SearchBox placeholder="Search name or SKU" />
         <FilterSelect param="category" label="Category" options={cats.map((c) => ({ value: c.id, label: c.name }))} />
         <FilterSelect
@@ -69,7 +69,7 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
           ]}
         />
       </div>
-      <Card>
+      <Card className="ft-card-hover shadow-sm">
         <DataTable
           rows={rows}
           rowKey={(r) => r.id}
@@ -77,7 +77,7 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
           basePath="/menu"
           params={lp.params}
           state={{ sort: lp.sort, dir: lp.dir }}
-          empty={<EmptyState title="No products" description="Add your first product, or import a CSV under Import & Export." />}
+          empty={<EmptyState title="No products" description="Add your first product, or import a CSV under Import &amp; Export." />}
           columns={[
             {
               key: "name",
@@ -117,6 +117,6 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
         />
         <Pagination basePath="/menu" params={lp.params} page={lp.page} pageSize={lp.pageSize} total={total} />
       </Card>
-    </>
+    </div>
   );
 }

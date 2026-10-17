@@ -49,7 +49,7 @@ export default async function SalesSettlementsPage() {
   }));
 
   return (
-    <div className="space-y-6">
+    <div className="ft-reveal space-y-6">
       <PageHeader
         title="Marketplace Settlements & Reconciliation"
         description="Verify weekly bank deposits from Swiggy, Zomato, and UPI payment gateways against actual POS orders."

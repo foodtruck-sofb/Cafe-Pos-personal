@@ -80,7 +80,7 @@ export default async function DevicesPage({ searchParams }: { searchParams: Prom
   );
 
   return (
-    <>
+    <div className="ft-reveal space-y-6">
       <PageHeader title="Devices & Printers" description="Kiosks, kitchen displays, receipt printers and QR ordering codes. Devices use revocable credentials; admin screens are never reachable from a kiosk." />
       <TabNav
         tabs={[
@@ -94,7 +94,7 @@ export default async function DevicesPage({ searchParams }: { searchParams: Prom
       {tab === "qr" ? (
         <>
           {!process.env.APP_URL ? (
-            <div className="mb-4">
+            <div className="mb-4 ft-fade-in">
               <Notice tone="amber" title="APP_URL is not set">
                 QR codes currently point to http://localhost:3000, which phones can&apos;t reach. Set APP_URL to your public address before printing codes.
               </Notice>
@@ -105,7 +105,7 @@ export default async function DevicesPage({ searchParams }: { searchParams: Prom
       ) : (
         <>
           {tab === "printers" ? (
-            <div className="mb-4">
+            <div className="mb-4 ft-fade-in">
               <Notice tone="blue" title="How printing works">
                 Receipts and kitchen tickets open as print-ready pages (58/80 mm) and use the browser print dialog, which works with any installed receipt printer.
                 Direct ESC/POS control and cash-drawer kick require a local print bridge app on the POS device — browsers can&apos;t control USB/network printers on their own.
@@ -121,6 +121,6 @@ export default async function DevicesPage({ searchParams }: { searchParams: Prom
           />
         </>
       )}
-    </>
+    </div>
   );
 }

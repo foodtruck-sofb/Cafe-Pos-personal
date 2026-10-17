@@ -64,7 +64,7 @@ export default async function FinancePage() {
   const locationOptions: LocationOption[] = locations;
 
   return (
-    <div className="space-y-6">
+    <div className="ft-reveal space-y-6">
       <PageHeader
         title="Finance & Expense Management"
         description="Monitor operating overhead, petty cash, supplier invoices, and cash drawer reconciliations."
@@ -74,7 +74,7 @@ export default async function FinancePage() {
         ]}
         actions={
           <Link href="/finance/cash">
-            <Button variant="secondary">
+            <Button variant="secondary" className="shadow-sm">
               <DollarSign className="size-4 mr-1 text-brand-700" />
               Cash Drawer Sessions
               <ArrowUpRight className="size-3.5 ml-1 opacity-70" />

@@ -31,7 +31,7 @@ export default async function CashSessionPage({ params }: { params: Promise<{ id
     denoms = {};
   }
   return (
-    <>
+    <div className="ft-reveal space-y-6">
       <PageHeader
         crumbs={[{ label: "Cash & Daily Close", href: "/finance/cash" }, { label: f.dateTime(row.openedAt) }]}
         title="Cash session"
@@ -41,8 +41,8 @@ export default async function CashSessionPage({ params }: { params: Promise<{ id
           ) : null
         }
       />
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Card>
+      <div className="grid gap-6 lg:grid-cols-2 ft-reveal">
+        <Card className="ft-card-hover shadow-sm">
           <CardHeader title="Summary" />
           <CardBody>
             <DescriptionList
@@ -63,7 +63,7 @@ export default async function CashSessionPage({ params }: { params: Promise<{ id
             />
           </CardBody>
         </Card>
-        <Card>
+        <Card className="ft-card-hover shadow-sm">
           <CardHeader title="Denomination count" />
           <CardBody>
             {Object.keys(denoms).length === 0 ? (
@@ -73,7 +73,7 @@ export default async function CashSessionPage({ params }: { params: Promise<{ id
                 {Object.entries(denoms)
                   .filter(([, n]) => Number(n) > 0)
                   .map(([d, n]) => (
-                    <li key={d} className="flex justify-between">
+                    <li key={d} className="flex justify-between hover:bg-brand-50/30 rounded-lg p-1.5 transition-colors">
                       <span>
                         {f.money(Number(d))} × {n}
                       </span>
@@ -85,6 +85,6 @@ export default async function CashSessionPage({ params }: { params: Promise<{ id
           </CardBody>
         </Card>
       </div>
-    </>
+    </div>
   );
 }

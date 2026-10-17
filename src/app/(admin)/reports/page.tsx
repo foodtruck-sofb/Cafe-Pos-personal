@@ -35,12 +35,14 @@ export default async function ReportsPage({
   ]);
 
   return (
-    <ReportsDashboard
-      data={reportData}
-      channels={channelRows}
-      currentFromDate={fromDate}
-      currentToDate={toDate}
-      currentChannelId={channelId}
-    />
+    <div className="ft-reveal space-y-6">
+      <ReportsDashboard
+        data={reportData}
+        channels={channelRows}
+        currentFromDate={fromDate}
+        currentToDate={toDate}
+        currentChannelId={channelId}
+      />
+    </div>
   );
 }
