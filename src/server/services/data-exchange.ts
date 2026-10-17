@@ -1,4 +1,4 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import type { DbOrTx } from "../db/create";
 import * as s from "../db/schema";
 import { audit } from "../audit";
@@ -597,96 +597,157 @@ export async function purgeDemoData(
   db: DbOrTx,
   actor: Actor,
 ): Promise<{ deletedOrders: number; deletedPayments: number }> {
-  // 1. Count orders to report
-  const ordersToDelete = await db
-    .select({ id: s.orders.id })
-    .from(s.orders)
-    .where(eq(s.orders.businessId, actor.businessId));
-
-  const count = ordersToDelete.length;
-
-  // 2. Cascade delete order items and orders
-  if (count > 0) {
-    await db.execute(sql`
-      DELETE FROM order_item_modifiers WHERE order_item_id IN (
-        SELECT id FROM order_items WHERE order_id IN (
-          SELECT id FROM orders WHERE business_id = ${actor.businessId}
-        )
-      )
-    `);
-    await db.execute(sql`
-      DELETE FROM order_items WHERE order_id IN (
-        SELECT id FROM orders WHERE business_id = ${actor.businessId}
-      )
-    `);
-    await db.execute(sql`
-      DELETE FROM order_status_history WHERE order_id IN (
-        SELECT id FROM orders WHERE business_id = ${actor.businessId}
-      )
-    `);
-    await db.execute(sql`
-      DELETE FROM orders WHERE business_id = ${actor.businessId}
-    `);
+  // Authorization safeguard: only business owners or users with settings.manage permission
+  if (actor.kind !== "user" || (!actor.isOwner && !actor.permissions.has("settings.manage"))) {
+    throw new Error("Unauthorized: Only business owners or authorized managers can purge demo data.");
   }
 
-  // 3. Delete payments
-  await db.execute(sql`DELETE FROM payments WHERE business_id = ${actor.businessId}`);
+  const executePurge = async (tx: DbOrTx) => {
+    // 1. Count and find orders for this business
+    const ordersToDelete = await tx
+      .select({ id: s.orders.id })
+      .from(s.orders)
+      .where(eq(s.orders.businessId, actor.businessId));
 
-  // 4. Delete cash sessions
-  await db.execute(sql`
-    DELETE FROM cash_session_entries WHERE session_id IN (
-      SELECT id FROM cash_sessions WHERE business_id = ${actor.businessId}
-    )
-  `);
-  await db.execute(sql`DELETE FROM cash_sessions WHERE business_id = ${actor.businessId}`);
+    const orderCount = ordersToDelete.length;
+    const orderIds = ordersToDelete.map((o) => o.id);
 
-  // 5. Delete stock movements and logs
-  await db.execute(sql`DELETE FROM stock_movements WHERE business_id = ${actor.businessId}`);
-  await db.execute(sql`DELETE FROM waste_records WHERE business_id = ${actor.businessId}`);
-  await db.execute(sql`
-    DELETE FROM inventory_count_items WHERE count_id IN (
-      SELECT id FROM inventory_counts WHERE business_id = ${actor.businessId}
-    )
-  `);
-  await db.execute(sql`DELETE FROM inventory_counts WHERE business_id = ${actor.businessId}`);
+    if (orderIds.length > 0) {
+      // Find order item IDs
+      const items = await tx
+        .select({ id: s.orderItems.id })
+        .from(s.orderItems)
+        .where(inArray(s.orderItems.orderId, orderIds));
+      const itemIds = items.map((i) => i.id);
 
-  // 6. Delete purchasing records
-  await db.execute(sql`
-    DELETE FROM goods_receipt_items WHERE goods_receipt_id IN (
-      SELECT id FROM goods_receipts WHERE business_id = ${actor.businessId}
-    )
-  `);
-  await db.execute(sql`DELETE FROM goods_receipts WHERE business_id = ${actor.businessId}`);
-  await db.execute(sql`
-    DELETE FROM purchase_order_items WHERE purchase_order_id IN (
-      SELECT id FROM purchase_orders WHERE business_id = ${actor.businessId}
-    )
-  `);
-  await db.execute(sql`DELETE FROM purchase_orders WHERE business_id = ${actor.businessId}`);
+      if (itemIds.length > 0) {
+        await tx.delete(s.orderItemModifiers).where(inArray(s.orderItemModifiers.orderItemId, itemIds));
+      }
 
-  // 7. Delete expenses and daily settlements
-  await db.execute(sql`DELETE FROM expenses WHERE business_id = ${actor.businessId}`);
-  await db.execute(sql`DELETE FROM daily_settlements WHERE business_id = ${actor.businessId}`);
+      // Delete dependent order tables
+      await tx.delete(s.orderTaxes).where(inArray(s.orderTaxes.orderId, orderIds));
+      await tx.delete(s.orderCharges).where(inArray(s.orderCharges.orderId, orderIds));
+      await tx.delete(s.orderFeeEstimates).where(inArray(s.orderFeeEstimates.orderId, orderIds));
+      await tx.delete(s.orderStatusHistory).where(inArray(s.orderStatusHistory.orderId, orderIds));
+      await tx.delete(s.refunds).where(inArray(s.refunds.orderId, orderIds));
+      await tx.delete(s.orderItems).where(inArray(s.orderItems.orderId, orderIds));
 
-  // 8. Delete webhook events and logs
-  await db.execute(sql`DELETE FROM webhook_events WHERE business_id = ${actor.businessId}`);
-  await db.execute(sql`DELETE FROM integration_logs WHERE business_id = ${actor.businessId}`);
+      // Nullify order references from settlement lines
+      await tx
+        .update(s.settlementLines)
+        .set({ orderId: null })
+        .where(inArray(s.settlementLines.orderId, orderIds));
 
-  // 9. Reset demo price flag on product variants
-  await db
-    .update(s.productVariants)
-    .set({ priceIsDemo: false })
-    .where(
-      sql`product_id IN (SELECT id FROM products WHERE business_id = ${actor.businessId})`,
-    );
+      // Delete payments and orders
+      await tx.delete(s.payments).where(eq(s.payments.businessId, actor.businessId));
+      await tx.delete(s.orders).where(eq(s.orders.businessId, actor.businessId));
+    } else {
+      await tx.delete(s.payments).where(eq(s.payments.businessId, actor.businessId));
+    }
 
-  // 10. Record audit log
-  await audit(db, actor, {
-    action: "data.purge_demo",
-    entityType: "business",
-    entityId: actor.businessId,
-    summary: `Purged demo transactions (${count} orders, cash sessions, stock movements, and test logs deleted)`,
-  });
+    // 2. Cash Sessions and Cash Movements
+    const sessions = await tx
+      .select({ id: s.cashSessions.id })
+      .from(s.cashSessions)
+      .where(eq(s.cashSessions.businessId, actor.businessId));
+    const sessionIds = sessions.map((cs) => cs.id);
+    if (sessionIds.length > 0) {
+      await tx.delete(s.cashMovements).where(inArray(s.cashMovements.cashSessionId, sessionIds));
+    }
+    await tx.delete(s.cashSessions).where(eq(s.cashSessions.businessId, actor.businessId));
 
-  return { deletedOrders: count, deletedPayments: count };
+    // 3. Stock Movements, Lots, Counts, and Levels
+    await tx.delete(s.stockMovements).where(eq(s.stockMovements.businessId, actor.businessId));
+    await tx.delete(s.stockLots).where(eq(s.stockLots.businessId, actor.businessId));
+
+    const counts = await tx
+      .select({ id: s.stockCounts.id })
+      .from(s.stockCounts)
+      .where(eq(s.stockCounts.businessId, actor.businessId));
+    const countIds = counts.map((c) => c.id);
+    if (countIds.length > 0) {
+      await tx.delete(s.stockCountLines).where(inArray(s.stockCountLines.countId, countIds));
+    }
+    await tx.delete(s.stockCounts).where(eq(s.stockCounts.businessId, actor.businessId));
+
+    // Reset stock levels for this business's ingredients
+    const ings = await tx
+      .select({ id: s.ingredients.id })
+      .from(s.ingredients)
+      .where(eq(s.ingredients.businessId, actor.businessId));
+    const ingIds = ings.map((i) => i.id);
+    if (ingIds.length > 0) {
+      await tx.delete(s.stockLevels).where(inArray(s.stockLevels.ingredientId, ingIds));
+    }
+
+    // 4. Purchasing Records: Goods Receipts, POs, Invoices, Payments, Returns
+    await tx.delete(s.purchaseReturns).where(eq(s.purchaseReturns.businessId, actor.businessId));
+    await tx.delete(s.supplierPayments).where(eq(s.supplierPayments.businessId, actor.businessId));
+    await tx.delete(s.purchaseInvoices).where(eq(s.purchaseInvoices.businessId, actor.businessId));
+
+    const receipts = await tx
+      .select({ id: s.goodsReceipts.id })
+      .from(s.goodsReceipts)
+      .where(eq(s.goodsReceipts.businessId, actor.businessId));
+    const receiptIds = receipts.map((r) => r.id);
+    if (receiptIds.length > 0) {
+      await tx.delete(s.goodsReceiptLines).where(inArray(s.goodsReceiptLines.receiptId, receiptIds));
+    }
+    await tx.delete(s.goodsReceipts).where(eq(s.goodsReceipts.businessId, actor.businessId));
+
+    const pos = await tx
+      .select({ id: s.purchaseOrders.id })
+      .from(s.purchaseOrders)
+      .where(eq(s.purchaseOrders.businessId, actor.businessId));
+    const poIds = pos.map((p) => p.id);
+    if (poIds.length > 0) {
+      await tx.delete(s.purchaseOrderLines).where(inArray(s.purchaseOrderLines.purchaseOrderId, poIds));
+    }
+    await tx.delete(s.purchaseOrders).where(eq(s.purchaseOrders.businessId, actor.businessId));
+
+    // 5. Expenses and Settlements
+    await tx.delete(s.expenses).where(eq(s.expenses.businessId, actor.businessId));
+
+    const allSettlements = await tx
+      .select({ id: s.settlements.id })
+      .from(s.settlements)
+      .where(eq(s.settlements.businessId, actor.businessId));
+    const settlementIds = allSettlements.map((st) => st.id);
+    if (settlementIds.length > 0) {
+      await tx.delete(s.settlementLines).where(inArray(s.settlementLines.settlementId, settlementIds));
+    }
+    await tx.delete(s.settlements).where(eq(s.settlements.businessId, actor.businessId));
+
+    // 6. Webhook events and logs
+    await tx.delete(s.webhookEvents).where(eq(s.webhookEvents.businessId, actor.businessId));
+    await tx.delete(s.integrationLogs).where(eq(s.integrationLogs.businessId, actor.businessId));
+
+    // 7. Reset demo price flag on product variants
+    const products = await tx
+      .select({ id: s.products.id })
+      .from(s.products)
+      .where(eq(s.products.businessId, actor.businessId));
+    const productIds = products.map((p) => p.id);
+    if (productIds.length > 0) {
+      await tx
+        .update(s.productVariants)
+        .set({ priceIsDemo: false })
+        .where(inArray(s.productVariants.productId, productIds));
+    }
+
+    // 8. Record audit log
+    await audit(tx, actor, {
+      action: "data.purge_demo",
+      entityType: "business",
+      entityId: actor.businessId,
+      summary: `Purged demo transactions (${orderCount} orders, cash sessions, stock movements, and test logs deleted)`,
+    });
+
+    return { deletedOrders: orderCount, deletedPayments: orderCount };
+  };
+
+  if ("transaction" in db && typeof db.transaction === "function") {
+    return db.transaction((tx) => executePurge(tx));
+  }
+  return executePurge(db);
 }

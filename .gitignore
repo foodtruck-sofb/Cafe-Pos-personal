@@ -40,9 +40,10 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# local embedded database, dev keys, uploads
+# local embedded database, dev keys, uploads, backups
 /.data
 /uploads
+/backups
 /test-results
 /playwright-report
 !.env.example
