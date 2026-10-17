@@ -30,7 +30,7 @@ beforeAll(async () => {
     name: "Staff Cashier",
     email: "staff@test.com",
     isOwner: false,
-    permissions: new Set(["pos.order", "pos.payment"]),
+    permissions: new Set(["pos.operate", "orders.view"]),
     sessionId: "staff-session-1",
   };
 

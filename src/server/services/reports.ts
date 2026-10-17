@@ -67,12 +67,20 @@ export async function getComprehensiveReport(
   }
 
   // 1. Overall Sales Summary
+  // Standard Accounting Definition:
+  // Gross Sales = Sum of undiscounted item subtotals (menu price + modifiers)
+  // Discounts = Total promotional & manual discounts
+  // Net Sales = Gross Sales - Discounts - Refunds (food revenue recognized)
+  // Taxes & Charges = Collected on behalf of government/logistics (liabilities)
   const [summaryRow] = await db
     .select({
       grossSales: sql<string>`coalesce(sum(${s.orders.subtotalPaise}), 0)`,
-      netSales: sql<string>`coalesce(sum(${s.orders.totalPaise}), 0)`,
+      netSales: sql<string>`coalesce(sum(case when ${s.orders.paymentStatus} = 'refunded' then 0 else greatest(0, ${s.orders.subtotalPaise} - ${s.orders.discountPaise} - ${s.orders.refundedPaise}) end), 0)`,
       discounts: sql<string>`coalesce(sum(${s.orders.discountPaise}), 0)`,
       tax: sql<string>`coalesce(sum(${s.orders.taxPaise}), 0)`,
+      charges: sql<string>`coalesce(sum(${s.orders.chargesPaise}), 0)`,
+      refunds: sql<string>`coalesce(sum(${s.orders.refundedPaise}), 0)`,
+      totalCollected: sql<string>`coalesce(sum(case when ${s.orders.paymentStatus} = 'refunded' then 0 else greatest(0, ${s.orders.totalPaise} - ${s.orders.refundedPaise}) end), 0)`,
       orderCount: sql<number>`count(*)`,
     })
     .from(s.orders)
@@ -85,7 +93,18 @@ export async function getComprehensiveReport(
   const orderCount = Number(summaryRow?.orderCount || 0);
   const aovPaise = orderCount > 0 ? Math.round(netSalesPaise / orderCount) : 0;
 
-  // 2. Product Variant Sales
+  // 2. Total Items Sold across complete qualifying dataset (unclipped)
+  const [itemsSoldRow] = await db
+    .select({
+      totalItemsSold: sql<number>`coalesce(sum(${s.orderItems.quantity}), 0)`,
+    })
+    .from(s.orderItems)
+    .innerJoin(s.orders, eq(s.orders.id, s.orderItems.orderId))
+    .where(and(...conditions));
+
+  const itemsSoldCount = Number(itemsSoldRow?.totalItemsSold || 0);
+
+  // Top Product Variant Sales (for ranked table display)
   const productRows = await db
     .select({
       variantId: s.orderItems.variantId,
@@ -119,22 +138,20 @@ export async function getComprehensiveReport(
     revenuePaise: Number(r.revenue),
   }));
 
-  const itemsSoldCount = productSales.reduce((acc, p) => acc + p.quantity, 0);
-
-  // 3. Channel Sales Breakdown
+  // 3. Channel Sales Breakdown (reconciles with Net Sales)
   const channelRows = await db
     .select({
       channelId: s.orders.channelId,
       channelName: s.salesChannels.name,
       channelCode: s.salesChannels.code,
       orderCount: sql<number>`count(*)`,
-      revenue: sql<string>`coalesce(sum(${s.orders.totalPaise}), 0)`,
+      revenue: sql<string>`coalesce(sum(case when ${s.orders.paymentStatus} = 'refunded' then 0 else greatest(0, ${s.orders.subtotalPaise} - ${s.orders.discountPaise} - ${s.orders.refundedPaise}) end), 0)`,
     })
     .from(s.orders)
     .innerJoin(s.salesChannels, eq(s.salesChannels.id, s.orders.channelId))
     .where(and(...conditions))
     .groupBy(s.orders.channelId, s.salesChannels.name, s.salesChannels.code)
-    .orderBy(desc(sql`sum(${s.orders.totalPaise})`));
+    .orderBy(desc(sql`sum(case when ${s.orders.paymentStatus} = 'refunded' then 0 else greatest(0, ${s.orders.subtotalPaise} - ${s.orders.discountPaise} - ${s.orders.refundedPaise}) end)`));
 
   const channelSales = channelRows.map((c) => {
     const rev = Number(c.revenue);

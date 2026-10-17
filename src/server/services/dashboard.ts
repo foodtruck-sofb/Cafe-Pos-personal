@@ -91,7 +91,7 @@ export async function getDashboardData(db: DbOrTx, businessId: string, filters: 
       completedCount: sql<number>`count(*) filter (where ${s.orders.status} in ('completed', 'ready', 'preparing', 'accepted', 'confirmed'))`,
       awaitingCount: sql<number>`count(*) filter (where ${s.orders.status} in ('confirmed', 'accepted'))`,
       grossSales: sql<number>`coalesce(sum(case when ${s.orders.status} != 'cancelled' then ${s.orders.subtotalPaise} else 0 end), 0)`,
-      netSales: sql<number>`coalesce(sum(case when ${s.orders.status} != 'cancelled' and ${s.orders.paymentStatus} != 'refunded' then ${s.orders.totalPaise} else 0 end), 0)`,
+      netSales: sql<number>`coalesce(sum(case when ${s.orders.status} != 'cancelled' and ${s.orders.paymentStatus} != 'refunded' then greatest(0, ${s.orders.subtotalPaise} - ${s.orders.discountPaise} - ${s.orders.refundedPaise}) else 0 end), 0)`,
       totalCogs: sql<number>`coalesce(sum(case when ${s.orders.status} != 'cancelled' and ${s.orders.paymentStatus} != 'refunded' then coalesce(${s.orders.estimatedCogsPaise}, 0) else 0 end), 0)`,
     })
     .from(s.orders)
