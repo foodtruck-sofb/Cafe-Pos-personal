@@ -133,7 +133,7 @@ export function KitchenBoard({
   const cancelled = tickets.filter((t) => t.status === "cancelled");
 
   return (
-    <div className="flex h-dvh flex-col bg-[#101614] text-white">
+    <div className="flex h-dvh flex-col bg-[#0c1a14] text-white ft-slide-down">
       <header className="flex h-14 shrink-0 items-center gap-2 sm:gap-3 border-b border-white/10 px-2.5 sm:px-4">
         {deviceName ? null : (
           <Link href="/dashboard" aria-label="Back" className="rounded-xl p-1.5 sm:p-2 ft-press transition hover:bg-white/10">
@@ -225,10 +225,9 @@ export function KitchenBoard({
                     <article
                       key={t.id}
                       className={cn(
-                        "rounded-xl p-3 shadow-lg ring-2 ft-transition",
-                        "border-brand-500/10",
-                        isArriving ? "ft-ticket-arrive ring-brand-500/50 bg-brand-900/10" : "bg-[#1b2421]",
-                        level === "crit" ? "ring-red-500" : level === "warn" ? "ring-amber-400" : "ring-white/10",
+                        "rounded-xl p-3 shadow-xl ft-transition",
+                        isArriving ? "ft-ticket-arrive border-brand-500 bg-brand-50/10" : "border-white/5 bg-[#162721]",
+                        level === "crit" ? "ring-red-500 ft-pulse-soft" : level === "warn" ? "ring-amber-400" : "ring-white/10",
                       )}
                     >
                       <header className="mb-2 flex items-start justify-between gap-2">

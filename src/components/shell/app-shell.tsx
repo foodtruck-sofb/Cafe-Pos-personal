@@ -205,11 +205,11 @@ export function AppShell({ children, user, permissions, businessName, unreadNoti
   );
 
   return (
-    <div className={cn("min-h-dvh transition-all duration-200", collapsed ? "lg:pl-18" : "lg:pl-64")}>
+    <div className={cn("min-h-dvh transition-all duration-300 ease-out", collapsed ? "lg:pl-18" : "lg:pl-64")}>
       {/* Desktop Persistent Sidebar */}
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-brand-900/50 bg-brand-800 shadow-md transition-all duration-200 lg:flex",
+          "fixed inset-y-0 left-0 z-30 flex-col border-r border-brand-900/50 bg-brand-800/95 backdrop-blur-md shadow-lg transition-all duration-300 ease-out lg:flex",
           collapsed ? "w-18" : "w-64",
         )}
       >
@@ -255,7 +255,7 @@ export function AppShell({ children, user, permissions, businessName, unreadNoti
       ) : null}
 
       {/* Global Sticky Top Navigation */}
-      <header className="sticky top-0 z-20 flex h-16 items-center gap-2 sm:gap-3 border-b border-line bg-surface/95 px-3 sm:px-6 backdrop-blur-md">
+      <header className="sticky top-0 z-20 flex h-16 items-center gap-2 sm:gap-3 border-b border-line bg-surface/90 backdrop-blur-md shadow-sm">
         <button
           aria-label="Open navigation menu"
           className="-ml-1 rounded-lg p-2 text-muted hover:bg-canvas hover:text-ink lg:hidden shrink-0"
@@ -513,7 +513,7 @@ function CommandPalette({ open, onClose, items }: { open: boolean; onClose: () =
         role="dialog"
         aria-modal="true"
         aria-label="Global search command palette"
-        className="w-full max-w-xl overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl animate-in fade-in zoom-in-95 duration-150"
+        className="w-full max-w-xl overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl ft-scale-in"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center gap-3 border-b border-line px-4">

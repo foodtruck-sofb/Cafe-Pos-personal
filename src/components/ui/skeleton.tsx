@@ -5,6 +5,7 @@ import { cn } from "@/lib/cn";
 
 /**
  * Loading skeleton. Respects prefers-reduced-motion (animation disabled via globals.css).
+ * Uses a shimmer overlay for premium loading states.
  */
 export function Skeleton({
   className,
@@ -15,7 +16,7 @@ export function Skeleton({
   return (
     <div
       {...props}
-      className={cn("animate-pulse rounded-lg bg-brand-100/40 flex-shrink-0", className)}
+      className={cn("relative overflow-hidden rounded-lg bg-brand-100/40 flex-shrink-0 ft-shimmer", className)}
       style={{ width, height }}
     />
   );

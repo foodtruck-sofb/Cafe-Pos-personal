@@ -20,12 +20,16 @@ export function EmptyState({
 }: EmptyStateProps & ComponentPropsWithRef<"div">) {
   return (
     <div
-      className={cn("flex flex-col items-center justify-center px-6 py-12 text-center text-sm text-muted", className)}
+      className={cn("flex flex-col items-center justify-center px-6 py-12 text-center text-sm text-muted ft-fade-in", className)}
     >
-      {icon ? <div className="mb-3 rounded-full bg-brand-50 p-3 text-brand-300">{icon}</div> : null}
-      <h3 className="mb-1 font-semibold text-ink">{title}</h3>
-      {description ? <p className="mt-0.5 text-xs leading-relaxed">{description}</p> : null}
-      {action ? <div className="mt-5">{action}</div> : null}
+      {icon ? (
+        <div className="mb-4 grid size-14 place-items-center rounded-2xl bg-brand-50 text-brand-700 shadow-sm ft-bounce-once">
+          {icon}
+        </div>
+      ) : null}
+      <p className="mb-1 text-base font-semibold text-ink">{title}</p>
+      {description ? <p className="mt-0.5 max-w-md text-xs sm:text-sm text-muted leading-relaxed">{description}</p> : null}
+      {action ? <div className="mt-6">{action}</div> : null}
     </div>
   );
 }

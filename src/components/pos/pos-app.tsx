@@ -316,9 +316,9 @@ export function PosApp({
   const allCategories = [{ id: "all", name: "All" }, ...menu.categories.map((c) => ({ id: c.id, name: c.name, count: c.products.length }))];
 
   return (
-    <div className="flex h-dvh w-full flex-col bg-canvas overflow-hidden">
+    <div className="flex h-dvh w-full flex-col bg-canvas overflow-hidden ft-slide-down">
       {/* Top bar */}
-      <header className="flex h-14 shrink-0 items-center gap-2 sm:gap-3 border-b border-line bg-brand-800 px-2.5 sm:px-4 text-white">
+      <header className="flex h-14 shrink-0 items-center gap-2 sm:gap-3 border-b border-line bg-brand-800 px-2.5 sm:px-4 text-white ft-transition">
         <Link href="/dashboard" className="flex items-center gap-1 rounded-xl p-1.5 sm:px-2 sm:py-1.5 text-sm hover:bg-white/10 ft-press transition" aria-label="Back to dashboard">
           <ArrowLeft className="size-4" /> <span className="hidden sm:inline">Back</span>
         </Link>
@@ -383,12 +383,13 @@ export function PosApp({
               </p>
             ) : (
               <ul className="grid grid-cols-1 min-[360px]:grid-cols-2 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 min-[2200px]:grid-cols-5 gap-2.5 sm:gap-3 pb-24 lg:pb-4">
-                {products.map((p) => {
+                {products.map((p, index) => {
                   const prices = p.variants.filter((v) => v.available).map((v) => v.pricePaise);
                   const hasOptions = p.variants.length > 1 || p.modifierGroups.length > 0;
                   const isBurst = burstProductId === p.id;
+                  const staggerMs = index * 40;
                   return (
-                    <li key={p.id} className={cn(isBurst && "ft-confirm-burst")}>
+                    <li key={p.id} className={cn(isBurst && "ft-confirm-burst", "ft-scale-in")} style={{ animationDelay: `${staggerMs}ms` }}>
                       <ProductCard
                         product={p}
                         size="compact"
@@ -398,6 +399,7 @@ export function PosApp({
                         locale={menu.locale}
                         onAdd={quickAdd}
                         className={cn(isBurst && "ring-2 ring-brand-500/40")}
+                        staggerDelayMs={staggerMs}
                       />
                     </li>
                   );
@@ -409,10 +411,10 @@ export function PosApp({
 
         {/* Mobile floating review & charge pill */}
         {cart.length > 0 && !mobileCartOpen && (
-          <div className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom,0px))] z-30 lg:hidden ft-enter">
+          <div className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom,0px))] z-30 lg:hidden ft-drawer-slide">
             <button
               onClick={() => setMobileCartOpen(true)}
-              className="flex h-14 w-full items-center justify-between rounded-2xl bg-brand-800 px-4 sm:px-5 text-white shadow-2xl ring-2 ring-emerald-400/40 ft-press transition active:scale-[0.98]"
+              className="flex h-14 w-full items-center justify-between rounded-2xl bg-brand-800 px-4 sm:px-5 text-white shadow-2xl ring-2 ring-emerald-400/40 ft-press transition active:scale-[0.98] hover:bg-brand-700"
             >
               <span className="flex items-center gap-2 text-xs sm:text-sm font-semibold">
                 <ShoppingBag className="size-4 sm:size-5 text-emerald-300" />
@@ -428,7 +430,7 @@ export function PosApp({
           className={cn(
             "shrink-0 flex-col border-line bg-surface lg:flex lg:w-[360px] xl:w-[400px] lg:border-t-0 lg:border-l",
             mobileCartOpen
-              ? "fixed inset-0 z-50 flex max-h-none flex-col overflow-hidden bg-surface pb-[env(safe-area-inset-bottom,0px)] ft-enter"
+              ? "fixed inset-0 z-50 flex max-h-none flex-col overflow-hidden bg-surface pb-[env(safe-area-inset-bottom,0px)] ft-drawer-slide"
               : "hidden lg:flex lg:h-full lg:max-h-none",
           )}
           aria-label="Current order"

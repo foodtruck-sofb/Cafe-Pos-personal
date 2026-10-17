@@ -42,13 +42,28 @@
 
 :root {
   color-scheme: light;
+  /* ---------- Easing ---------- */
   --ft-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --ft-ease-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --ft-ease-in: cubic-bezier(0.4, 0, 1, 1);
   --ft-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ft-spring-soft: cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  --ft-spring-bounce: cubic-bezier(0.68, -0.55, 0.265, 1.55);
+
+  /* ---------- Durations ---------- */
+  --ft-duration-instant: 75ms;
   --ft-duration-quick: 140ms;
   --ft-duration-base: 220ms;
   --ft-duration-slow: 380ms;
+  --ft-duration-slower: 500ms;
+  --ft-duration-max: 700ms;
 
-  /* Viewport safe areas */
+  /* ---------- Stagger delays (ms) ---------- */
+  --ft-stagger-quick: 60ms;
+  --ft-stagger-base: 90ms;
+  --ft-stagger-slow: 140ms;
+
+  /* ---------- Viewport safe areas ---------- */
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
@@ -143,7 +158,9 @@ dialog::backdrop {
     scroll-behavior: auto !important;
   }
   .ft-enter, .ft-exit-done, .ft-row-insert, .ft-row-remove, .ft-toast, .ft-ticket-arrive,
-  .ft-confirm-burst, .ft-press, .ft-card-hover {
+  .ft-confirm-burst, .ft-press, .ft-card-hover, .ft-fade-in, .ft-slide-up, .ft-slide-down,
+  .ft-scale-in, .ft-reveal > *, .ft-pulse-soft, .ft-shimmer, .ft-float, .ft-bounce-once,
+  .ft-welcome-burst, .ft-kiosk-card-appear, .ft-cart-pop, .ft-drawer-slide {
     animation: none !important;
     transition: none !important;
   }
@@ -237,6 +254,158 @@ dialog::backdrop {
               box-shadow var(--ft-duration-quick) var(--ft-ease),
               border-color var(--ft-duration-quick) var(--ft-ease),
               background-color var(--ft-duration-quick) var(--ft-ease);
+}
+
+/* Fade in */
+@keyframes ft-fade-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+.ft-fade-in {
+  animation: ft-fade-in var(--ft-duration-base) var(--ft-ease) both;
+}
+
+/* Slide up from bottom */
+@keyframes ft-slide-up {
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.ft-slide-up {
+  animation: ft-slide-up var(--ft-duration-base) var(--ft-ease) both;
+}
+
+/* Slide down from top */
+@keyframes ft-slide-down {
+  from { opacity: 0; transform: translateY(-12px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.ft-slide-down {
+  animation: ft-slide-down var(--ft-duration-base) var(--ft-ease) both;
+}
+
+/* Scale in */
+@keyframes ft-scale-in {
+  from { opacity: 0; transform: scale(0.92); }
+  to   { opacity: 1; transform: scale(1); }
+}
+.ft-scale-in {
+  animation: ft-scale-in var(--ft-duration-base) var(--ft-ease) both;
+}
+
+/* Staggered slide-up reveal (children) */
+.ft-reveal > * {
+  opacity: 0;
+  transform: translateY(10px);
+  animation: ft-slide-up var(--ft-duration-base) var(--ft-ease) both;
+}
+.ft-reveal > *:nth-child(1) { animation-delay: var(--ft-stagger-quick); animation-fill-mode: both; }
+.ft-reveal > *:nth-child(2) { animation-delay: calc(var(--ft-stagger-quick) * 2); animation-fill-mode: both; }
+.ft-reveal > *:nth-child(3) { animation-delay: calc(var(--ft-stagger-quick) * 3); animation-fill-mode: both; }
+.ft-reveal > *:nth-child(4) { animation-delay: calc(var(--ft-stagger-quick) * 4); animation-fill-mode: both; }
+.ft-reveal > *:nth-child(5) { animation-delay: calc(var(--ft-stagger-quick) * 5); animation-fill-mode: both; }
+.ft-reveal > *:nth-child(6) { animation-delay: calc(var(--ft-stagger-quick) * 6); animation-fill-mode: both; }
+.ft-reveal > *:nth-child(7) { animation-delay: calc(var(--ft-stagger-quick) * 7); animation-fill-mode: both; }
+.ft-reveal > *:nth-child(8) { animation-delay: calc(var(--ft-stagger-quick) * 8); animation-fill-mode: both; }
+
+/* Soft pulse for attention states */
+@keyframes ft-pulse-soft {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.85; transform: scale(1.04); }
+}
+.ft-pulse-soft {
+  animation: ft-pulse-soft var(--ft-duration-slower) var(--ft-ease-in) infinite;
+}
+
+/* Shimmer for loading skeletons */
+@keyframes ft-shimmer {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
+}
+.ft-shimmer {
+  overflow: hidden;
+  position: relative;
+}
+.ft-shimmer::after {
+  content: "";
+  position: absolute;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.45), transparent);
+  transform: translateX(-100%);
+  animation: ft-shimmer var(--ft-duration-slower) var(--ft-ease) infinite;
+}
+
+/* Gentle float for decorative elements */
+@keyframes ft-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+.ft-float {
+  animation: ft-float var(--ft-duration-slower) var(--ft-ease-in) infinite;
+}
+
+/* Single bounce for confirmation */
+@keyframes ft-bounce-once {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.12); }
+  60% { transform: scale(0.96); }
+  100% { transform: scale(1); }
+}
+.ft-bounce-once {
+  animation: ft-bounce-once var(--ft-duration-base) var(--ft-spring-soft) both;
+}
+
+/* Pressed state for touch targets */
+.ft-press:active {
+  transform: scale(0.975);
+}
+
+/* Hover lift for cards */
+.ft-card-hover:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-lg);
+}
+
+/* Entrance variants for page transitions */
+.ft-enter-slow {
+  animation: ft-page-enter var(--ft-duration-slow) var(--ft-ease) both;
+}
+
+/* Kiosk welcome burst - radiating expansion */
+@keyframes ft-welcome-burst {
+  0% { transform: scale(0.85); opacity: 0; }
+  60% { transform: scale(1.05); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.ft-welcome-burst {
+  animation: ft-welcome-burst var(--ft-duration-slow) var(--ft-spring-soft) both;
+}
+
+/* Kiosk product card entrance - staggered scale + fade */
+@keyframes ft-kiosk-card-appear {
+  from { opacity: 0; transform: translateY(14px) scale(0.97); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+.ft-kiosk-card-appear {
+  animation: ft-kiosk-card-appear var(--ft-duration-base) var(--ft-ease) both;
+}
+
+/* Add-to-cart pop confirmation */
+@keyframes ft-cart-pop {
+  0% { transform: scale(1); }
+  30% { transform: scale(1.08); }
+  100% { transform: scale(1); }
+}
+.ft-cart-pop {
+  animation: ft-cart-pop var(--ft-duration-quick) var(--ft-spring-soft) both;
+}
+
+/* Cart drawer slide */
+@keyframes ft-drawer-slide {
+  from { transform: translateX(100%); opacity: 0; }
+  to   { transform: translateX(0); opacity: 1; }
+}
+.ft-drawer-slide {
+  animation: ft-drawer-slide var(--ft-duration-base) var(--ft-ease) both;
 }
 
 /* Thermal receipt printing */

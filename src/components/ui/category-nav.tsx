@@ -33,10 +33,10 @@ export function CategoryNav({ items, activeId, onSelect, className }: CategoryNa
             aria-pressed={active}
             onClick={() => onSelect(item.id)}
             className={cn(
-              "inline-flex shrink-0 items-center justify-center rounded-full px-4 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap transition-all duration-150 select-none cursor-pointer ft-press",
+              "inline-flex shrink-0 items-center justify-center rounded-full px-4 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap transition-all duration-200 select-none cursor-pointer ft-press ft-card-hover",
               active
                 ? "bg-brand-800 text-white border border-brand-900 shadow-sm shadow-brand-950/15 ring-2 ring-brand-600/30"
-                : "border border-line bg-canvas/60 text-ink-secondary hover:bg-white hover:text-brand-950 hover:border-brand-200",
+                : "border border-line bg-canvas/60 text-ink-secondary hover:bg-brand-50 hover:text-brand-950 hover:border-brand-200",
             )}
           >
             <span>{item.name}</span>
@@ -56,4 +56,3 @@ export function CategoryNav({ items, activeId, onSelect, className }: CategoryNa
     </nav>
   );
 }
-

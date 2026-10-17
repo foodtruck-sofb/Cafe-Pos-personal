@@ -21,6 +21,8 @@ export interface ProductCardProps {
   currency?: string;
   locale?: string;
   className?: string;
+  /** Entrance animation delay in milliseconds (for staggered reveals). */
+  staggerDelayMs?: number;
 }
 
 const sizeProps: Record<ProductCardSize, { title: string; desc: string; button: "sm" | "md" | "lg" }> = {
@@ -38,6 +40,7 @@ export function ProductCard({
   currency,
   locale,
   className,
+  staggerDelayMs,
 }: ProductCardProps) {
   const { title, desc, button } = sizeProps[size];
   const variants = product.variants.filter((v) => v.available);
@@ -48,22 +51,25 @@ export function ProductCard({
   return (
     <article
       className={cn(
-        "group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-line bg-surface p-2.5 sm:p-3 shadow-2xs transition-all duration-200",
-        "hover:border-brand-300 hover:shadow-md hover:-translate-y-0.5",
-        disabled && "opacity-60 pointer-events-none",
+        "group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-line bg-surface shadow-2xs ft-kiosk-card-appear",
+        "hover:border-brand-300 hover:shadow-md hover:-translate-y-1",
+        "transition-all duration-200 ease-out",
+        disabled && "opacity-50 pointer-events-none",
+        staggerDelayMs ? `style="animation-delay:${staggerDelayMs}ms"` : "",
         className,
       )}
+      style={{ animationDelay: staggerDelayMs ? `${staggerDelayMs}ms` : undefined }}
     >
       <div>
         {/* Product Media Container */}
-        <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl bg-gradient-to-br from-brand-50 via-canvas to-amber-50/30 border border-line-subtle">
+        <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl bg-gradient-to-br from-brand-50 via-canvas to-amber-50/30 border border-line-subtle ft-transition">
           {product.imageUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={product.imageUrl}
               alt={product.displayName}
               loading="lazy"
-              className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+              className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
             />
           ) : (
             <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 text-brand-700/60">
@@ -75,33 +81,33 @@ export function ProductCard({
           )}
 
           {unavailable && (
-            <div className="absolute inset-0 flex items-center justify-center bg-black/60 backdrop-blur-xs">
-              <Badge tone="red" size="sm" className="font-bold tracking-wider">
+            <div className="absolute inset-0 flex items-center justify-center bg-black/55 backdrop-blur-sm">
+              <Badge tone="red" size="sm" className="font-bold tracking-wider shadow-sm">
                 {product.unavailableReason || "Sold out"}
               </Badge>
             </div>
           )}
 
           {hasOptions && !unavailable && (
-            <span className="absolute top-2 right-2 rounded-full border border-brand-900/40 bg-brand-950/85 px-2 py-0.5 text-[10px] font-bold text-white shadow-sm backdrop-blur-xs">
-              + Customise
+            <span className="absolute top-3 right-3 rounded-full border border-brand-900/40 bg-brand-950/90 px-2.5 py-0.5 text-[10px] font-bold text-white shadow-sm backdrop-blur-md">
+              Customise
             </span>
           )}
         </div>
 
         {/* Product Details */}
-        <div className="mt-2 sm:mt-2.5">
-          <h3 className={cn("font-semibold text-ink leading-snug group-hover:text-brand-900 transition-colors line-clamp-2 min-h-[2.4rem]", title)}>
+        <div className="mt-2.5 sm:mt-3">
+          <h3 className={cn("font-semibold text-ink leading-snug group-hover:text-brand-800 transition-colors line-clamp-2 min-h-[2.6rem]", title)}>
             {product.displayName}
           </h3>
           {product.description && (
-            <p className={cn("mt-0.5 text-muted leading-relaxed line-clamp-2", desc)}>{product.description}</p>
+            <p className={cn("mt-1 text-muted leading-relaxed line-clamp-2", desc)}>{product.description}</p>
           )}
         </div>
       </div>
 
       {/* Price & Action Footer */}
-      <div className="mt-2.5 sm:mt-3 flex items-center justify-between gap-1.5 pt-2 border-t border-line/60">
+      <div className="mt-3 sm:mt-3.5 flex items-center justify-between gap-1.5 pt-3 border-t border-line/60">
         <div className="min-w-0 flex-1 flex items-baseline gap-1">
           <span className="tabular text-sm sm:text-base lg:text-lg font-bold text-brand-900 font-[family-name:var(--font-display)] truncate">
             {formatMoney(displayPrice, currency ?? "INR", locale ?? "en-IN")}
@@ -110,7 +116,7 @@ export function ProductCard({
         </div>
 
         {disabled ? (
-          <Badge tone="neutral" size="sm" className="shrink-0">
+          <Badge tone="neutral" size="sm" className="shrink-0 shadow-xs">
             Unavailable
           </Badge>
         ) : (
@@ -118,7 +124,7 @@ export function ProductCard({
             variant={hasOptions ? "secondary" : "primary"}
             size={button}
             onClick={() => onAdd?.(product)}
-            className="shrink-0 shadow-2xs text-xs font-semibold px-2.5 sm:px-3"
+            className="shrink-0 shadow-xs text-xs font-semibold px-3 sm:px-3.5"
             disabled={disabled}
             aria-label={`Add ${product.displayName}`}
           >
@@ -130,4 +136,3 @@ export function ProductCard({
     </article>
   );
 }
-

@@ -39,7 +39,7 @@ export function CartRow({
   return (
     <li
       className={cn(
-        "flex gap-3 items-center px-4 py-3.5 rounded-xl transition-colors duration-150 hover:bg-brand-50/40 border-b border-line/60 last:border-b-0",
+        "flex gap-3 items-center px-4 py-3.5 rounded-xl border-b border-line/60 last:border-b-0 transition-colors duration-150 hover:bg-brand-50/30",
         removing ? "ft-row-remove" : "ft-row-insert",
         className,
       )}
@@ -101,4 +101,3 @@ export function CartRow({
     </li>
   );
 }
-

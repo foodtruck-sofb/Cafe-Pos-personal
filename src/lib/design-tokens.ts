@@ -124,6 +124,12 @@ export const tokens = {
     easing: "cubic-bezier(0.22, 1, 0.36, 1)",
     easingEaseOut: "cubic-bezier(0.4, 0, 0.2, 1)",
     easingEaseIn: "cubic-bezier(0.4, 0, 1, 1)",
+    easingSpring: "cubic-bezier(0.34, 1.56, 0.64, 1)",
+    easingSpringSoft: "cubic-bezier(0.175, 0.885, 0.32, 1.275)",
+    /* Stagger delays (ms) */
+    staggerQuick: 60,
+    staggerBase: 90,
+    staggerSlow: 140,
   },
 
   /* ---------- Z-index ---------- */

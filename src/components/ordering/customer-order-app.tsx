@@ -32,6 +32,13 @@ type Step = "welcome" | "menu" | "review" | "done";
 /**
  * Customer self-ordering for both the kiosk (touch screen, idle reset) and QR (customer's phone).
  * Prices shown are a preview; the server re-prices every order.
+ *
+ * Animation system:
+ * - Welcome screen: staggered reveal + floating decorative elements
+ * - Menu: staggered product card reveals on category change
+ * - Cart: slide-up drawer with pop confirmation on add
+ * - Confirmation: burst success animation + order number reveal
+ * - All animations respect prefers-reduced-motion
  */
 export function CustomerOrderApp({
   mode,
@@ -201,7 +208,7 @@ export function CustomerOrderApp({
   return (
     <div className={cn("flex min-h-dvh flex-col bg-canvas selection:bg-brand-100", big && "text-lg", contrast && "bg-white contrast-125")}>
       {/* Header */}
-      <header className="sticky top-0 z-40 flex items-center justify-between border-b border-brand-900/30 bg-gradient-to-r from-brand-950 via-brand-900 to-brand-950 px-4 py-3 text-white shadow-lg">
+      <header className="sticky top-0 z-40 flex items-center justify-between border-b border-brand-900/30 bg-gradient-to-r from-brand-950 via-brand-900 to-brand-950 px-4 py-3 text-white shadow-lg ft-slide-down">
         <div className="flex items-center gap-3">
           {step === "review" ? (
             <button
@@ -212,12 +219,12 @@ export function CustomerOrderApp({
               <ArrowLeft className="size-5" />
             </button>
           ) : (
-            <div className="flex size-10 items-center justify-center rounded-xl bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-400/30 ft-press">
+            <div className="flex size-10 items-center justify-center rounded-xl bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-400/30 ft-press ft-float">
               <Utensils className="size-5" />
             </div>
           )}
           <div>
-            <p className="min-w-0 font-bold tracking-tight text-white">{businessName}</p>
+            <p className="min-w-0 font-bold tracking-tight text-white font-[family-name:var(--font-display)]">{businessName}</p>
             <p className="text-xs font-medium text-emerald-300/80">
               {mode === "kiosk" ? "Self-Service Ordering Kiosk" : "Direct Mobile Order"}
             </p>
@@ -257,17 +264,19 @@ export function CustomerOrderApp({
 
       {/* STEP 1: Welcome (kiosk) */}
       {step === "welcome" ? (
-        <div className="relative flex flex-1 flex-col items-center justify-center overflow-hidden bg-gradient-to-b from-brand-950 via-brand-900 to-brand-950 px-6 text-center text-white ft-enter">
-          <div className="pointer-events-none absolute -top-40 size-[600px] rounded-full bg-emerald-500/12 blur-[120px]" />
-          <div className="pointer-events-none absolute -bottom-40 size-[600px] rounded-full bg-accent-500/8 blur-[120px]" />
+        <div className="relative flex flex-1 flex-col items-center justify-center overflow-hidden bg-gradient-to-b from-brand-950 via-brand-900 to-brand-950 px-6 text-center text-white ft-welcome-burst">
+          {/* Decorative floating gradients */}
+          <div className="pointer-events-none absolute -top-40 size-[700px] rounded-full bg-emerald-500/10 blur-[120px] ft-float" style={{ animationDelay: "0s" }} />
+          <div className="pointer-events-none absolute -bottom-40 size-[700px] rounded-full bg-accent-500/6 blur-[120px] ft-float" style={{ animationDelay: "1.5s" }} />
+          <div className="pointer-events-none absolute top-1/3 left-10 size-[400px] rounded-full bg-brand-600/10 blur-[100px] ft-float" style={{ animationDelay: "3s" }} />
 
-          <div className="relative z-10 flex max-w-xl flex-col items-center gap-6 ft-stagger">
-            <span className="inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-4 py-1.5 text-sm font-semibold tracking-wide text-emerald-300">
+          <div className="relative z-10 flex max-w-xl flex-col items-center gap-6 ft-reveal">
+            <span className="inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-4 py-1.5 text-sm font-semibold tracking-wide text-emerald-300 ft-shimmer">
               <Sparkles className="size-4" /> Freshly prepared on the truck
             </span>
 
             <div className="space-y-2">
-              <h1 className="text-4xl font-black tracking-tight sm:text-6xl">
+              <h1 className="text-4xl font-black tracking-tight sm:text-6xl font-[family-name:var(--font-display)]">
                 {welcomeMessage || `Welcome to ${businessName}`}
               </h1>
               <p className="text-lg text-brand-200 sm:text-xl max-w-md">
@@ -277,7 +286,7 @@ export function CustomerOrderApp({
 
             <button
               onClick={() => setStep("menu")}
-              className="group relative flex w-full max-w-md items-center justify-center gap-3 rounded-3xl bg-accent-500 py-6 text-2xl font-bold text-white shadow-2xl shadow-accent-500/40 ft-press transition-all hover:bg-accent-600 hover:shadow-accent-500/50 active:scale-98"
+              className="group relative flex w-full max-w-md items-center justify-center gap-3 rounded-3xl bg-accent-500 py-6 text-2xl font-bold text-white shadow-2xl shadow-accent-500/40 ft-press transition-all hover:bg-accent-600 hover:shadow-accent-500/50 active:scale-98 ft-cart-pop"
             >
               <span>Tap to Start Order</span>
               <ChevronRight className="size-7 transition-transform group-hover:translate-x-1" />
@@ -318,7 +327,7 @@ export function CustomerOrderApp({
             </div>
           ) : (
             <>
-              <nav aria-label="Categories" className="sticky top-0 z-20 flex gap-2 overflow-x-auto border-b border-line bg-surface/95 px-4 py-2.5">
+              <nav aria-label="Categories" className="sticky top-0 z-20 flex gap-2 overflow-x-auto border-b border-line bg-surface/95 px-4 py-2.5 ft-slide-down">
                 {menu.categories.map((c) => {
                   const isActive = category?.id === c.id;
                   return (
@@ -327,7 +336,7 @@ export function CustomerOrderApp({
                       onClick={() => setCategoryId(c.id)}
                       aria-pressed={isActive}
                       className={cn(
-                        "flex shrink-0 items-center gap-2 rounded-full px-5 font-medium ft-press transition-all active:scale-95",
+                        "flex shrink-0 items-center gap-2 rounded-full px-5 font-medium ft-press transition-all active:scale-95 ft-card-hover",
                         big ? "h-14 text-lg" : "h-11 text-sm",
                         isActive
                           ? "bg-brand-700 text-white shadow-sm shadow-brand-700/20"
@@ -345,12 +354,14 @@ export function CustomerOrderApp({
 
               <main className="flex-1 px-3 sm:px-4 pt-3 sm:pt-4 pb-44">
                 <ul className={cn("grid gap-3 sm:gap-4", mode === "kiosk" ? "grid-cols-1 min-[480px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5" : "grid-cols-1 min-[500px]:grid-cols-2")}>
-                  {category?.products.map((p) => {
+                  {category?.products.map((p, index) => {
                     const price = Math.min(...p.variants.map((v) => v.pricePaise));
                     const hasOptions = p.variants.length > 1 || p.modifierGroups.length > 0;
                     const isBurst = burstProductId === p.id;
+                    // Staggered reveal: delay increases with index + category version bump
+                    const staggerMs = index * 60;
                     return (
-                      <li key={p.id} className={cn(isBurst && "ft-confirm-burst")}>
+                      <li key={p.id} className={cn(isBurst && "ft-confirm-burst", "ft-kiosk-card-appear")} style={{ animationDelay: `${staggerMs}ms` }}>
                         <ProductCard
                           product={p}
                           size={mode === "kiosk" ? "large" : "comfortable"}
@@ -360,6 +371,7 @@ export function CustomerOrderApp({
                           locale={menu.locale}
                           onAdd={tap}
                           className={cn(isBurst && "ring-2 ring-brand-500/40")}
+                          staggerDelayMs={staggerMs}
                         />
                       </li>
                     );
@@ -375,7 +387,7 @@ export function CustomerOrderApp({
 
               {/* Floating cart review bar */}
               {count > 0 ? (
-                <div className="fixed inset-x-0 bottom-0 z-50 border-t border-line bg-surface/95 p-3 sm:p-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom,0px))] shadow-2xl backdrop-blur-md ft-enter">
+                <div className="fixed inset-x-0 bottom-0 z-50 border-t border-line bg-surface/95 p-3 sm:p-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom,0px))] shadow-2xl backdrop-blur-md ft-drawer-slide">
                   <div className="mx-auto max-w-3xl">
                     <button
                       onClick={() => setStep("review")}
@@ -389,7 +401,7 @@ export function CustomerOrderApp({
                         <span>Review Order</span>
                       </span>
                       <span className="flex items-center gap-2">
-                        <span className="font-extrabold text-emerald-300">{totals ? fmt(totals.totalPaise) : ""}</span>
+                        <span className="font-extrabold text-emerald-300 tabular">{totals ? fmt(totals.totalPaise) : ""}</span>
                         <ChevronRight className="size-5" />
                       </span>
                     </button>
@@ -403,7 +415,7 @@ export function CustomerOrderApp({
 
       {/* STEP 3: Review */}
       {step === "review" && totals ? (
-        <main className="mx-auto w-full max-w-2xl flex-1 px-3.5 sm:px-4 py-5 sm:py-6 pb-40">
+        <main className="mx-auto w-full max-w-2xl flex-1 px-3.5 sm:px-4 py-5 sm:py-6 pb-40 ft-fade-in">
           <div className="mb-6 flex items-center justify-between border-b border-line pb-4 text-xs font-semibold text-muted">
             <span className="flex items-center gap-1.5 text-emerald-700">
               <CheckCircle2 className="size-4" /> 1. Menu Selected
@@ -420,7 +432,7 @@ export function CustomerOrderApp({
             </span>
           </div>
 
-          <h1 className="mb-4 text-2xl font-extrabold tracking-tight text-ink">Review Your Order</h1>
+          <h1 className="mb-4 text-2xl font-extrabold tracking-tight text-ink font-[family-name:var(--font-display)]">Review Your Order</h1>
 
           {/* Cart items */}
           <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface shadow-sm">
@@ -529,7 +541,7 @@ export function CustomerOrderApp({
           ) : null}
 
           {/* Sticky checkout footer */}
-          <div className="fixed inset-x-0 bottom-0 z-50 border-t border-line bg-surface/95 p-3.5 sm:p-4 pb-[calc(0.875rem+env(safe-area-inset-bottom,0px))] shadow-2xl backdrop-blur-md">
+          <div className="fixed inset-x-0 bottom-0 z-50 border-t border-line bg-surface/95 p-3.5 sm:p-4 pb-[calc(0.875rem+env(safe-area-inset-bottom,0px))] shadow-2xl backdrop-blur-md ft-drawer-slide">
             <div className="mx-auto max-w-2xl space-y-2">
               <button
                 onClick={submit}
@@ -563,21 +575,21 @@ export function CustomerOrderApp({
 
       {/* STEP 4: Confirmation */}
       {step === "done" && result ? (
-        <main className="relative flex flex-1 flex-col items-center justify-center overflow-hidden px-6 py-12 text-center ft-enter">
-          <div className="pointer-events-none absolute -top-32 size-[560px] rounded-full bg-emerald-500/10 blur-[120px]" />
+        <main className="relative flex flex-1 flex-col items-center justify-center overflow-hidden px-6 py-12 text-center ft-scale-in">
+          <div className="pointer-events-none absolute -top-32 size-[560px] rounded-full bg-emerald-500/10 blur-[120px] ft-float" style={{ animationDelay: "0s" }} />
           <div className="relative z-10 flex max-w-md flex-col items-center gap-6">
             <div className="flex size-20 items-center justify-center rounded-3xl bg-emerald-100 text-emerald-700 ring-8 ring-emerald-100 shadow-lg ft-checkout-burst">
               <CheckCircle2 className="size-12" aria-hidden />
             </div>
 
             <div className="space-y-1">
-              <h1 className="text-2xl font-black text-ink">Order Sent to Kitchen!</h1>
+              <h1 className="text-2xl font-black text-ink font-[family-name:var(--font-display)]">Order Sent to Kitchen!</h1>
               <p className="text-sm font-medium text-muted">Thank you, <span className="font-bold text-ink">{name}</span></p>
             </div>
 
-            <div className="w-full rounded-2xl border-2 border-emerald-500/30 bg-gradient-to-b from-white to-emerald-50/40 p-6 shadow-xl">
+            <div className="w-full rounded-2xl border-2 border-emerald-500/30 bg-gradient-to-b from-white to-emerald-50/40 p-6 shadow-xl ft-scale-in">
               <p className="text-xs font-extrabold uppercase tracking-widest text-emerald-800">Your Pickup Order Number</p>
-              <p className="mt-2 text-7xl font-black tracking-tighter text-brand-950 sm:text-8xl">{result.orderNumber}</p>
+              <p className="mt-2 text-7xl font-black tracking-tighter text-brand-950 sm:text-8xl tabular">{result.orderNumber}</p>
               <div className="mt-4 inline-flex items-center gap-2 rounded-full bg-emerald-600/10 px-4 py-1.5 text-xs font-bold text-emerald-800">
                 <Clock className="size-3.5" /> Est. Preparation: 8–12 mins
               </div>
