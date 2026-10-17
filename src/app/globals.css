@@ -160,7 +160,8 @@ dialog::backdrop {
   .ft-enter, .ft-exit-done, .ft-row-insert, .ft-row-remove, .ft-toast, .ft-ticket-arrive,
   .ft-confirm-burst, .ft-press, .ft-card-hover, .ft-fade-in, .ft-slide-up, .ft-slide-down,
   .ft-scale-in, .ft-reveal > *, .ft-pulse-soft, .ft-shimmer, .ft-float, .ft-bounce-once,
-  .ft-welcome-burst, .ft-kiosk-card-appear, .ft-cart-pop, .ft-drawer-slide {
+  .ft-welcome-burst, .ft-kiosk-card-appear, .ft-cart-pop, .ft-drawer-slide,
+  .chef-wave, .truck-bounce, .ingredient-float, .ingredient-wiggle {
     animation: none !important;
     transition: none !important;
   }
@@ -406,6 +407,56 @@ dialog::backdrop {
 }
 .ft-drawer-slide {
   animation: ft-drawer-slide var(--ft-duration-base) var(--ft-ease) both;
+}
+
+/* ------------------------------------------------------------
+   Kiosk mascot animations
+   ------------------------------------------------------------ */
+
+/* Chef waving arm */
+.chef-left-arm {
+  transform-origin: 50px 75px;
+  animation: ft-chef-wave 3s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes ft-chef-wave {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-45deg); }
+  50% { transform: rotate(10deg); }
+  75% { transform: rotate(-30deg); }
+}
+
+/* Truck gentle bounce / idle */
+@keyframes ft-truck-bounce {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-6px) rotate(1deg); }
+}
+.truck-bounce {
+  animation: ft-truck-bounce 4s var(--ft-ease-in) infinite;
+}
+
+/* Ingredient float */
+@keyframes ft-ingredient-float {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-8px) rotate(3deg); }
+}
+.ingredient-float {
+  animation: ft-ingredient-float 3s var(--ft-ease-in) infinite;
+}
+
+/* Ingredient wiggle (for small food items) */
+@keyframes ft-ingredient-wiggle {
+  0%, 100% { transform: rotate(-2deg); }
+  50% { transform: rotate(2deg); }
+}
+.ingredient-wiggle {
+  animation: ft-ingredient-wiggle 2s var(--ft-ease-in) infinite;
+}
+
+/* Confetti particle launch */
+@keyframes ft-confetti-launch {
+  0% { transform: translate(0, 0) scale(1) rotate(0deg); opacity: 1; }
+  100% { transform: translate(var(--tx), var(--ty)) scale(0) rotate(360deg); opacity: 0; }
 }
 
 /* Thermal receipt printing */

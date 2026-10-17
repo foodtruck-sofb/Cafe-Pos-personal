@@ -12,6 +12,7 @@ import { ProductCard } from "@/components/ui/product-card";
 import { CartRow } from "@/components/ui/cart-row";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useToast } from "@/components/ui/client";
+import { ChefMascot, TruckMascot, IngredientMascot, ConfettiBurst } from "@/components/kiosk/mascots";
 
 export type PlaceOrderResult =
   | { ok: true; data: { orderNumber: string; publicToken: string; status: string; totalPaise: number } }
@@ -84,6 +85,7 @@ export function CustomerOrderApp({
   const [orderKey, setOrderKey] = useState(() => crypto.randomUUID());
   // Brief add-to-cart confirmation burst on the touched product card.
   const [burstProductId, setBurstProductId] = useState<string | null>(null);
+  const [confetti, setConfetti] = useState(false);
   const lastActivity = useRef(0);
   const fmt = useCallback((p: number) => formatMoney(p, menu.currency, menu.locale), [menu.currency, menu.locale]);
   const category = menu.categories.find((c) => c.id === categoryId) ?? menu.categories[0];
@@ -192,6 +194,7 @@ export function CustomerOrderApp({
       });
       if (res.ok) {
         setResult({ orderNumber: res.data.orderNumber, totalPaise: res.data.totalPaise, status: res.data.status, token: res.data.publicToken });
+        setConfetti(true);
         setStep("done");
         lastActivity.current = Date.now();
         onDone?.(res.data.publicToken);
@@ -271,6 +274,12 @@ export function CustomerOrderApp({
           <div className="pointer-events-none absolute top-1/3 left-10 size-[400px] rounded-full bg-brand-600/10 blur-[100px] ft-float" style={{ animationDelay: "3s" }} />
 
           <div className="relative z-10 flex max-w-xl flex-col items-center gap-6 ft-reveal">
+            {/* Mascot lineup on welcome */}
+            <div className="flex items-end gap-4 mt-4 mb-2">
+              <ChefMascot className="chef-wave" />
+              <TruckMascot className="truck-bounce" />
+            </div>
+
             <span className="inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-4 py-1.5 text-sm font-semibold tracking-wide text-emerald-300 ft-shimmer">
               <Sparkles className="size-4" /> Freshly prepared on the truck
             </span>
@@ -353,6 +362,15 @@ export function CustomerOrderApp({
               </nav>
 
               <main className="flex-1 px-3 sm:px-4 pt-3 sm:pt-4 pb-44">
+                {/* Decorative ingredient mascots above menu grid */}
+                {mode === "kiosk" && (
+                  <div className="mb-3 flex justify-center gap-2 ft-reveal">
+                    <IngredientMascot type="tomato" size="sm" className="ingredient-float" style={{ animationDelay: "0ms" }} />
+                    <IngredientMascot type="broccoli" size="sm" className="ingredient-wiggle" style={{ animationDelay: "400ms" }} />
+                    <IngredientMascot type="cheese" size="sm" className="ingredient-float" style={{ animationDelay: "800ms" }} />
+                    <IngredientMascot type="bun" size="sm" className="ingredient-wiggle" style={{ animationDelay: "1.2s" }} />
+                  </div>
+                )}
                 <ul className={cn("grid gap-3 sm:gap-4", mode === "kiosk" ? "grid-cols-1 min-[480px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5" : "grid-cols-1 min-[500px]:grid-cols-2")}>
                   {category?.products.map((p, index) => {
                     const price = Math.min(...p.variants.map((v) => v.pricePaise));
@@ -577,6 +595,7 @@ export function CustomerOrderApp({
       {step === "done" && result ? (
         <main className="relative flex flex-1 flex-col items-center justify-center overflow-hidden px-6 py-12 text-center ft-scale-in">
           <div className="pointer-events-none absolute -top-32 size-[560px] rounded-full bg-emerald-500/10 blur-[120px] ft-float" style={{ animationDelay: "0s" }} />
+          <ConfettiBurst active={confetti} />
           <div className="relative z-10 flex max-w-md flex-col items-center gap-6">
             <div className="flex size-20 items-center justify-center rounded-3xl bg-emerald-100 text-emerald-700 ring-8 ring-emerald-100 shadow-lg ft-checkout-burst">
               <CheckCircle2 className="size-12" aria-hidden />
