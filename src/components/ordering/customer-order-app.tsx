@@ -272,8 +272,14 @@ export function CustomerOrderApp({
           businessName={businessName}
           welcomeMessage={welcomeMessage}
           pickupInstructions={pickupInstructions}
-          onStartOrder={() => setStep("menu")}
+          onStartOrder={(targetCategoryId) => {
+            if (targetCategoryId) {
+              setCategoryId(targetCategoryId);
+            }
+            setStep("menu");
+          }}
           mode={mode}
+          menu={menu}
         />
       ) : null}
 

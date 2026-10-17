@@ -161,7 +161,9 @@ dialog::backdrop {
   .ft-confirm-burst, .ft-press, .ft-card-hover, .ft-fade-in, .ft-slide-up, .ft-slide-down,
   .ft-scale-in, .ft-reveal > *, .ft-pulse-soft, .ft-shimmer, .ft-float, .ft-bounce-once,
   .ft-welcome-burst, .ft-kiosk-card-appear, .ft-cart-pop, .ft-drawer-slide,
-  .chef-wave, .truck-bounce, .ingredient-float, .ingredient-wiggle {
+  .chef-wave, .truck-bounce, .ingredient-float, .ingredient-wiggle,
+  .float-char, .float-accent, .cloud-drift, .ft-spring-bounce, .ft-orbit-float,
+  .ft-hero-layer, .ft-headline-reveal, .ft-scene-fade-in, .ft-idle-pulse, .ft-shimmer-glow {
     animation: none !important;
     transition: none !important;
   }
@@ -463,11 +465,22 @@ dialog::backdrop {
    Kiosk welcome scene animations (reference-inspired)
    ------------------------------------------------------------ */
 
+/* Soft spring bounce with controlled overshoot */
+@keyframes ft-spring-bounce {
+  0% { transform: scale(0.6) translateY(24px); opacity: 0; }
+  65% { transform: scale(1.08) translateY(-4px); opacity: 1; }
+  82% { transform: scale(0.96) translateY(2px); }
+  100% { transform: scale(1) translateY(0); opacity: 1; }
+}
+.ft-spring-bounce {
+  animation: ft-spring-bounce 700ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
 /* Gentle float for food characters */
 @keyframes float-char {
-  0%, 100% { transform: translateY(0) rotate(var(--start-rot)); }
-  33% { transform: translateY(-12px) rotate(calc(var(--start-rot) + 3deg)); }
-  66% { transform: translateY(-4px) rotate(calc(var(--start-rot) - 2deg)); }
+  0%, 100% { transform: translateY(0) rotate(var(--start-rot, 0deg)); }
+  33% { transform: translateY(-12px) rotate(calc(var(--start-rot, 0deg) + 3deg)); }
+  66% { transform: translateY(-4px) rotate(calc(var(--start-rot, 0deg) - 2deg)); }
 }
 
 /* Gentle drift for ingredient accents */
@@ -476,31 +489,68 @@ dialog::backdrop {
   50% { transform: translate(10px, -10px) rotate(180deg); opacity: 0.9; }
 }
 
-/* Cloud drift (very slow, subtle) */
+/* Cloud drift (smooth, atmospheric) */
 @keyframes ft-cloud-drift {
-  0%, 100% { transform: translateX(0) scale(var(--cloud-scale)); }
-  50% { transform: translateX(15px) scale(calc(var(--cloud-scale) * 1.03)); }
+  0%, 100% { transform: translateX(0) scale(var(--cloud-scale, 1)); }
+  50% { transform: translateX(18px) scale(calc(var(--cloud-scale, 1) * 1.04)); }
 }
 .cloud-drift {
-  animation: ft-cloud-drift 8s var(--ft-ease-in) infinite;
+  animation: ft-cloud-drift 9s ease-in-out infinite;
+}
+
+/* Orbiting ingredients around signature food */
+@keyframes ft-orbit-float {
+  0%, 100% { transform: translate(var(--orbit-x, 0px), var(--orbit-y, 0px)) rotate(var(--orbit-r, 0deg)) scale(1); }
+  50% { transform: translate(calc(var(--orbit-x, 0px) * 1.12), calc(var(--orbit-y, 0px) - 10px)) rotate(calc(var(--orbit-r, 0deg) + 6deg)) scale(1.05); }
+}
+.ft-orbit-float {
+  animation: ft-orbit-float 4.5s ease-in-out infinite;
+}
+
+/* Hero dish exploded layer entrance */
+@keyframes ft-hero-layer {
+  0% { opacity: 0; transform: translateY(var(--layer-off-y, 40px)) scale(0.85); }
+  70% { transform: translateY(calc(var(--layer-off-y, 40px) * -0.1)) scale(1.03); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+.ft-hero-layer {
+  animation: ft-hero-layer 800ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
 
 /* Text entrance — scale + fade for headline */
 @keyframes ft-headline-reveal {
-  0% { opacity: 0; transform: scale(0.92) translateY(10px); }
+  0% { opacity: 0; transform: scale(0.92) translateY(12px); }
   100% { opacity: 1; transform: scale(1) translateY(0); }
 }
 .ft-headline-reveal {
-  animation: ft-headline-reveal 0.8s var(--ft-ease-out) both;
+  animation: ft-headline-reveal 0.75s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Scene cross-fade and gentle scale */
+@keyframes ft-scene-fade-in {
+  0% { opacity: 0; transform: scale(0.97) translateY(8px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+.ft-scene-fade-in {
+  animation: ft-scene-fade-in 450ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 /* Button gentle pulse for idle state */
 @keyframes ft-idle-pulse {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.4); }
-  70% { box-shadow: 0 0 0 14px rgba(245, 158, 11, 0); }
+  0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.45); }
+  70% { box-shadow: 0 0 0 16px rgba(245, 158, 11, 0); }
 }
 .ft-idle-pulse {
-  animation: ft-idle-pulse 2.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  animation: ft-idle-pulse 2.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+/* Shimmer glow for prominent CTA */
+@keyframes ft-shimmer-glow {
+  0%, 100% { box-shadow: 0 10px 25px -5px rgba(245, 158, 11, 0.4), 0 8px 10px -6px rgba(245, 158, 11, 0.2); }
+  50% { box-shadow: 0 20px 35px -5px rgba(245, 158, 11, 0.6), 0 12px 16px -6px rgba(245, 158, 11, 0.3); }
+}
+.ft-shimmer-glow {
+  animation: ft-shimmer-glow 2.4s ease-in-out infinite;
 }
 
 /* Thermal receipt printing */

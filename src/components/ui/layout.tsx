@@ -169,8 +169,6 @@ export function StatCard({
     ? Math.min(100, Math.max(0, Math.round((progress.target / (progress.max ?? 100)) * 100)))
     : null;
 
-  const isIconElement = Icon && typeof Icon !== "function" && "props" in (Icon as object);
-
   const body = (
     <div className="flex h-full flex-col justify-between gap-3 p-4 sm:p-5">
       {/* Top Header Row: Label + Icon + Estimate */}
