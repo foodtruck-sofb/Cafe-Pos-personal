@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/server/db/client";
 import { runDueJobs } from "@/server/jobs/runner";
+import { safeEqual } from "@/server/crypto";
 
 export async function GET(req: NextRequest) {
   return handleJobExecution(req);
@@ -12,12 +13,18 @@ export async function POST(req: NextRequest) {
 
 async function handleJobExecution(req: NextRequest) {
   try {
-    const authHeader = req.headers.get("authorization");
     const secret = process.env.CRON_SECRET;
+    if (!secret || secret.trim() === "") {
+      return NextResponse.json(
+        { ok: false, error: "CRON_SECRET is not configured on the server" },
+        { status: 500 },
+      );
+    }
 
-    // If CRON_SECRET is configured, enforce bearer token
-    if (secret && authHeader !== `Bearer ${secret}`) {
-      return NextResponse.json({ error: "Unauthorized cron request" }, { status: 401 });
+    const authHeader = req.headers.get("authorization");
+    const expected = `Bearer ${secret}`;
+    if (!authHeader || !safeEqual(authHeader, expected)) {
+      return NextResponse.json({ ok: false, error: "Unauthorized cron request" }, { status: 401 });
     }
 
     const start = Date.now();
