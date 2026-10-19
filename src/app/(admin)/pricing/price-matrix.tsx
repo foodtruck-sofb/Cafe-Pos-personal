@@ -106,7 +106,7 @@ export function PriceMatrix({ rows, channels, currency, locale, minMarginBps, ca
                           ? "bg-amber-100 text-amber-800"
                           : c.kind === "kiosk"
                             ? "bg-sky-100 text-sky-800"
-                            : "bg-emerald-100 text-emerald-800",
+                            : "bg-lime-100 text-lime-800",
                       )}
                     >
                       {c.kind === "marketplace" ? "Online Delivery" : c.kind === "kiosk" ? "Kiosk / QR" : "In-Truck POS"}
@@ -156,7 +156,7 @@ export function PriceMatrix({ rows, channels, currency, locale, minMarginBps, ca
                       )}
                       <div className="mt-1 flex items-center justify-end gap-1 text-[11px] leading-tight">
                         {c.source === "override" ? (
-                          <span className="rounded bg-emerald-100 px-1 py-0.2 font-semibold text-emerald-800">Custom</span>
+                          <span className="rounded bg-lime-100 px-1 py-0.2 font-semibold text-lime-800">Custom</span>
                         ) : c.source === "rule" ? (
                           <span className="rounded bg-purple-100 px-1 py-0.2 font-medium text-purple-800">{c.label}</span>
                         ) : (
@@ -169,7 +169,7 @@ export function PriceMatrix({ rows, channels, currency, locale, minMarginBps, ca
                               c.belowMinMargin
                                 ? "bg-rose-50 text-rose-700 border-rose-200"
                                 : c.marginBps >= 5000
-                                  ? "bg-emerald-50 text-emerald-800 border-emerald-200/60"
+                                  ? "bg-lime-50 text-lime-800 border-lime-200/60"
                                   : "bg-amber-50 text-amber-800 border-amber-200/60",
                             )}
                             title={c.belowMinMargin ? `Margin is below minimum ${formatBps(minMarginBps, 0)}` : "Contribution margin"}

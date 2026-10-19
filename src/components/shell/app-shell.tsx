@@ -14,6 +14,7 @@ import {
   Receipt,
   Search,
   ShoppingCart,
+  Sun,
   ChefHat,
   Sparkles,
   UserRound,
@@ -134,14 +135,14 @@ export function AppShell({ children, user, permissions, businessName, unreadNoti
               <button
                 type="button"
                 onClick={() => toggleGroup(g.label)}
-                className="group flex w-full items-center justify-between px-2.5 py-1 text-left text-[10px] font-bold tracking-wider text-brand-300/70 uppercase transition-colors hover:text-white"
+                className="group flex w-full items-center justify-between px-2.5 py-1 text-left text-[10px] font-semibold tracking-wider text-white/35 uppercase transition-colors hover:text-white"
                 aria-expanded={isOpen}
               >
                 <span className="font-mono tracking-widest">{g.label}</span>
-                <ChevronDown className={cn("size-3 text-brand-400/60 transition-transform duration-200 group-hover:text-white", !isOpen && "-rotate-90")} />
+                <ChevronDown className={cn("size-3 text-white/30 transition-transform duration-200 group-hover:text-white", !isOpen && "-rotate-90")} />
               </button>
             ) : (
-              <div className="mx-auto my-2.5 h-px w-6 bg-brand-700/50" />
+              <div className="mx-auto my-2.5 h-px w-6 bg-white/10" />
             )}
 
             {(isCollapsedRail || isOpen || hasActiveChild) && (
@@ -159,19 +160,19 @@ export function AppShell({ children, user, permissions, businessName, unreadNoti
                         className={cn(
                           "relative flex items-center rounded-xl text-xs font-medium transition-all duration-150",
                           isCollapsedRail
-                            ? "justify-center p-2.5 text-brand-200 hover:bg-white/10 hover:text-white"
-                            : "gap-3 px-3 py-2 text-brand-100/90 hover:bg-white/10 hover:text-white",
-                          active && "bg-gradient-to-r from-emerald-500/20 to-emerald-500/5 text-white font-semibold ring-1 ring-emerald-400/30 shadow-[0_2px_8px_rgba(0,0,0,0.12)]",
-                          active && !isCollapsedRail && "before:absolute before:left-0 before:top-2 before:bottom-2 before:w-1 before:rounded-r-full before:bg-emerald-400",
+                            ? "justify-center p-2.5 text-white/55 hover:bg-white/[0.06] hover:text-white"
+                            : "gap-3 px-3 py-2.5 text-white/60 hover:bg-white/[0.06] hover:text-white hover:translate-x-0.5",
+                          active && "bg-lime-300/[0.08] text-lime-300 font-semibold",
+                          active && !isCollapsedRail && "before:absolute before:-left-3 before:top-1.5 before:bottom-1.5 before:w-1 before:rounded-r-full before:bg-lime-300 before:shadow-[0_0_12px_rgba(190,242,100,0.7)]",
                         )}
                       >
-                        <Icon className={cn("shrink-0 transition-transform duration-150 group-hover:scale-110", isCollapsedRail ? "size-5" : "size-4", active ? "text-emerald-300" : "text-brand-300/80")} aria-hidden />
+                        <Icon className={cn("shrink-0 transition-transform duration-150 group-hover:scale-110", isCollapsedRail ? "size-5" : "size-4", active ? "text-lime-300" : "text-white/45")} aria-hidden />
                         {!isCollapsedRail && <span className="truncate">{item.label}</span>}
                       </Link>
 
                       {/* Tooltip in collapsed rail mode */}
                       {isCollapsedRail ? (
-                        <div className="pointer-events-none absolute left-full top-1/2 z-50 ml-2.5 hidden -translate-y-1/2 rounded-lg bg-brand-950 px-3 py-1.5 text-xs font-semibold text-white whitespace-nowrap shadow-2xl ring-1 ring-white/15 group-hover:block">
+                        <div className="pointer-events-none absolute left-full top-1/2 z-50 ml-2.5 hidden -translate-y-1/2 rounded-lg bg-[#0d0d0d] px-3 py-1.5 text-xs font-semibold text-white whitespace-nowrap shadow-2xl ring-1 ring-white/15 group-hover:block">
                           {item.label}
                         </div>
                       ) : null}
@@ -187,44 +188,64 @@ export function AppShell({ children, user, permissions, businessName, unreadNoti
   );
 
   const brand = (isCollapsedRail: boolean) => (
-    <div className={cn("flex h-16 items-center border-b border-brand-800/80 bg-brand-950/40", isCollapsedRail ? "justify-center px-2" : "gap-3 px-4")}>
-      <div className="relative flex size-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-brand-700 text-sm font-bold text-white shadow-md ring-1 ring-white/20">
+    <div className={cn("flex h-16 items-center border-b border-white/[0.06]", isCollapsedRail ? "justify-center px-2" : "gap-3 px-4")}>
+      <div className="relative flex size-10 shrink-0 items-center justify-center rounded-xl bg-lime-300 text-sm font-bold text-[#141414] shadow-[0_0_24px_-6px_rgba(190,242,100,0.8)]">
         <span className="font-display text-base font-extrabold">{businessName.slice(0, 1).toUpperCase()}</span>
-        <span className="absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full bg-emerald-400 ring-2 ring-brand-900" />
+        <span className="absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full bg-emerald-400 ring-2 ring-[#141414]" />
       </div>
       {!isCollapsedRail && (
         <div className="min-w-0 flex-1">
           <p className="truncate font-display text-sm font-bold tracking-tight text-white">{businessName}</p>
           <div className="flex items-center gap-1.5">
             <span className="size-1.5 rounded-full bg-emerald-400 animate-pulse" />
-            <p className="text-[11px] font-medium text-brand-200/90 tracking-wide">Food Truck Active</p>
+            <p className="text-[11px] font-medium text-white/45 tracking-wide">Food Truck Active</p>
           </div>
         </div>
       )}
     </div>
   );
 
+  const sidebarUser = (isCollapsedRail: boolean) => (
+    <Link
+      href="/account"
+      title={isCollapsedRail ? user.name : undefined}
+      className={cn("mx-3 mb-3 flex items-center gap-3 rounded-2xl bg-white/[0.04] ring-1 ring-white/[0.06] transition-colors hover:bg-white/[0.08]", isCollapsedRail ? "justify-center p-2" : "p-2.5")}
+    >
+      <span className="grid size-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-lime-200 to-lime-400 text-sm font-bold text-[#141414]">
+        {user.name.slice(0, 1).toUpperCase()}
+      </span>
+      {!isCollapsedRail ? (
+        <span className="min-w-0">
+          <span className="block truncate text-sm font-semibold text-white">{user.name}</span>
+          <span className="block truncate text-[11px] text-white/45">{user.isOwner ? "Owner" : "Staff"}</span>
+        </span>
+      ) : null}
+    </Link>
+  );
+  const firstName = user.name.split(" ")[0];
+
   return (
-    <div className={cn("min-h-dvh transition-all duration-300 ease-out", collapsed ? "lg:pl-18" : "lg:pl-64")}>
+    <div className={cn("theme-vault min-h-dvh transition-all duration-300 ease-out", collapsed ? "lg:pl-18" : "lg:pl-64")}>
       {/* Desktop Persistent Sidebar */}
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-30 flex-col border-r border-brand-900/50 bg-brand-800/95 backdrop-blur-md shadow-lg transition-all duration-300 ease-out lg:flex",
+          "fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-white/5 bg-[#141414] transition-all duration-300 ease-out lg:flex",
           collapsed ? "w-18" : "w-64",
         )}
       >
         {brand(collapsed)}
         {nav(collapsed)}
+        {sidebarUser(collapsed)}
 
         {/* Sidebar Collapse / Expand Footer Button */}
-        <div className="border-t border-brand-700/40 p-2">
+        <div className="border-t border-white/[0.06] p-2">
           <button
             type="button"
             onClick={handleToggleCollapse}
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             className={cn(
-              "flex w-full items-center rounded-lg p-2 text-xs text-brand-200/80 transition-colors hover:bg-white/10 hover:text-white",
+              "flex w-full items-center rounded-lg p-2 text-xs text-white/45 transition-colors hover:bg-white/[0.06] hover:text-white",
               collapsed ? "justify-center" : "gap-2.5",
             )}
           >
@@ -238,7 +259,7 @@ export function AppShell({ children, user, permissions, businessName, unreadNoti
       {drawer ? (
         <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label="Navigation drawer">
           <div className="absolute inset-0 bg-black/50 backdrop-blur-sm transition-opacity" onClick={() => setDrawer(false)} />
-          <aside className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-brand-800 shadow-2xl pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)]">
+          <aside className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-[#141414] shadow-2xl pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)]">
             <div className="flex items-center justify-between pr-3">
               {brand(false)}
               <button
@@ -250,6 +271,7 @@ export function AppShell({ children, user, permissions, businessName, unreadNoti
               </button>
             </div>
             {nav(false)}
+            {sidebarUser(false)}
           </aside>
         </div>
       ) : null}
@@ -264,8 +286,15 @@ export function AppShell({ children, user, permissions, businessName, unreadNoti
           <Menu className="size-5" />
         </button>
 
+        {pathname === "/dashboard" ? (
+          <p className="hidden items-center gap-2 text-xl font-bold tracking-tight text-ink sm:flex font-[family-name:var(--font-display)]">
+            <Sun className="size-6 text-amber-400 [animation:spin_14s_linear_infinite]" aria-hidden />
+            Hello {firstName} <span aria-hidden>👋</span>
+          </p>
+        ) : null}
+
         {/* Breadcrumb Path on large screens */}
-        {breadcrumbs && (
+        {breadcrumbs && pathname !== "/dashboard" && (
           <nav aria-label="Breadcrumb" className="hidden items-center gap-1.5 text-xs text-muted xl:flex">
             {breadcrumbs.map((crumb, idx) => (
               <div key={crumb.href} className="flex items-center gap-1.5">
@@ -285,7 +314,7 @@ export function AppShell({ children, user, permissions, businessName, unreadNoti
         {/* Global Search / Command Palette Bar */}
         <button
           onClick={() => setPaletteOpen(true)}
-          className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-xl border border-line bg-canvas px-3 text-xs sm:text-sm text-muted shadow-xs transition-colors hover:border-brand-400 hover:bg-white sm:max-w-md md:ml-auto"
+          className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-full border border-line bg-canvas px-4 text-xs sm:text-sm text-muted transition-colors hover:border-lime-400 hover:bg-white sm:max-w-md md:ml-auto"
         >
           <Search className="size-4 shrink-0 text-muted" aria-hidden />
           <span className="truncate">
@@ -301,21 +330,21 @@ export function AppShell({ children, user, permissions, businessName, unreadNoti
         <div className="hidden items-center gap-1.5 sm:flex">
           <Link
             href="/pos"
-            className="flex items-center gap-1.5 rounded-xl border border-brand-200/80 bg-brand-50/80 px-2.5 py-1.5 text-xs font-semibold text-brand-800 transition-all hover:bg-brand-100 hover:border-brand-300"
+            className="flex items-center gap-1.5 rounded-full bg-[#151515] px-3 py-1.5 text-xs font-semibold text-white transition-all hover:bg-black"
           >
-            <ShoppingCart className="size-3.5 text-brand-600" />
+            <ShoppingCart className="size-3.5 text-lime-300" />
             <span>POS</span>
           </Link>
           <Link
             href="/kitchen"
-            className="flex items-center gap-1.5 rounded-xl border border-amber-200/80 bg-amber-50/80 px-2.5 py-1.5 text-xs font-semibold text-amber-900 transition-all hover:bg-amber-100 hover:border-amber-300"
+            className="flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-ink transition-all hover:bg-lime-50 hover:border-lime-300"
           >
-            <ChefHat className="size-3.5 text-amber-600" />
+            <ChefHat className="size-3.5 text-muted" />
             <span>KDS</span>
           </Link>
           <Link
             href="/orders"
-            className="flex items-center gap-1.5 rounded-xl border border-line bg-surface px-2.5 py-1.5 text-xs font-semibold text-ink transition-all hover:bg-canvas hover:border-muted/40"
+            className="flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-ink transition-all hover:bg-lime-50 hover:border-lime-300"
           >
             <Receipt className="size-3.5 text-muted" />
             <span>Orders</span>
@@ -377,7 +406,7 @@ function UserMenu({ user, logoutAction }: { user: ShellProps["user"]; logoutActi
         onClick={() => setOpen((o) => !o)}
         className="flex items-center gap-2 rounded-xl p-1.5 transition-colors hover:bg-canvas"
       >
-        <span className="grid size-8 place-items-center rounded-full bg-brand-100 text-sm font-semibold text-brand-800 ring-1 ring-brand-300/60">
+        <span className="grid size-8 place-items-center rounded-full bg-lime-300 text-sm font-semibold text-[#151515]">
           {user.name.slice(0, 1).toUpperCase()}
         </span>
         <span className="hidden text-sm font-medium text-ink sm:inline">{user.name}</span>

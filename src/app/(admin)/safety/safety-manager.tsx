@@ -280,7 +280,7 @@ export function SafetyManager({
               <p className="text-xs text-muted uppercase font-semibold">Total Completed Runs</p>
               <p className="text-2xl font-bold text-ink mt-0.5">{completedRunsCount}</p>
             </div>
-            <div className="p-2.5 rounded-lg bg-emerald-50 text-emerald-700">
+            <div className="p-2.5 rounded-lg bg-lime-50 text-lime-700">
               <CheckCircle2 className="h-5 w-5" />
             </div>
           </CardBody>
@@ -311,7 +311,7 @@ export function SafetyManager({
           <CardBody className="p-4 flex items-center justify-between">
             <div>
               <p className="text-xs text-muted uppercase font-semibold">Compliance Rate</p>
-              <p className="text-2xl font-bold text-emerald-700 mt-0.5">
+              <p className="text-2xl font-bold text-lime-700 mt-0.5">
                 {runs.length > 0
                   ? `${Math.round(((runs.length - totalExceptionsFlagged) / runs.length) * 100)}%`
                   : "100%"}
@@ -372,7 +372,7 @@ export function SafetyManager({
                           r.exceptionCount > 0
                             ? "bg-red-50 text-red-700"
                             : r.status === "completed"
-                            ? "bg-emerald-50 text-emerald-800"
+                            ? "bg-lime-50 text-lime-800"
                             : "bg-blue-50 text-blue-700"
                         }`}
                       >
@@ -556,7 +556,7 @@ export function SafetyManager({
                   <span className="font-semibold text-ink">Violations: </span>
                   <span
                     className={`font-bold ${
-                      activeRunDetail.exceptionCount > 0 ? "text-red-600" : "text-emerald-700"
+                      activeRunDetail.exceptionCount > 0 ? "text-red-600" : "text-lime-700"
                     }`}
                   >
                     {activeRunDetail.exceptionCount}
@@ -599,7 +599,7 @@ export function SafetyManager({
                               disabled={activeRunDetail.status === "completed"}
                               className={`w-6 h-6 rounded flex items-center justify-center border transition-colors ${
                                 resp?.checked
-                                  ? "bg-emerald-600 border-emerald-600 text-white"
+                                  ? "bg-[#151515] border-[#151515] text-lime-300"
                                   : "border-line bg-surface hover:border-brand-500"
                               }`}
                             >

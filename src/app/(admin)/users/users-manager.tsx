@@ -255,7 +255,7 @@ export function UsersManager({
               <p className="text-xs text-muted uppercase font-semibold">Total Users</p>
               <p className="text-2xl font-bold text-ink mt-0.5">{users.length}</p>
             </div>
-            <div className="p-2.5 rounded-lg bg-emerald-50 text-emerald-700">
+            <div className="p-2.5 rounded-lg bg-lime-50 text-lime-700">
               <Users className="h-5 w-5" />
             </div>
           </CardBody>
@@ -352,7 +352,7 @@ export function UsersManager({
                 {filteredUsers.map((u) => (
                   <div key={u.id} className="p-4 flex items-center justify-between hover:bg-surface-subtle transition-colors">
                     <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-full bg-emerald-100 text-emerald-800 font-bold flex items-center justify-center text-sm">
+                      <div className="w-10 h-10 rounded-full bg-lime-100 text-lime-800 font-bold flex items-center justify-center text-sm">
                         {u.name.slice(0, 2).toUpperCase()}
                       </div>
                       <div>

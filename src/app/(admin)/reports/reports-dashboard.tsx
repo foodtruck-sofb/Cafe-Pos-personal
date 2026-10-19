@@ -38,22 +38,22 @@ export type ChannelOption = {
 };
 
 const CHANNEL_COLORS: Record<string, string> = {
-  pos: "#123b2c",
-  "in-house pos": "#123b2c",
-  kiosk: "#d97706",
-  "self-service kiosk": "#d97706",
-  qr: "#2563eb",
-  "qr table / counter": "#2563eb",
+  pos: "#151515",
+  "in-house pos": "#151515",
+  kiosk: "#a3e635",
+  "self-service kiosk": "#a3e635",
+  qr: "#64748b",
+  "qr table / counter": "#64748b",
   swiggy: "#ea580c",
   zomato: "#e11d48",
 };
 
-const FALLBACK_PALETTE = ["#123b2c", "#d97706", "#2563eb", "#ea580c", "#059669", "#7c3aed", "#64748b"];
+const FALLBACK_PALETTE = ["#151515", "#a3e635", "#64748b", "#ea580c", "#4d7c0f", "#d97706", "#a8a29e"];
 
 const TENDER_COLORS: Record<string, string> = {
-  cash: "#059669",
-  upi: "#d97706",
-  card: "#2563eb",
+  cash: "#a3e635",
+  upi: "#151515",
+  card: "#64748b",
   wallet: "#7c3aed",
 };
 
@@ -185,7 +185,7 @@ export function ReportsDashboard({
   const tenderChartData = useMemo(() => {
     return data.tenderBreakdown.map((t) => {
       const key = t.method.toLowerCase().trim();
-      const color = TENDER_COLORS[key] ?? "#123b2c";
+      const color = TENDER_COLORS[key] ?? "#151515";
       const pct = totalTenderPaise > 0 ? Math.round((t.amountPaise / totalTenderPaise) * 100) : 0;
       return {
         name: t.method.toUpperCase(),
@@ -413,7 +413,7 @@ export function ReportsDashboard({
                           name === "revenue" ? "Revenue" : "Volume",
                         ]}
                       />
-                      <Bar dataKey="revenue" fill="#123b2c" radius={[0, 6, 6, 0]} maxBarSize={32} />
+                      <Bar dataKey="revenue" fill="#a3e635" radius={[0, 6, 6, 0]} maxBarSize={32} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
@@ -481,7 +481,7 @@ export function ReportsDashboard({
                           {/* Visual Quantity Bar */}
                           <div className="h-1.5 w-full overflow-hidden rounded-full bg-canvas-alt border border-line-subtle">
                             <div
-                              className="h-full rounded-full bg-emerald-600 transition-all duration-500 ease-out"
+                              className="h-full rounded-full bg-lime-600 transition-all duration-500 ease-out"
                               style={{ width: `${pct}%` }}
                             />
                           </div>
@@ -736,7 +736,7 @@ export function ReportsDashboard({
                 <div className="divide-y divide-line">
                   {data.tenderBreakdown.map((t) => {
                     const key = t.method.toLowerCase().trim();
-                    const color = TENDER_COLORS[key] ?? "#123b2c";
+                    const color = TENDER_COLORS[key] ?? "#151515";
                     const pct =
                       totalTenderPaise > 0 ? Math.round((t.amountPaise / totalTenderPaise) * 100) : 0;
                     return (
@@ -803,9 +803,9 @@ export function ReportsDashboard({
                     >
                       <defs>
                         <linearGradient id="reportsDailyGrad" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="0%" stopColor="#059669" stopOpacity={0.4} />
-                          <stop offset="60%" stopColor="#10b981" stopOpacity={0.12} />
-                          <stop offset="100%" stopColor="#10b981" stopOpacity={0.0} />
+                          <stop offset="0%" stopColor="#84cc16" stopOpacity={0.4} />
+                          <stop offset="60%" stopColor="#d9f99d" stopOpacity={0.12} />
+                          <stop offset="100%" stopColor="#d9f99d" stopOpacity={0.0} />
                         </linearGradient>
                       </defs>
                       <XAxis
@@ -840,13 +840,13 @@ export function ReportsDashboard({
                       <Area
                         type="monotone"
                         dataKey="revenue"
-                        stroke="#059669"
+                        stroke="#84cc16"
                         strokeWidth={3}
                         fillOpacity={1}
                         fill="url(#reportsDailyGrad)"
                         activeDot={{
                           r: 6,
-                          fill: "#059669",
+                          fill: "#84cc16",
                           stroke: "#ffffff",
                           strokeWidth: 2.5,
                         }}

@@ -19,22 +19,22 @@ import type { CategoryBreakdown, HourlyPerformance, TrendPoint } from "@/server/
 import { LinkButton } from "@/components/ui/button";
 
 const CHANNEL_COLORS: Record<string, string> = {
-  "in-house pos": "#123b2c",
-  "pos": "#123b2c",
-  "self-service kiosk": "#d97706",
-  "kiosk": "#d97706",
-  "qr table / counter": "#2563eb",
-  "qr": "#2563eb",
+  "in-house pos": "#151515",
+  "pos": "#151515",
+  "self-service kiosk": "#a3e635",
+  "kiosk": "#a3e635",
+  "qr table / counter": "#64748b",
+  "qr": "#64748b",
   "swiggy": "#ea580c",
   "zomato": "#e11d48",
 };
 
-const FALLBACK_PALETTE = ["#123b2c", "#d97706", "#2563eb", "#ea580c", "#059669", "#7c3aed", "#64748b"];
+const FALLBACK_PALETTE = ["#151515", "#a3e635", "#64748b", "#ea580c", "#4d7c0f", "#d97706", "#a8a29e"];
 
 const METHOD_COLORS: Record<string, string> = {
-  cash: "#059669",
-  upi: "#d97706",
-  card: "#2563eb",
+  cash: "#a3e635",
+  upi: "#151515",
+  card: "#64748b",
   wallet: "#7c3aed",
   marketplace: "#ea580c",
   other: "#64748b",
@@ -84,9 +84,9 @@ export function RevenueTrendChart({ data, currency = "₹" }: { data: TrendPoint
         <AreaChart data={chartData} margin={{ top: 12, right: 12, left: -10, bottom: 0 }}>
           <defs>
             <linearGradient id="revenueGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#059669" stopOpacity={0.4} />
-              <stop offset="60%" stopColor="#10b981" stopOpacity={0.12} />
-              <stop offset="100%" stopColor="#10b981" stopOpacity={0.0} />
+              <stop offset="0%" stopColor="#a3e635" stopOpacity={0.55} />
+              <stop offset="60%" stopColor="#d9f99d" stopOpacity={0.2} />
+              <stop offset="100%" stopColor="#d9f99d" stopOpacity={0.0} />
             </linearGradient>
           </defs>
           <XAxis
@@ -122,13 +122,13 @@ export function RevenueTrendChart({ data, currency = "₹" }: { data: TrendPoint
           <Area
             type="monotone"
             dataKey="salesFormatted"
-            stroke="#059669"
+            stroke="#84cc16"
             strokeWidth={3}
             fillOpacity={1}
             fill="url(#revenueGrad)"
             activeDot={{
               r: 6,
-              fill: "#059669",
+              fill: "#151515",
               stroke: "#ffffff",
               strokeWidth: 2.5,
               className: "shadow-lg",
@@ -214,7 +214,7 @@ export function ChannelPieChart({ data, currency = "₹" }: { data: CategoryBrea
           <span className="tabular font-display text-xl font-extrabold text-ink">
             {currency}{Math.round(totalPaise / 100).toLocaleString()}
           </span>
-          <span className="text-[11px] font-semibold text-emerald-700">{totalOrders} orders</span>
+          <span className="text-[11px] font-semibold text-lime-700">{totalOrders} orders</span>
         </div>
       </div>
 
@@ -289,7 +289,7 @@ export function HourlyBarChart({ data }: { data: HourlyPerformance[] }) {
               return (
                 <Cell
                   key={`bar-${index}`}
-                  fill={isPeak ? "#d97706" : "#123b2c"}
+                  fill={isPeak ? "#a3e635" : "#151515"}
                   className="transition-colors hover:opacity-80"
                 />
               );
@@ -320,7 +320,7 @@ export function HorizontalCategoryBarChart({ data, currency = "₹" }: { data: C
 
   const formatted = data.slice(0, 5).map((d) => {
     const key = d.name.toLowerCase().trim();
-    const color = METHOD_COLORS[key] ?? "#123b2c";
+    const color = METHOD_COLORS[key] ?? "#151515";
     const amount = Math.round(d.amountPaise / 100);
     const pct = totalPaise > 0 ? Math.round((d.amountPaise / totalPaise) * 100) : 0;
     return {

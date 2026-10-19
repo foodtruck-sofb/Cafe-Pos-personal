@@ -340,7 +340,7 @@ export function RuleBuilder({
                           <span
                             className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-semibold ${
                               r.adjustment === "percent_markup"
-                                ? "bg-emerald-50 text-emerald-800"
+                                ? "bg-lime-50 text-lime-800"
                                 : r.adjustment === "percent_discount"
                                 ? "bg-amber-50 text-amber-800"
                                 : "bg-blue-50 text-blue-800"
@@ -378,11 +378,11 @@ export function RuleBuilder({
                               onClick={() => toggleActive(r)}
                               className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium transition-colors ${
                                 r.isActive
-                                  ? "bg-emerald-100 text-emerald-800 hover:bg-emerald-200"
+                                  ? "bg-lime-100 text-lime-800 hover:bg-lime-200"
                                   : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200"
                               }`}
                             >
-                              <span className={`size-1.5 rounded-full ${r.isActive ? "bg-emerald-600" : "bg-zinc-400"}`} />
+                              <span className={`size-1.5 rounded-full ${r.isActive ? "bg-lime-600" : "bg-zinc-400"}`} />
                               {r.isActive ? "Active" : "Paused"}
                             </button>
                           ) : (

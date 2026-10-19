@@ -198,7 +198,7 @@ Bakers Pride Breads,Sunita Rao,+91 99887 76655,sales@bakerspride.com,29XYZAB7890
                 <p className="text-xs font-medium uppercase tracking-wider text-slate-500">Ingredients</p>
                 <p className="mt-1 text-2xl font-bold text-slate-900">{ingredientCount}</p>
               </div>
-              <div className="flex size-10 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700">
+              <div className="flex size-10 items-center justify-center rounded-lg bg-lime-50 text-lime-700">
                 <Package className="size-5" />
               </div>
             </div>
@@ -407,7 +407,7 @@ Bakers Pride Breads,Sunita Rao,+91 99887 76655,sales@bakerspride.com,29XYZAB7890
                 Ensure the first row of your CSV contains these exact header names:
               </p>
 
-              <pre className="mt-3 overflow-x-auto rounded bg-slate-900 p-3 font-mono text-xs text-emerald-400">
+              <pre className="mt-3 overflow-x-auto rounded bg-slate-900 p-3 font-mono text-xs text-lime-400">
                 {sampleTemplates[activeTab]}
               </pre>
 

@@ -298,7 +298,7 @@ export function StaffManager({
               <p className="text-xs text-muted uppercase font-semibold">Active Staff</p>
               <p className="text-2xl font-bold text-ink mt-0.5">{activeStaffCount}</p>
             </div>
-            <div className="p-2.5 rounded-lg bg-emerald-50 text-emerald-700">
+            <div className="p-2.5 rounded-lg bg-lime-50 text-lime-700">
               <Users className="h-5 w-5" />
             </div>
           </CardBody>
@@ -453,7 +453,7 @@ export function StaffManager({
                 {shifts.map((sh) => (
                   <div key={sh.id} className="p-4 flex items-center justify-between hover:bg-surface-subtle transition-colors">
                     <div className="flex items-center gap-3">
-                      <div className="p-2.5 rounded-lg bg-emerald-50 text-emerald-800 flex flex-col items-center">
+                      <div className="p-2.5 rounded-lg bg-lime-50 text-lime-800 flex flex-col items-center">
                         <Clock className="h-4 w-4" />
                       </div>
                       <div>
@@ -505,7 +505,7 @@ export function StaffManager({
                       <div className="flex items-center gap-3">
                         <div
                           className={`p-2.5 rounded-lg ${
-                            att.clockOutAt ? "bg-surface-subtle text-muted" : "bg-emerald-50 text-emerald-800 animate-pulse"
+                            att.clockOutAt ? "bg-surface-subtle text-muted" : "bg-lime-50 text-lime-800 animate-pulse"
                           }`}
                         >
                           <UserCheck className="h-5 w-5" />

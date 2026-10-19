@@ -80,7 +80,7 @@ export function PriceHistoryView({
         </div>
         <div className="rounded-xl border border-line bg-surface p-4 shadow-sm">
           <p className="text-xs font-medium text-muted">Direct / Auto Published</p>
-          <p className="text-2xl font-bold text-emerald-700 mt-1">{stats.published}</p>
+          <p className="text-2xl font-bold text-lime-700 mt-1">{stats.published}</p>
         </div>
         <div className="rounded-xl border border-line bg-surface p-4 shadow-sm">
           <p className="text-xs font-medium text-muted">Portal Confirmed</p>
@@ -217,7 +217,7 @@ export function PriceHistoryView({
                             {delta !== null && delta !== 0 && (
                               <span
                                 className={`inline-flex items-center text-xs font-semibold ml-1 ${
-                                  delta > 0 ? "text-emerald-700" : "text-amber-700"
+                                  delta > 0 ? "text-lime-700" : "text-amber-700"
                                 }`}
                               >
                                 {delta > 0 ? <ArrowUp className="size-3" /> : <ArrowDown className="size-3" />}

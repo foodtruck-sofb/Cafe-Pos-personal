@@ -347,7 +347,7 @@ export function LocationManager({
               <p className="text-xs text-muted uppercase font-semibold">Active Trucks</p>
               <p className="text-2xl font-bold text-ink mt-0.5">{activeTruckCount} / {trucks.length}</p>
             </div>
-            <div className="p-2.5 rounded-lg bg-emerald-50 text-emerald-700">
+            <div className="p-2.5 rounded-lg bg-lime-50 text-lime-700">
               <TruckIcon className="h-5 w-5" />
             </div>
           </CardBody>
@@ -450,7 +450,7 @@ export function LocationManager({
                 {trucks.map((t) => (
                   <div key={t.id} className="p-4 flex items-center justify-between hover:bg-surface-subtle transition-colors">
                     <div className="flex items-center gap-3">
-                      <div className="p-2 rounded-lg bg-emerald-50 text-emerald-800">
+                      <div className="p-2 rounded-lg bg-lime-50 text-lime-800">
                         <TruckIcon className="h-5 w-5" />
                       </div>
                       <div>
@@ -549,7 +549,7 @@ export function LocationManager({
                 {schedules.map((s) => (
                   <div key={s.id} className="p-4 flex items-center justify-between hover:bg-surface-subtle transition-colors">
                     <div className="flex items-center gap-4">
-                      <div className="p-2.5 rounded-lg bg-emerald-50 text-emerald-800 flex flex-col items-center">
+                      <div className="p-2.5 rounded-lg bg-lime-50 text-lime-800 flex flex-col items-center">
                         <Calendar className="h-4 w-4" />
                         <span className="text-[10px] font-mono mt-0.5">{s.day}</span>
                       </div>
@@ -631,7 +631,7 @@ export function LocationManager({
                           {contractRs > 0 ? (
                             <div>
                               <p className="text-sm font-bold text-ink">Contract: ₹{contractRs.toLocaleString()}</p>
-                              <p className="text-xs font-semibold text-emerald-700">
+                              <p className="text-xs font-semibold text-lime-700">
                                 Paid: ₹{paidRs.toLocaleString()}
                                 {balanceDueRs > 0 && <span className="text-red-600 ml-1.5">(Due: ₹{balanceDueRs.toLocaleString()})</span>}
                               </p>
@@ -1038,7 +1038,7 @@ export function LocationManager({
                   placeholder="20000"
                   value={eventDepositPaidRs}
                   onChange={(e) => setEventDepositPaidRs(e.target.value)}
-                  className="w-full rounded border border-line px-2 py-1 text-xs bg-surface text-emerald-700 font-semibold"
+                  className="w-full rounded border border-line px-2 py-1 text-xs bg-surface text-lime-700 font-semibold"
                 />
               </div>
               <div>
@@ -1048,7 +1048,7 @@ export function LocationManager({
                   placeholder="30000"
                   value={eventBalancePaidRs}
                   onChange={(e) => setEventBalancePaidRs(e.target.value)}
-                  className="w-full rounded border border-line px-2 py-1 text-xs bg-surface text-emerald-700 font-semibold"
+                  className="w-full rounded border border-line px-2 py-1 text-xs bg-surface text-lime-700 font-semibold"
                 />
               </div>
             </div>

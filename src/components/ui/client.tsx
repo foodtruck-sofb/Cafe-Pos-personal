@@ -143,7 +143,7 @@ export function Dialog({
         onClose();
       }}
       className={cn(
-        "m-auto max-h-[92dvh] w-[calc(100%-1.5rem)] sm:w-[calc(100%-2rem)] overflow-hidden rounded-3xl border border-line bg-surface p-0 text-ink shadow-2xl backdrop:backdrop-blur-sm",
+        "m-auto max-h-[92dvh] w-[calc(100%-1.5rem)] sm:w-[calc(100%-2rem)] overflow-hidden rounded-3xl border-0 bg-surface p-0 text-ink shadow-[0_40px_80px_-30px_rgba(0,0,0,0.5)] backdrop:bg-black/40 backdrop:backdrop-blur-sm ft-scale-in",
         size === "sm" && "max-w-sm",
         size === "md" && "max-w-lg",
         size === "lg" && "max-w-2xl",
@@ -160,14 +160,14 @@ export function Dialog({
             <button
               aria-label="Close"
               onClick={onClose}
-              className="rounded-xl p-1.5 text-muted hover:bg-canvas hover:text-ink transition-colors shrink-0"
+              className="grid size-9 place-items-center rounded-full text-muted ring-1 ring-line transition-all hover:rotate-90 hover:bg-[#151515] hover:text-white shrink-0"
             >
               <X className="size-5" />
             </button>
           </div>
           <div className="flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">{children}</div>
           {footer ? (
-            <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-line/80 bg-canvas/40 px-4 py-3.5 sm:px-6 sm:py-4">
+            <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-line/80 px-4 py-3.5 sm:px-6 sm:py-4">
               {footer}
             </div>
           ) : null}
@@ -339,7 +339,7 @@ export function FilterSelect({
         router.replace(`${pathname}?${next.toString()}`);
       }}
       className={cn(
-        "h-10 rounded-xl border border-line bg-surface px-3.5 pr-9 text-xs sm:text-sm text-ink font-medium shadow-2xs transition-all focus:border-brand-600 focus:outline-none focus:ring-3 focus:ring-brand-500/15 cursor-pointer",
+        "h-10 rounded-full border border-line bg-surface px-4 pr-9 text-xs sm:text-sm text-ink font-medium transition-all hover:border-ink/20 focus:border-lime-500 focus:outline-none focus:ring-4 focus:ring-lime-300/40 cursor-pointer",
         className,
       )}
     >

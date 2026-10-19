@@ -268,7 +268,7 @@ export function PODetail({
           </div>
           <div>
             <p className="text-xs font-semibold uppercase text-muted">Received Amount</p>
-            <p className="font-extrabold text-emerald-700 mt-1 text-xl tabular">
+            <p className="font-extrabold text-lime-700 mt-1 text-xl tabular">
               ₹{(po.receivedTotalPaise / 100).toFixed(2)}
             </p>
             <p className="text-xs text-muted mt-0.5">{receipts.length} GRN receipt(s)</p>
@@ -310,10 +310,10 @@ export function PODetail({
                         1 {l.purchaseUnit} = {l.unitFactor} {l.baseUnit}
                       </td>
                       <td className="px-5 py-3.5 font-medium text-ink tabular">{l.quantityOrdered}</td>
-                      <td className="px-5 py-3.5 font-bold text-emerald-700 tabular">{l.quantityReceived}</td>
+                      <td className="px-5 py-3.5 font-bold text-lime-700 tabular">{l.quantityReceived}</td>
                       <td className="px-5 py-3.5 tabular">
                         {isDone ? (
-                          <span className="inline-flex items-center gap-1 text-xs text-emerald-700 font-medium">
+                          <span className="inline-flex items-center gap-1 text-xs text-lime-700 font-medium">
                             <CheckCircle2 className="size-3.5" /> Fulfilled
                           </span>
                         ) : (
@@ -374,7 +374,7 @@ export function PODetail({
                       </td>
                       <td className="px-5 py-3.5 text-xs text-muted">{r.receivedByName || "Staff"}</td>
                       <td className="px-5 py-3.5 text-xs text-muted max-w-xs truncate">{r.notes || "—"}</td>
-                      <td className="px-5 py-3.5 text-right font-bold text-emerald-800 tabular">
+                      <td className="px-5 py-3.5 text-right font-bold text-lime-800 tabular">
                         ₹{(r.totalPaise / 100).toFixed(2)}
                       </td>
                     </tr>

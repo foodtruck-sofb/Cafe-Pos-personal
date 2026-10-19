@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, CloudOff, History, PauseCircle, Printer, RefreshCw, Search, ShoppingBag, Trash2, UserRound, Wifi, X } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { ArrowLeft, CloudOff, History, PauseCircle, Printer, RefreshCw, Search, ShoppingBag, UserRound, Wifi, X } from "lucide-react";
 import type { ChannelMenu, MenuProduct } from "@/server/services/menu";
 import type { CreateOrderInput } from "@/server/services/orders/create";
 import { calculateOrder } from "@/lib/order-calc";
@@ -15,9 +16,10 @@ import { Dialog, useToast } from "@/components/ui/client";
 import { ProductDialog, type CartLine } from "./product-dialog";
 import { CheckoutDialog, type PaymentDraft } from "./checkout-dialog";
 import type { DirectUpiDetails } from "./upi-qr-card";
-import { ProductCard } from "@/components/ui/product-card";
-import { CategoryNav } from "@/components/ui/category-nav";
-import { CartRow } from "@/components/ui/cart-row";
+import { PosSidebar } from "./pos-sidebar";
+import { PosKpiRow, type PosKpis } from "./pos-kpis";
+import { PosProductTile } from "./pos-product-tile";
+import { PosCartLine } from "./pos-cart-line";
 import {
   checkoutAction,
   collectPaymentAction,
@@ -41,6 +43,8 @@ export function PosApp({
   cashSessionOpen,
   userName,
   directUpi,
+  kpis = null,
+  permissions = null,
 }: {
   initialMenu: ChannelMenu;
   channels: Channel[];
@@ -48,7 +52,11 @@ export function PosApp({
   cashSessionOpen: boolean;
   userName: string;
   directUpi?: DirectUpiDetails | null;
+  kpis?: PosKpis | null;
+  /** null = owner (all modules). */
+  permissions?: string[] | null;
 }) {
+  const router = useRouter();
   const toast = useToast();
   const [menu, setMenu] = useState<ChannelMenu>(initialMenu);
   const [channelId, setChannelId] = useState(initialMenu.channel.id);
@@ -291,6 +299,7 @@ export function PosApp({
         setDone({ orderId: res.data.id, orderNumber: res.data.orderNumber, changePaise: change, offline: false, totalPaise: res.data.totalPaise, paymentStatus: res.data.paymentStatus });
         setCheckoutOpen(false);
         resetOrder();
+        router.refresh(); // update today's KPI cards
       } else toast({ tone: "error", message: res.error });
     } catch {
       setOnline(false);
@@ -313,279 +322,298 @@ export function PosApp({
     }
   };
 
+  const imageById = useMemo(() => new Map(menu.categories.flatMap((c) => c.products).map((p) => [p.id, p.imageUrl])), [menu]);
   const allCategories = [{ id: "all", name: "All" }, ...menu.categories.map((c) => ({ id: c.id, name: c.name, count: c.products.length }))];
 
   return (
-    <div className="flex h-dvh w-full flex-col bg-canvas overflow-hidden ft-slide-down">
-      {/* Top bar */}
-      <header className="flex h-14 shrink-0 items-center gap-2 sm:gap-3 border-b border-line bg-brand-800 px-2.5 sm:px-4 text-white ft-transition">
-        <Link href="/dashboard" className="flex items-center gap-1 rounded-xl p-1.5 sm:px-2 sm:py-1.5 text-sm hover:bg-white/10 ft-press transition" aria-label="Back to dashboard">
-          <ArrowLeft className="size-4" /> <span className="hidden sm:inline">Back</span>
-        </Link>
-        <span className="font-semibold text-sm sm:text-base">POS</span>
-        <select
-          aria-label="Sales channel"
-          value={channelId}
-          onChange={(e) => switchChannel(e.target.value)}
-          className="h-9 max-w-[110px] min-[400px]:max-w-[150px] sm:max-w-[200px] truncate rounded-xl border-0 bg-white/10 px-2 text-xs sm:text-sm text-white focus:ring-2 focus:ring-brand-500 [&>option]:text-ink"
-        >
-          {channels.map((c) => (
-            <option key={c.id} value={c.id}>{c.name}</option>
-          ))}
-        </select>
-        <div className="ml-auto flex items-center gap-1 sm:gap-1.5 text-sm">
-          {queue.length ? (
-            <button onClick={() => setPanel("queue")} className="flex items-center gap-1 rounded-xl bg-amber-500 px-2 sm:px-2.5 py-1.5 text-xs font-semibold text-white ft-press transition hover:bg-amber-600">
-              <RefreshCw className="size-3.5" /> <span className="hidden min-[400px]:inline">{queue.length} to sync</span><span className="min-[400px]:hidden">{queue.length}</span>
-            </button>
-          ) : null}
-          <span className={cn("flex items-center gap-1 sm:gap-1.5 rounded-xl px-2 sm:px-2.5 py-1.5 text-xs font-medium ft-press transition", online ? "text-brand-100" : "bg-red-600 text-white")} role="status" title={online ? "Online" : "Offline"}>
-            {online ? <Wifi className="size-3.5 sm:size-4" /> : <CloudOff className="size-3.5 sm:size-4" />}
-            <span className="hidden sm:inline">{online ? "Online" : "Offline"}</span>
-          </span>
-          <button onClick={() => setPanel("held")} className="flex items-center gap-1 rounded-xl p-2 sm:px-2.5 sm:py-1.5 text-xs font-medium ft-press transition hover:bg-white/10" aria-label="Held orders" title="Held orders">
-            <PauseCircle className="size-4" /> <span className="hidden md:inline">Held</span>
-          </button>
-          <button onClick={() => setPanel("recent")} className="flex items-center gap-1 rounded-xl p-2 sm:px-2.5 sm:py-1.5 text-xs font-medium ft-press transition hover:bg-white/10" aria-label="Recent orders" title="Recent orders">
-            <History className="size-4" /> <span className="hidden md:inline">Recent</span>
-          </button>
-          <span className="hidden px-2 text-brand-200 xl:inline text-xs">{userName}</span>
-        </div>
-      </header>
+    <div className="pos-teal flex h-dvh w-full overflow-hidden ft-fade-in">
+      <PosSidebar permissions={permissions} userName={userName} />
 
-      {!cashSessionOpen ? (
-        <div className="bg-amber-50 px-4 py-2 text-center text-xs sm:text-sm text-amber-900 border-b border-amber-200">
-          No cash drawer is open — cash payments are blocked. <Link href="/finance/cash" className="font-semibold underline">Open a cash session</Link>
-        </div>
-      ) : null}
-
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col lg:flex-row overflow-hidden">
-        {/* Menu */}
-        <section className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden" aria-label="Menu">
-          <div className="flex min-w-0 items-center gap-2 border-b border-line bg-surface px-3 py-2">
-            <div className="relative min-w-0 flex-1">
-              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" aria-hidden />
-              <input
-                ref={searchRef}
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search items or SKU  ( / )"
-                aria-label="Search menu"
-                className="h-10 sm:h-11 w-full rounded-xl border border-line bg-canvas pr-3 pl-9 text-xs sm:text-sm focus:border-brand-500 focus:outline-none"
-              />
-            </div>
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        {/* Top bar */}
+        <header className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-line bg-surface/80 px-3 py-2.5 backdrop-blur sm:px-5 sm:py-3 ft-slide-down">
+          <Link href="/dashboard" className="grid size-9 place-items-center rounded-xl text-muted hover:bg-canvas lg:hidden ft-press" aria-label="Back to dashboard">
+            <ArrowLeft className="size-5" />
+          </Link>
+          <div className="min-w-0 flex-1 sm:flex-none">
+            <h1 className="truncate text-base font-semibold text-ink sm:text-lg">
+              <span className="sm:hidden">POS</span>
+              <span className="hidden sm:inline">
+              Welcome back, {userName.split(" ")[0]} <span className="inline-block origin-[70%_70%] animate-[ft-chef-wave_1.6s_ease-in-out_2]" aria-hidden>👋</span>
+              </span>
+            </h1>
+            <p className="hidden text-xs text-muted sm:block">Here&apos;s what&apos;s happening at the counter today.</p>
           </div>
-          <CategoryNav items={allCategories} activeId={categoryId} onSelect={setCategoryId} />
-          <div className="min-h-0 min-w-0 flex-1 overflow-y-auto p-2.5 sm:p-3">
-            {products.length === 0 ? (
-              <p className="py-16 text-center text-sm text-muted">
-                {menu.categories.length === 0 ? "No items are sellable on this channel yet. Set prices under Menu & Products." : "No items match."}
-              </p>
-            ) : (
-              <ul className="grid grid-cols-1 min-[360px]:grid-cols-2 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 min-[2200px]:grid-cols-5 gap-2.5 sm:gap-3 pb-24 lg:pb-4">
-                {products.map((p, index) => {
-                  const prices = p.variants.filter((v) => v.available).map((v) => v.pricePaise);
-                  const hasOptions = p.variants.length > 1 || p.modifierGroups.length > 0;
-                  const isBurst = burstProductId === p.id;
-                  const staggerMs = index * 40;
-                  return (
-                    <li key={p.id} className={cn(isBurst && "ft-confirm-burst", "ft-scale-in")} style={{ animationDelay: `${staggerMs}ms` }}>
-                      <ProductCard
-                        product={p}
-                        size="compact"
-                        hasOptions={hasOptions}
-                        pricePaise={Math.min(...prices)}
-                        currency={menu.currency}
-                        locale={menu.locale}
-                        onAdd={quickAdd}
-                        className={cn(isBurst && "ring-2 ring-brand-500/40")}
-                        staggerDelayMs={staggerMs}
+
+          <div className="relative order-last w-full sm:order-none sm:ml-auto sm:w-64 xl:w-80">
+            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" aria-hidden />
+            <input
+              ref={searchRef}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search items or SKU"
+              aria-label="Search menu"
+              className="h-10 w-full rounded-xl border border-line bg-canvas pr-10 pl-9 text-sm transition focus:border-brand-400 focus:bg-surface focus:ring-4 focus:ring-brand-100 focus:outline-none"
+            />
+            <kbd className="pointer-events-none absolute top-1/2 right-2.5 hidden -translate-y-1/2 rounded-md border border-line bg-surface px-1.5 text-[10px] font-semibold text-muted sm:block">/</kbd>
+          </div>
+
+          <div className="flex items-center gap-1 sm:gap-1.5">
+            <select
+              aria-label="Sales channel"
+              value={channelId}
+              onChange={(e) => switchChannel(e.target.value)}
+              className="h-10 max-w-[120px] truncate rounded-xl border border-line bg-surface px-2 text-xs font-medium text-ink focus:border-brand-400 focus:outline-none sm:max-w-[170px] sm:text-sm"
+            >
+              {channels.map((c) => (
+                <option key={c.id} value={c.id}>{c.name}</option>
+              ))}
+            </select>
+            {queue.length ? (
+              <button onClick={() => setPanel("queue")} className="relative grid size-10 place-items-center rounded-xl bg-amber-50 text-amber-700 ring-1 ring-amber-200 transition hover:bg-amber-100 ft-press" aria-label={`${queue.length} offline order(s) to sync`} title="Offline orders to sync">
+                <RefreshCw className="size-4" />
+                <span className="absolute -top-1 -right-1 grid min-w-4 place-items-center rounded-full bg-amber-500 px-1 text-[10px] font-bold text-white ft-pulse-soft">{queue.length}</span>
+              </button>
+            ) : null}
+            <span
+              className={cn("grid size-10 place-items-center rounded-xl", online ? "text-brand-600" : "bg-red-600 text-white")}
+              role="status"
+              title={online ? "Online" : "Offline"}
+              aria-label={online ? "Online" : "Offline"}
+            >
+              {online ? <Wifi className="size-4" /> : <CloudOff className="size-4" />}
+            </span>
+            <button onClick={() => setPanel("held")} className="grid size-10 place-items-center rounded-xl text-ink-secondary transition hover:bg-brand-50 hover:text-brand-700 ft-press" aria-label="Held orders" title="Held orders">
+              <PauseCircle className="size-[18px]" />
+            </button>
+            <button onClick={() => setPanel("recent")} className="grid size-10 place-items-center rounded-xl text-ink-secondary transition hover:bg-brand-50 hover:text-brand-700 ft-press" aria-label="Recent orders" title="Recent orders">
+              <History className="size-[18px]" />
+            </button>
+          </div>
+        </header>
+
+        {!cashSessionOpen ? (
+          <div className="border-b border-amber-200 bg-amber-50 px-4 py-2 text-center text-xs text-amber-900 sm:text-sm">
+            No cash drawer is open — cash payments are blocked. <Link href="/finance/cash" className="font-semibold underline">Open a cash session</Link>
+          </div>
+        ) : null}
+
+        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 sm:p-4 lg:overflow-hidden">
+          <PosKpiRow kpis={kpis} fmt={fmt} />
+
+          <div className="flex min-h-0 flex-1 flex-col gap-3 lg:flex-row">
+            {/* Current sale */}
+            <aside
+              className={cn(
+                "pos-card shrink-0 flex-col overflow-hidden lg:w-[380px] xl:w-[420px] ft-slide-up",
+                mobileCartOpen
+                  ? "fixed inset-0 z-50 flex rounded-none border-0 pb-[env(safe-area-inset-bottom,0px)] ft-drawer-slide"
+                  : "hidden lg:flex",
+              )}
+              aria-label="Current sale"
+            >
+              <div className="flex items-center justify-between border-b border-line px-4 py-3">
+                <div className="flex items-center gap-2">
+                  <h2 className="text-base font-semibold text-ink">Current Sale</h2>
+                  <span key={cart.reduce((a, l) => a + l.quantity, 0)} className="tabular rounded-full bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-700 ft-cart-pop">
+                    {cart.reduce((a, l) => a + l.quantity, 0)}
+                  </span>
+                </div>
+                <div className="flex items-center gap-1">
+                  <button onClick={() => setPanel("customer")} className="flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-medium transition hover:bg-canvas sm:text-sm ft-press">
+                    <UserRound className="size-4 text-muted" /> <span className="max-w-[110px] truncate">{customer?.name || customer?.phone || "Customer"}</span>
+                  </button>
+                  <button type="button" aria-label="Close cart drawer" onClick={() => setMobileCartOpen(false)} className="rounded-xl p-2 text-muted transition hover:bg-canvas lg:hidden ft-press">
+                    <X className="size-5" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="min-h-0 flex-1 overflow-y-auto">
+                {cart.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center px-6 py-12 text-center text-sm text-muted">
+                    <span className="mb-3 grid size-14 place-items-center rounded-2xl bg-brand-50 ft-float">
+                      <ShoppingBag className="size-7 text-brand-400" aria-hidden />
+                    </span>
+                    <p className="font-medium text-ink">No items yet</p>
+                    <p className="mt-0.5 text-xs">Tap a dish to start the sale.</p>
+                  </div>
+                ) : (
+                  <ul className="divide-y divide-line-subtle">
+                    {cart.map((l) => (
+                      <PosCartLine
+                        key={l.key}
+                        line={l}
+                        imageUrl={imageById.get(l.productId) ?? null}
+                        fmt={fmt}
+                        removing={removingKeys.has(l.key)}
+                        onQty={setQty}
+                        onRemove={removeItem}
                       />
-                    </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+
+              {cart.length ? (
+                <div className="space-y-2 border-t border-line px-4 py-3">
+                  {isMarketplace ? (
+                    <input
+                      value={externalId}
+                      onChange={(e) => setExternalId(e.target.value)}
+                      placeholder={`${channel?.name} order ID (required)`}
+                      aria-label="Platform order ID"
+                      className="h-10 w-full rounded-xl border border-line bg-surface px-3 text-sm focus:border-brand-400 focus:outline-none"
+                    />
+                  ) : null}
+                  <input
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    placeholder="+ Add note for the kitchen"
+                    aria-label="Order note"
+                    maxLength={300}
+                    className="h-10 w-full rounded-xl border border-dashed border-line bg-surface px-3 text-sm focus:border-brand-400 focus:outline-none"
+                  />
+                  <div className="flex gap-2">
+                    <input
+                      value={coupon}
+                      onChange={(e) => {
+                        setCoupon(e.target.value.toUpperCase());
+                        setCouponDiscount(null);
+                      }}
+                      placeholder="Promo code"
+                      aria-label="Coupon code"
+                      className="h-10 min-w-0 flex-1 rounded-xl border border-line bg-surface px-3 text-sm uppercase focus:border-brand-400 focus:outline-none"
+                    />
+                    <Button variant="secondary" onClick={applyCoupon} disabled={!coupon.trim()}>
+                      Apply
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
+
+              <div className="border-t border-line px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] lg:pb-4">
+                {totals ? (
+                  <dl className="tabular space-y-1.5 text-sm">
+                    <div className="flex justify-between">
+                      <dt className="text-muted">Subtotal</dt>
+                      <dd>{fmt(totals.subtotalPaise)}</dd>
+                    </div>
+                    {totals.discountPaise ? (
+                      <div className="flex justify-between font-medium text-emerald-700">
+                        <dt>Discount</dt>
+                        <dd>−{fmt(totals.discountPaise)}</dd>
+                      </div>
+                    ) : null}
+                    {totals.chargesPaise ? (
+                      <div className="flex justify-between">
+                        <dt className="text-muted">Packaging charge</dt>
+                        <dd>{fmt(totals.chargesPaise)}</dd>
+                      </div>
+                    ) : null}
+                    <div className="flex justify-between text-muted">
+                      <dt>Tax {menu.pricesIncludeTax ? "(included)" : ""}</dt>
+                      <dd>{fmt(totals.taxPaise)}</dd>
+                    </div>
+                    {totals.roundingPaise ? (
+                      <div className="flex justify-between text-xs text-muted">
+                        <dt>Rounding</dt>
+                        <dd>{fmt(totals.roundingPaise)}</dd>
+                      </div>
+                    ) : null}
+                    <div className="flex items-baseline justify-between border-t border-line pt-2.5">
+                      <dt className="font-semibold text-ink">Total</dt>
+                      <dd key={totals.totalPaise} className="pos-bump text-2xl font-bold text-ink">{fmt(totals.totalPaise)}</dd>
+                    </div>
+                  </dl>
+                ) : null}
+                <div className="mt-3 grid grid-cols-[auto_auto_1fr] gap-2">
+                  <Button variant="secondary" size="lg" onClick={hold} disabled={!cart.length || !online} title="Hold order (park cart)" aria-label="Hold order" className="px-3.5">
+                    <PauseCircle className="size-5" />
+                  </Button>
+                  <Button variant="secondary" size="lg" onClick={() => confirm("Clear this order?") && resetOrder()} disabled={!cart.length} className="px-4">
+                    Clear
+                  </Button>
+                  <Button
+                    size="lg"
+                    onClick={() => {
+                      setMobileCartOpen(false);
+                      setCheckoutOpen(true);
+                    }}
+                    disabled={!cart.length || (isMarketplace && !externalId.trim())}
+                    className="pos-pay border-brand-600! bg-brand-500! text-base font-bold shadow-lg shadow-brand-500/30 hover:bg-brand-600!"
+                  >
+                    Pay {totals ? fmt(totals.totalPaise) : ""}
+                  </Button>
+                </div>
+              </div>
+            </aside>
+
+            {/* Menu */}
+            <section className="pos-card flex min-w-0 flex-1 flex-col lg:min-h-0 lg:overflow-hidden ft-slide-up" aria-label="Menu">
+              <nav aria-label="Categories" className="flex shrink-0 gap-2 overflow-x-auto px-3 pt-3 pb-2 [scrollbar-width:none] sm:px-4">
+                {allCategories.map((c) => {
+                  const active = c.id === categoryId;
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setCategoryId(c.id)}
+                      className={cn(
+                        "shrink-0 rounded-xl px-4 py-2 text-sm font-medium whitespace-nowrap transition-all duration-200 ft-press",
+                        active ? "bg-brand-500 text-white shadow-md shadow-brand-500/30" : "bg-canvas text-ink-secondary hover:bg-brand-50 hover:text-brand-700",
+                      )}
+                    >
+                      {c.name}
+                    </button>
                   );
                 })}
-              </ul>
-            )}
-          </div>
-        </section>
-
-        {/* Mobile floating review & charge pill */}
-        {cart.length > 0 && !mobileCartOpen && (
-          <div className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom,0px))] z-30 lg:hidden ft-drawer-slide">
-            <button
-              onClick={() => setMobileCartOpen(true)}
-              className="flex h-14 w-full items-center justify-between rounded-2xl bg-brand-800 px-4 sm:px-5 text-white shadow-2xl ring-2 ring-emerald-400/40 ft-press transition active:scale-[0.98] hover:bg-brand-700"
-            >
-              <span className="flex items-center gap-2 text-xs sm:text-sm font-semibold">
-                <ShoppingBag className="size-4 sm:size-5 text-emerald-300" />
-                <span>{cart.reduce((a, l) => a + l.quantity, 0)} item(s)</span>
-              </span>
-              <span className="font-bold text-xs sm:text-sm">Review & Charge {totals ? fmt(totals.totalPaise) : ""} →</span>
-            </button>
-          </div>
-        )}
-
-        {/* Cart */}
-        <aside
-          className={cn(
-            "shrink-0 flex-col border-line bg-surface lg:flex lg:w-[360px] xl:w-[400px] lg:border-t-0 lg:border-l",
-            mobileCartOpen
-              ? "fixed inset-0 z-50 flex max-h-none flex-col overflow-hidden bg-surface pb-[env(safe-area-inset-bottom,0px)] ft-drawer-slide"
-              : "hidden lg:flex lg:h-full lg:max-h-none",
-          )}
-          aria-label="Current order"
-        >
-          <div className="flex items-center justify-between border-b border-line px-4 py-3 bg-canvas/30">
-            <div className="flex items-center gap-2">
-              <p className="font-semibold text-ink text-sm sm:text-base">Current order</p>
-              <span className="rounded-full bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-700">
-                {cart.reduce((a, l) => a + l.quantity, 0)}
-              </span>
-            </div>
-            <div className="flex items-center gap-1">
-              <button onClick={() => setPanel("customer")} className="flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs sm:text-sm font-medium ft-press transition hover:bg-canvas">
-                <UserRound className="size-4 text-muted" /> <span className="max-w-[110px] truncate">{customer?.name || customer?.phone || "Customer"}</span>
-              </button>
-              {cart.length ? (
-                <button
-                  aria-label="Clear order"
-                  onClick={() => confirm("Clear this order?") && resetOrder()}
-                  className="rounded-xl p-2 text-muted ft-press transition hover:bg-red-50 hover:text-red-600"
-                  title="Clear order"
-                >
-                  <Trash2 className="size-4" />
-                </button>
-              ) : null}
-              <button
-                type="button"
-                aria-label="Close cart drawer"
-                onClick={() => setMobileCartOpen(false)}
-                className="rounded-xl p-2 text-muted ft-press transition hover:bg-canvas lg:hidden"
-              >
-                <X className="size-5" />
-              </button>
-            </div>
-          </div>
-          <div className="min-h-0 flex-1 overflow-y-auto">
-            {cart.length === 0 ? (
-              <div className="flex flex-col items-center justify-center px-6 py-12 text-center text-sm text-muted">
-                <ShoppingBag className="mb-2.5 size-9 text-brand-200" aria-hidden />
-                <p className="font-medium text-ink">Cart is empty</p>
-                <p className="mt-0.5 text-xs text-muted">Tap dishes on the menu to add them.</p>
+              </nav>
+              <div className="min-h-0 flex-1 p-3 pt-1 sm:p-4 sm:pt-1 lg:overflow-y-auto">
+                {products.length === 0 ? (
+                  <p className="py-16 text-center text-sm text-muted">
+                    {menu.categories.length === 0 ? "No items are sellable on this channel yet. Set prices under Menu & Products." : "No items match."}
+                  </p>
+                ) : (
+                  <ul key={`${categoryId}|${channelId}`} className="grid grid-cols-2 gap-2.5 pb-24 min-[520px]:grid-cols-3 sm:gap-3 md:grid-cols-4 lg:grid-cols-3 lg:pb-2 xl:grid-cols-4 2xl:grid-cols-5">
+                    {products.map((p, index) => {
+                      const prices = p.variants.filter((v) => v.available).map((v) => v.pricePaise);
+                      return (
+                        <li key={p.id} className="ft-scale-in" style={{ animationDelay: `${Math.min(index, 20) * 30}ms` }}>
+                          <PosProductTile
+                            product={p}
+                            price={prices.length ? fmt(Math.min(...prices)) : "—"}
+                            hasOptions={p.variants.length > 1 || p.modifierGroups.length > 0}
+                            justAdded={burstProductId === p.id}
+                            onAdd={quickAdd}
+                          />
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
               </div>
-            ) : (
-              <ul className="divide-y divide-line">
-                {cart.map((l) => (
-                  <CartRow
-                    key={l.key}
-                    item={{ key: l.key, name: l.name, variantName: l.variantName, modifierNames: l.modifierNames, notes: l.notes, unitPricePaise: l.unitPricePaise, quantity: l.quantity }}
-                    currency={menu.currency}
-                    locale={menu.locale}
-                    removing={removingKeys.has(l.key)}
-                    onQuantityChange={(key, delta) => setQty(key, l.quantity + delta)}
-                    onRemove={removeItem}
-                  />
-                ))}
-              </ul>
-            )}
+            </section>
           </div>
-          {cart.length ? (
-            <div className="space-y-2 border-t border-line px-4 py-3 bg-canvas/30">
-              {isMarketplace ? (
-                <input
-                  value={externalId}
-                  onChange={(e) => setExternalId(e.target.value)}
-                  placeholder={`${channel?.name} order ID (required)`}
-                  aria-label="Platform order ID"
-                  className="h-10 w-full rounded-xl border border-line bg-surface px-3 text-sm focus:border-brand-500 focus:outline-none"
-                />
-              ) : null}
-              <input
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder="Kitchen note (e.g. extra crispy, no onions)"
-                aria-label="Order note"
-                maxLength={300}
-                className="h-10 w-full rounded-xl border border-line bg-surface px-3 text-sm focus:border-brand-500 focus:outline-none"
-              />
-              <div className="flex gap-2">
-                <input
-                  value={coupon}
-                  onChange={(e) => {
-                    setCoupon(e.target.value.toUpperCase());
-                    setCouponDiscount(null);
-                  }}
-                  placeholder="Promo code"
-                  aria-label="Coupon code"
-                  className="h-10 min-w-0 flex-1 rounded-xl border border-line bg-surface px-3 text-sm uppercase focus:border-brand-500 focus:outline-none"
-                />
-                <Button variant="secondary" onClick={applyCoupon} disabled={!coupon.trim()}>
-                  Apply
-                </Button>
-              </div>
-            </div>
-          ) : null}
-          <div className="border-t border-line bg-canvas/70 px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] lg:pb-3">
-            {totals ? (
-              <dl className="tabular space-y-1.5 text-sm">
-                <div className="flex justify-between">
-                  <dt className="text-muted">Subtotal</dt>
-                  <dd>{fmt(totals.subtotalPaise)}</dd>
-                </div>
-                {totals.discountPaise ? (
-                  <div className="flex justify-between font-medium text-emerald-700">
-                    <dt>Discount</dt>
-                    <dd>−{fmt(totals.discountPaise)}</dd>
-                  </div>
-                ) : null}
-                {totals.chargesPaise ? (
-                  <div className="flex justify-between">
-                    <dt className="text-muted">Packaging charge</dt>
-                    <dd>{fmt(totals.chargesPaise)}</dd>
-                  </div>
-                ) : null}
-                <div className="flex justify-between text-xs text-muted">
-                  <dt>Tax {menu.pricesIncludeTax ? "(included in item price)" : ""}</dt>
-                  <dd>{fmt(totals.taxPaise)}</dd>
-                </div>
-                {totals.roundingPaise ? (
-                  <div className="flex justify-between text-xs text-muted">
-                    <dt>Rounding adjustment</dt>
-                    <dd>{fmt(totals.roundingPaise)}</dd>
-                  </div>
-                ) : null}
-                <div className="flex justify-between border-t border-line pt-1.5 text-base font-bold text-ink">
-                  <dt>Amount Due</dt>
-                  <dd className="text-brand-900">{fmt(totals.totalPaise)}</dd>
-                </div>
-              </dl>
-            ) : null}
-            <div className="mt-3 grid grid-cols-[auto_1fr] gap-2">
-              <Button
-                variant="secondary"
-                size="lg"
-                onClick={hold}
-                disabled={!cart.length || !online}
-                title="Hold order (park cart)"
-                className="px-4"
-              >
-                <PauseCircle className="size-5" />
-              </Button>
-              <Button
-                size="lg"
-                onClick={() => {
-                  setMobileCartOpen(false);
-                  setCheckoutOpen(true);
-                }}
-                disabled={!cart.length || (isMarketplace && !externalId.trim())}
-                className="bg-brand-700 hover:bg-brand-800 text-base font-bold shadow-md ft-press transition"
-              >
-                Charge {totals ? fmt(totals.totalPaise) : ""}
-              </Button>
-            </div>
-          </div>
-        </aside>
+        </div>
       </div>
+
+      {/* Mobile floating review & pay pill */}
+      {cart.length > 0 && !mobileCartOpen && (
+        <div className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom,0px))] z-30 lg:hidden ft-slide-up">
+          <button
+            onClick={() => setMobileCartOpen(true)}
+            className="flex h-14 w-full items-center justify-between rounded-2xl bg-brand-600 px-4 text-white shadow-2xl shadow-brand-900/30 transition hover:bg-brand-700 active:scale-[0.98] sm:px-5 ft-press"
+          >
+            <span className="flex items-center gap-2 text-sm font-semibold">
+              <ShoppingBag className="size-5" />
+              <span>{cart.reduce((a, l) => a + l.quantity, 0)} item(s)</span>
+            </span>
+            <span className="text-sm font-bold">Review & Pay {totals ? fmt(totals.totalPaise) : ""} →</span>
+          </button>
+        </div>
+      )}
 
       {selected ? <ProductDialog product={selected} currency={menu.currency} locale={menu.locale} onClose={() => setSelected(null)} onAdd={addLine} large /> : null}
 

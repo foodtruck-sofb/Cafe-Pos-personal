@@ -194,7 +194,7 @@ export function SettlementManager({
               <div
                 style={{ width: `${netPct}%` }}
                 title={`Net Bank Deposit: ₹${(totals.net / 100).toFixed(0)} (${netPct}%)`}
-                className="h-full bg-emerald-600 transition-all duration-500 rounded-l-full"
+                className="h-full bg-lime-600 transition-all duration-500 rounded-l-full"
               />
               <div
                 style={{ width: `${commissionPct}%` }}
@@ -205,7 +205,7 @@ export function SettlementManager({
 
             <div className="flex flex-wrap items-center justify-between text-xs gap-3">
               <div className="flex items-center gap-2">
-                <span className="size-2.5 rounded-full bg-emerald-600 shrink-0" />
+                <span className="size-2.5 rounded-full bg-lime-600 shrink-0" />
                 <span className="font-semibold text-ink">Net Bank Deposit ({netPct}%)</span>
                 <span className="tabular text-muted">₹{(totals.net / 100).toLocaleString()}</span>
               </div>
@@ -314,7 +314,7 @@ export function SettlementManager({
                       <td className="px-5 py-3.5 tabular text-red-600 text-xs">
                         -₹{((st.commissionPaise + st.taxOnFeesPaise) / 100).toFixed(2)}
                       </td>
-                      <td className="px-5 py-3.5 tabular font-extrabold text-emerald-800">
+                      <td className="px-5 py-3.5 tabular font-extrabold text-lime-800">
                         ₹{(st.netPayoutPaise / 100).toFixed(2)}
                       </td>
                       <td className="px-5 py-3.5">
@@ -503,7 +503,7 @@ export function SettlementManager({
                 placeholder="e.g. 39497.20"
                 value={netPayoutRs}
                 onChange={(e) => setNetPayoutRs(e.target.value)}
-                className="w-full rounded-lg border border-line px-3 py-2 text-sm font-bold text-emerald-800"
+                className="w-full rounded-lg border border-line px-3 py-2 text-sm font-bold text-lime-800"
               />
             </div>
           </div>

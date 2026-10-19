@@ -63,7 +63,7 @@ export function CountSheet({ countId, lines, editable, currency, locale }: { cou
                   />
                   <span className="text-sm text-muted">{l.unit}</span>
                 </label>
-                <p className={cn("tabular hidden text-right text-sm sm:block", diff === null ? "text-muted" : diff < 0 ? "text-red-700" : diff > 0 ? "text-emerald-700" : "")}>
+                <p className={cn("tabular hidden text-right text-sm sm:block", diff === null ? "text-muted" : diff < 0 ? "text-red-700" : diff > 0 ? "text-lime-700" : "")}>
                   {diff === null ? "—" : `${diff > 0 ? "+" : ""}${Math.round(diff * 1000) / 1000}`}
                 </p>
               </li>

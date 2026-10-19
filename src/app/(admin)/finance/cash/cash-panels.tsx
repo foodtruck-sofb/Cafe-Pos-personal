@@ -99,7 +99,7 @@ export function CloseSessionForm({
         <CardHeader title="Drawer closed" />
         <CardBody>
           <p className="text-sm">
-            Expected {fmt(result.expectedPaise)} · variance <strong className={result.variancePaise === 0 ? "text-emerald-700" : "text-red-700"}>{fmt(result.variancePaise)}</strong>
+            Expected {fmt(result.expectedPaise)} · variance <strong className={result.variancePaise === 0 ? "text-lime-700" : "text-red-700"}>{fmt(result.variancePaise)}</strong>
           </p>
         </CardBody>
       </Card>
@@ -132,7 +132,7 @@ export function CloseSessionForm({
             Expected <strong className="tabular">{fmt(expectedPaise)}</strong>
           </span>
           <span>
-            Variance <strong className={`tabular ${variance === 0 ? "text-emerald-700" : "text-red-700"}`}>{variance === null ? "—" : fmt(variance)}</strong>
+            Variance <strong className={`tabular ${variance === 0 ? "text-lime-700" : "text-red-700"}`}>{variance === null ? "—" : fmt(variance)}</strong>
           </span>
         </div>
         <Field label="Hand over to (starts a new session with this cash)" hint="Leave empty to close for the day.">

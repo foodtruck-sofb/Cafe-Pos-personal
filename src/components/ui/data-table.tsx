@@ -57,7 +57,7 @@ export function DataTable<T>({
         <table className="w-full text-sm">
           {caption ? <caption className="sr-only">{caption}</caption> : null}
           <thead>
-            <tr className="border-b border-line bg-canvas/50">
+            <tr className="border-b border-line">
               {columns.map((c) => {
                 const active = state?.sort === c.sortKey;
                 const nextDir = active && state?.dir === "asc" ? "desc" : "asc";
@@ -67,7 +67,7 @@ export function DataTable<T>({
                     scope="col"
                     aria-sort={active ? (state?.dir === "asc" ? "ascending" : "descending") : undefined}
                     className={cn(
-                      "px-4 py-3 text-[11px] font-semibold tracking-wider whitespace-nowrap text-muted uppercase",
+                      "px-4 py-3 text-xs font-medium whitespace-nowrap text-muted",
                       align(c.align),
                       c.className,
                     )}
@@ -80,9 +80,9 @@ export function DataTable<T>({
                         {c.header}
                         {active ? (
                           state?.dir === "asc" ? (
-                            <ArrowUp className="size-3 text-brand-700" />
+                            <ArrowUp className="size-3 text-lime-600" />
                           ) : (
-                            <ArrowDown className="size-3 text-brand-700" />
+                            <ArrowDown className="size-3 text-lime-600" />
                           )
                         ) : null}
                       </Link>
@@ -96,7 +96,7 @@ export function DataTable<T>({
           </thead>
           <tbody className="divide-y divide-line/70">
             {rows.map((row) => (
-              <tr key={rowKey(row)} className="group transition-colors duration-150 hover:bg-brand-50/50">
+              <tr key={rowKey(row)} className="group transition-colors duration-150 hover:bg-canvas/70">
                 {columns.map((c, i) => (
                   <td key={c.key} className={cn("px-4 py-3.5 align-middle", align(c.align), c.className)}>
                     {rowHref && i === 0 ? (
@@ -124,7 +124,7 @@ export function DataTable<T>({
               <dl className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
                 {rest.map((c) => (
                   <div key={c.key} className="min-w-0">
-                    <dt className="text-muted/80 text-[11px] font-medium uppercase tracking-wider">{c.header}</dt>
+                    <dt className="text-muted text-[11px] font-medium">{c.header}</dt>
                     <dd className="truncate text-ink font-medium mt-0.5">{c.cell(row)}</dd>
                   </div>
                 ))}
@@ -132,7 +132,7 @@ export function DataTable<T>({
             </div>
           );
           return (
-            <li key={rowKey(row)} className="transition-colors active:bg-brand-50/70">
+            <li key={rowKey(row)} className="transition-colors active:bg-canvas">
               {rowHref ? (
                 <Link href={rowHref(row)} className="block">
                   {inner}
@@ -174,19 +174,19 @@ export function Pagination({
         {page > 1 ? (
           <Link
             aria-label="Previous page"
-            className="rounded-lg p-1.5 text-muted hover:bg-canvas hover:text-ink transition-colors border border-line"
+            className="grid size-8 place-items-center rounded-full text-muted ring-1 ring-line transition-colors hover:bg-[#151515] hover:text-white hover:ring-[#151515]"
             href={listHref(basePath, params, { page: page - 1 })}
           >
             <ChevronLeft className="size-4" />
           </Link>
         ) : null}
-        <span className="tabular px-2.5 py-1 rounded-md bg-canvas font-semibold text-ink text-xs border border-line-subtle">
+        <span className="tabular px-3 py-1 rounded-full bg-lime-200 font-semibold text-ink text-xs">
           {page} / {pages}
         </span>
         {page < pages ? (
           <Link
             aria-label="Next page"
-            className="rounded-lg p-1.5 text-muted hover:bg-canvas hover:text-ink transition-colors border border-line"
+            className="grid size-8 place-items-center rounded-full text-muted ring-1 ring-line transition-colors hover:bg-[#151515] hover:text-white hover:ring-[#151515]"
             href={listHref(basePath, params, { page: page + 1 })}
           >
             <ChevronRight className="size-4" />

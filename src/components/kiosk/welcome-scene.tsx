@@ -13,6 +13,7 @@ import {
 } from "./mascots";
 import type { ChannelMenu, MenuProduct } from "@/server/services/menu";
 import { formatMoney } from "@/lib/money";
+import { KioskChef } from "./chef";
 
 /**
  * KioskWelcomeScene — Reference-inspired animated motion experience.
@@ -147,7 +148,7 @@ export function KioskWelcomeScene({
       >
         {/* SCENE A: WELCOME HERO MASCOTS */}
         {currentScene === "welcome" && (
-          <div className="relative w-full max-w-md h-full max-h-[380px] flex items-center justify-center ft-scene-fade-in">
+          <div className="relative w-full max-w-md h-[380px] max-h-full flex items-center justify-center ft-scene-fade-in">
             {/* Ambient central pedestal glow */}
             <div className="absolute w-56 h-56 rounded-full bg-white/70 blur-2xl pointer-events-none" />
 
@@ -186,79 +187,58 @@ export function KioskWelcomeScene({
 
         {/* SCENE B: FOOD DISCOVERY (Clustering Signature Category Cards) */}
         {currentScene === "discovery" && (
-          <div className="relative w-full max-w-lg h-full max-h-[380px] flex flex-col items-center justify-center ft-scene-fade-in">
+          <div className="relative w-full max-w-lg h-[380px] max-h-full flex flex-col items-center justify-center ft-scene-fade-in">
             <div className="text-center mb-3">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold tracking-wide uppercase bg-emerald-100 text-emerald-800 border border-emerald-300">
                 <Flame className="size-3.5 fill-emerald-600 text-emerald-600" /> Made Fresh To Order
               </span>
             </div>
 
-            {/* 3 Staggered Signature Cards */}
+            {/* Up to 3 real categories */}
             <div className="grid grid-cols-3 gap-3 sm:gap-4 w-full px-2">
-              <div
-                onClick={() => handleStartOrder()}
-                className="group relative flex flex-col items-center bg-white/90 backdrop-blur-md rounded-3xl p-3.5 sm:p-4 border-2 border-emerald-200/60 shadow-lg shadow-emerald-900/5 cursor-pointer ft-spring-bounce hover:scale-105 active:scale-95 transition-transform"
-                style={{ animationDelay: "100ms" }}
-              >
-                <div className="size-16 sm:size-20 flex items-center justify-center">
-                  <FoodMascot kind="bun" size={72} />
-                </div>
-                <span className="mt-2 text-sm sm:text-base font-black text-slate-800 text-center tracking-tight">
-                  Smash Burgers
-                </span>
-                <span className="text-[11px] font-semibold text-emerald-600">Grilled Hot</span>
-              </div>
-
-              <div
-                onClick={() => handleStartOrder()}
-                className="group relative flex flex-col items-center bg-white/90 backdrop-blur-md rounded-3xl p-3.5 sm:p-4 border-2 border-amber-200/60 shadow-lg shadow-amber-900/5 cursor-pointer ft-spring-bounce hover:scale-105 active:scale-95 transition-transform -translate-y-2"
-                style={{ animationDelay: "220ms" }}
-              >
-                <div className="size-16 sm:size-20 flex items-center justify-center">
-                  <FoodMascot kind="fries" size={72} />
-                </div>
-                <span className="mt-2 text-sm sm:text-base font-black text-slate-800 text-center tracking-tight">
-                  Loaded Fries
-                </span>
-                <span className="text-[11px] font-semibold text-amber-600">Crispy & Seasoned</span>
-              </div>
-
-              <div
-                onClick={() => handleStartOrder()}
-                className="group relative flex flex-col items-center bg-white/90 backdrop-blur-md rounded-3xl p-3.5 sm:p-4 border-2 border-sky-200/60 shadow-lg shadow-sky-900/5 cursor-pointer ft-spring-bounce hover:scale-105 active:scale-95 transition-transform"
-                style={{ animationDelay: "340ms" }}
-              >
-                <div className="size-16 sm:size-20 flex items-center justify-center">
-                  <FoodMascot kind="drink" size={72} />
-                </div>
-                <span className="mt-2 text-sm sm:text-base font-black text-slate-800 text-center tracking-tight">
-                  Craft Shakes
-                </span>
-                <span className="text-[11px] font-semibold text-sky-600">Chilled & Thick</span>
-              </div>
+              {(menu?.categories ?? []).slice(0, 3).map((c, i) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => handleStartOrder(c.id)}
+                  className={cn(
+                    "group relative flex flex-col items-center bg-white/90 backdrop-blur-md rounded-3xl p-3.5 sm:p-4 border-2 shadow-lg cursor-pointer ft-spring-bounce hover:scale-105 active:scale-95 transition-transform",
+                    ["border-emerald-200/60", "border-amber-200/60 -translate-y-2", "border-sky-200/60"][i],
+                  )}
+                  style={{ animationDelay: `${100 + i * 120}ms` }}
+                >
+                  <div className="size-16 sm:size-20 flex items-center justify-center">
+                    <FoodMascot kind={(["bun", "fries", "drink"] as const)[i]} size={72} />
+                  </div>
+                  <span className="mt-2 text-sm sm:text-base font-black text-slate-800 text-center tracking-tight line-clamp-2">{c.name}</span>
+                  <span className="text-[11px] font-semibold text-emerald-600">{c.products.length} items</span>
+                </button>
+              ))}
             </div>
           </div>
         )}
 
         {/* SCENE C: SIGNATURE HERO FOOD PRESENTATION */}
         {currentScene === "hero" && (
-          <div className="relative w-full max-w-md h-full max-h-[380px] flex flex-col items-center justify-center ft-scene-fade-in">
+          <div className="relative w-full max-w-md h-[380px] max-h-full flex flex-col items-center justify-center ft-scene-fade-in">
             {/* Exploded Assembling 2.5D Burger with Orbiting Toppings */}
             <HeroBurgerExploded size={260} />
 
-            {/* Hero Dish Badge */}
+            {/* Hero Dish Badge (first available item on this menu) */}
+            {heroProduct ? (
             <div
               className="mt-2 px-4 py-1.5 rounded-full bg-white/95 backdrop-blur-md border border-amber-300 shadow-md flex items-center gap-2 cursor-pointer hover:scale-105 active:scale-95 transition-transform"
               onClick={() => handleStartOrder()}
             >
               <Star className="size-4 fill-amber-500 text-amber-500" />
               <span className="text-xs sm:text-sm font-extrabold text-slate-800">
-                {heroProduct?.displayName || "The Truffle Smash Double"}
+                {heroProduct.displayName}
               </span>
               <span className="text-xs font-bold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full">
-                {heroProduct?.variants[0]?.priceLabel || formatMoney(heroProduct?.variants[0]?.pricePaise || 24000, currency, locale)}
+                {formatMoney(heroProduct.variants[0]?.pricePaise ?? 0, currency, locale)}
               </span>
             </div>
+            ) : null}
           </div>
         )}
       </div>
@@ -296,6 +276,7 @@ export function KioskWelcomeScene({
 
         {/* Dynamic Editorial Headline & Supporting Message */}
         <div className="my-auto py-4 sm:py-6">
+          <KioskChef size={168} greeting="Hi! Hungry?" className="mb-2 -ml-2 sm:mb-4" />
           {currentScene === "welcome" && (
             <div className="ft-scene-fade-in">
               <h1 className="text-3xl sm:text-5xl lg:text-5xl font-black tracking-tight text-slate-950 font-[family-name:var(--font-display)] leading-[1.1]">
@@ -321,10 +302,10 @@ export function KioskWelcomeScene({
           {currentScene === "hero" && (
             <div className="ft-scene-fade-in">
               <h1 className="text-3xl sm:text-5xl lg:text-5xl font-black tracking-tight text-slate-950 font-[family-name:var(--font-display)] leading-[1.1]">
-                Meet our Chef&apos;s Special
+                {heroProduct ? <>Try the {heroProduct.displayName}</> : <>Meet our Chef&apos;s Special</>}
               </h1>
               <p className="mt-3 text-base sm:text-lg text-slate-600 leading-relaxed font-medium max-w-lg">
-                Double smash patties, molten aged cheddar, and house relish between toasted golden brioche.
+                {heroProduct?.description || "Cooked to order, fresh from the truck."}
               </p>
             </div>
           )}

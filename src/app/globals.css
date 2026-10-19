@@ -568,3 +568,173 @@ dialog::backdrop {
 }
 
 
+
+/* ==========================================================================
+   POS "teal counter" theme — scoped to the staff POS; re-maps brand tokens
+   ========================================================================== */
+.pos-teal {
+  --color-brand-50: #eefaf8;
+  --color-brand-100: #d4f1ec;
+  --color-brand-200: #abe2d9;
+  --color-brand-300: #7bccc1;
+  --color-brand-400: #52b3a7;
+  --color-brand-500: #3a9c90;
+  --color-brand-600: #2d7f75;
+  --color-brand-700: #27665f;
+  --color-brand-800: #23534e;
+  --color-brand-900: #1f4542;
+  --color-brand-950: #0e2927;
+  --color-canvas: #f3f7f7;
+  --color-line: #e2eceb;
+  --color-line-subtle: #edf3f2;
+  --color-muted: #64787a;
+  background: var(--color-canvas);
+}
+
+/* Sidebar */
+.pos-sidebar {
+  background: linear-gradient(180deg, #4fb1a6 0%, #3f9f94 55%, #378f85 100%);
+}
+@keyframes pos-nav-in {
+  from { opacity: 0; transform: translateX(-12px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+.pos-nav-in > * {
+  animation: pos-nav-in var(--ft-duration-slow) var(--ft-ease) both;
+}
+.pos-nav-in > *:nth-child(1) { animation-delay: 60ms; }
+.pos-nav-in > *:nth-child(2) { animation-delay: 100ms; }
+.pos-nav-in > *:nth-child(3) { animation-delay: 140ms; }
+.pos-nav-in > *:nth-child(4) { animation-delay: 180ms; }
+.pos-nav-in > *:nth-child(5) { animation-delay: 220ms; }
+.pos-nav-in > *:nth-child(6) { animation-delay: 260ms; }
+.pos-nav-in > *:nth-child(7) { animation-delay: 300ms; }
+.pos-nav-in > *:nth-child(8) { animation-delay: 340ms; }
+
+/* KPI and panel cards */
+.pos-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: 1.125rem;
+  box-shadow: 0 1px 2px rgba(16, 52, 49, 0.04), 0 6px 18px -10px rgba(16, 52, 49, 0.12);
+}
+.pos-kpi {
+  transition: transform var(--ft-duration-base) var(--ft-ease), box-shadow var(--ft-duration-base) var(--ft-ease);
+}
+.pos-kpi:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 2px 4px rgba(16, 52, 49, 0.05), 0 16px 32px -14px rgba(16, 52, 49, 0.25);
+}
+.pos-kpi:hover .pos-kpi-icon {
+  transform: rotate(-8deg) scale(1.08);
+}
+.pos-kpi-icon {
+  transition: transform var(--ft-duration-slow) var(--ft-spring);
+}
+
+/* Product tiles */
+.pos-tile {
+  transition: transform var(--ft-duration-base) var(--ft-ease), box-shadow var(--ft-duration-base) var(--ft-ease), border-color var(--ft-duration-base);
+}
+.pos-tile:hover:not(:disabled) {
+  transform: translateY(-4px);
+  border-color: var(--color-brand-300);
+  box-shadow: 0 18px 30px -18px rgba(16, 72, 66, 0.45);
+}
+.pos-tile:active:not(:disabled) {
+  transform: translateY(-1px) scale(0.98);
+}
+.pos-tile img {
+  transition: transform 600ms var(--ft-ease);
+}
+.pos-tile:hover img {
+  transform: scale(1.08);
+}
+.pos-tile-plus {
+  transition: transform var(--ft-duration-base) var(--ft-spring), background-color var(--ft-duration-quick);
+}
+.pos-tile:hover .pos-tile-plus {
+  transform: rotate(90deg) scale(1.1);
+}
+@keyframes pos-added {
+  0% { box-shadow: 0 0 0 0 rgba(58, 156, 144, 0.55); }
+  100% { box-shadow: 0 0 0 14px rgba(58, 156, 144, 0); }
+}
+.pos-added {
+  animation: pos-added 600ms var(--ft-ease-out);
+}
+
+/* Pay button sheen */
+.pos-pay {
+  position: relative;
+  overflow: hidden;
+}
+.pos-pay::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.28) 50%, transparent 70%);
+  transform: translateX(-120%);
+  transition: transform 700ms var(--ft-ease);
+}
+.pos-pay:hover:not(:disabled)::after {
+  transform: translateX(120%);
+}
+
+/* Total amount bump when it changes */
+@keyframes pos-bump {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.07); color: var(--color-brand-600); }
+  100% { transform: scale(1); }
+}
+.pos-bump {
+  display: inline-block;
+  animation: pos-bump 360ms var(--ft-spring-soft);
+}
+
+/* Dashboard: meters fill and donuts draw in on load */
+@keyframes ft-meter {
+  from { transform: scaleX(0); }
+  to   { transform: scaleX(1); }
+}
+.ft-meter {
+  animation: ft-meter 900ms var(--ft-ease) 200ms both;
+}
+@keyframes ft-donut {
+  from { stroke-dashoffset: var(--ft-donut-from); }
+}
+.ft-donut {
+  animation: ft-donut 1100ms var(--ft-ease) 250ms both;
+}
+
+/* ==========================================================================
+   Admin "vault" theme — charcoal + lime, scoped to the admin shell.
+   Light brand shades become lime tints, dark shades become charcoal, so every
+   module that uses brand-* tokens picks it up without per-page edits.
+   ========================================================================== */
+.theme-vault {
+  --color-brand-50: #f7fee7;
+  --color-brand-100: #ecfccb;
+  --color-brand-200: #d9f99d;
+  --color-brand-300: #bef264;
+  --color-brand-400: #a3e635;
+  --color-brand-500: #84cc16;
+  --color-brand-600: #4d7c0f;
+  --color-brand-700: #262626;
+  --color-brand-800: #151515;
+  --color-brand-900: #111111;
+  --color-brand-950: #0a0a0a;
+  --color-canvas: #f4f4f1;
+  --color-canvas-alt: #ecece7;
+  --color-surface-subtle: #fafaf8;
+  --color-ink: #151515;
+  --color-ink-secondary: #4b4b47;
+  --color-muted: #6b6b66;
+  --color-line: #e7e7e1;
+  --color-line-subtle: #efefea;
+  background: var(--color-canvas);
+}
+.theme-vault ::selection {
+  background: #d9f99d;
+  color: #151515;
+}

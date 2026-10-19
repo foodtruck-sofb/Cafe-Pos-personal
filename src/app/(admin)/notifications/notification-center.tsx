@@ -285,7 +285,7 @@ export function NotificationCenter({
                             variant="secondary"
                             onClick={() => handleResolve(item.id)}
                           >
-                            <CheckCircle2 className="mr-1.5 size-3.5 text-emerald-600" />
+                            <CheckCircle2 className="mr-1.5 size-3.5 text-lime-600" />
                             Resolve
                           </Button>
                         </>

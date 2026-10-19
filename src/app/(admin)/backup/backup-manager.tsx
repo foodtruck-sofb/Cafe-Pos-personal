@@ -120,7 +120,7 @@ export function BackupManager({
                   )}
                 </div>
               </div>
-              <div className="flex size-10 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700">
+              <div className="flex size-10 items-center justify-center rounded-lg bg-lime-50 text-lime-700">
                 <CheckCircle2 className="size-5" />
               </div>
             </div>

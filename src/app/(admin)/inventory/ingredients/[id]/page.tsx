@@ -142,7 +142,7 @@ export default async function IngredientPage({ params, searchParams }: { params:
           columns={[
             { key: "when", header: "When", mobile: "title", cell: (r) => f.dateTime(r.m.createdAt) },
             { key: "type", header: "Type", cell: (r) => MOVEMENT_LABEL[r.m.type] ?? r.m.type },
-            { key: "qty", header: "Qty", align: "right", cell: (r) => <span className={`tabular ${Number(r.m.quantity) < 0 ? "text-red-700" : "text-emerald-700"}`}>{Number(r.m.quantity) > 0 ? "+" : ""}{f.qty(Number(r.m.quantity), r.unit)}</span> },
+            { key: "qty", header: "Qty", align: "right", cell: (r) => <span className={`tabular ${Number(r.m.quantity) < 0 ? "text-red-700" : "text-lime-700"}`}>{Number(r.m.quantity) > 0 ? "+" : ""}{f.qty(Number(r.m.quantity), r.unit)}</span> },
             { key: "bal", header: "Balance", align: "right", cell: (r) => (r.m.balanceAfter !== null ? <span className="tabular">{f.qty(Number(r.m.balanceAfter), r.unit)}</span> : "—") },
             { key: "cost", header: "Value", align: "right", cell: (r) => <span className="tabular">{f.money(r.m.totalCostPaise)}</span> },
             { key: "loc", header: "Location", cell: (r) => r.location },

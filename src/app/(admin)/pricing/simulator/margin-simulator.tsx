@@ -262,7 +262,7 @@ export function MarginSimulator({
             <div>
               <div className="flex items-center justify-between text-xs mb-1">
                 <span className="font-semibold text-ink uppercase">Target Net Margin (%)</span>
-                <span className="font-bold text-emerald-800">{targetMargin}%</span>
+                <span className="font-bold text-lime-800">{targetMargin}%</span>
               </div>
               <input
                 type="number"
@@ -280,7 +280,7 @@ export function MarginSimulator({
                 step="5"
                 value={targetMargin}
                 onChange={(e) => setTargetMargin(parseFloat(e.target.value) || 0)}
-                className="w-full mt-2 accent-emerald-700"
+                className="w-full mt-2 accent-lime-700"
               />
             </div>
           </div>
@@ -366,7 +366,7 @@ export function MarginSimulator({
                     <span className="text-xs text-muted">Net Payout (In-Pocket):</span>
                     <span
                       className={`text-lg font-extrabold tabular ${
-                        inPocket >= 0 ? "text-emerald-700" : "text-red-600"
+                        inPocket >= 0 ? "text-lime-700" : "text-red-600"
                       }`}
                     >
                       ₹{inPocket.toFixed(2)}
@@ -376,7 +376,7 @@ export function MarginSimulator({
                     <span className="text-xs font-medium text-ink">Contribution Margin:</span>
                     <span
                       className={`text-sm font-bold tabular ${
-                        isBelowMin ? "text-amber-700" : "text-emerald-700"
+                        isBelowMin ? "text-amber-700" : "text-lime-700"
                       }`}
                     >
                       {marginPercent}%

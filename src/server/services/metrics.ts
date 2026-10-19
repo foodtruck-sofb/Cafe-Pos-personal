@@ -254,3 +254,12 @@ export async function refundsExTaxByChannel(db: DbOrTx, businessId: string, f: M
 
 /** SQL expression for an order's net sales (ex tax) — used in grouped reports so groups sum to the total. */
 export const orderNetExTax = sql<string>`(${s.orders.totalPaise} - ${s.orders.taxPaise})`;
+
+/** Distinct identified customers on recognised orders in the period (guests without a customer record are not counted). */
+export async function customersServed(db: DbOrTx, businessId: string, f: Omit<MetricFilters, "timeZone">): Promise<number> {
+  const [r] = await db
+    .select({ n: sql<string>`count(distinct ${s.orders.customerId})` })
+    .from(s.orders)
+    .where(recognizedOrderWhere(businessId, f));
+  return num(r?.n);
+}

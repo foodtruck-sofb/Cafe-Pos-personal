@@ -124,7 +124,7 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
                 <td className="px-3 py-2.5">{r.channel.name}</td>
                 <td className="tabular px-3 py-2.5 text-right">{r.it.oldPricePaise !== null ? f.money(r.it.oldPricePaise) : "—"}</td>
                 <td className="tabular px-3 py-2.5 text-right font-semibold">{f.money(r.it.newPricePaise)}</td>
-                <td className={`tabular px-3 py-2.5 text-right ${r.diff > 0 ? "text-emerald-700" : "text-red-700"}`}>
+                <td className={`tabular px-3 py-2.5 text-right ${r.diff > 0 ? "text-lime-700" : "text-red-700"}`}>
                   {r.diff > 0 ? "+" : ""}
                   {f.money(r.diff)}
                   {r.pct !== null ? ` (${r.pct > 0 ? "+" : ""}${formatBps(r.pct)})` : ""}

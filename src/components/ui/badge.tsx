@@ -16,12 +16,12 @@ export type BadgeVariant =
 export type BadgeSize = "sm" | "md" | "lg";
 
 const tones: Record<BadgeTone, string> = {
-  neutral: "bg-canvas-alt text-ink-secondary border-line",
-  green: "bg-emerald-50 text-emerald-800 border-emerald-200/80",
-  amber: "bg-amber-50 text-amber-800 border-amber-200/80",
-  red: "bg-rose-50 text-rose-700 border-rose-200/80",
-  blue: "bg-sky-50 text-sky-800 border-sky-200/80",
-  violet: "bg-purple-50 text-purple-800 border-purple-200/80",
+  neutral: "bg-canvas-alt text-ink-secondary border-transparent",
+  green: "bg-lime-100 text-lime-800 border-transparent",
+  amber: "bg-amber-50 text-amber-700 border-transparent",
+  red: "bg-rose-50 text-rose-600 border-transparent",
+  blue: "bg-sky-50 text-sky-700 border-transparent",
+  violet: "bg-violet-50 text-violet-700 border-transparent",
 };
 
 const variantToTone: Record<BadgeVariant, BadgeTone> = {
@@ -62,7 +62,7 @@ export function Badge({
     <span
       {...props}
       className={cn(
-        "inline-flex items-center justify-center gap-1 rounded-full border shadow-xs whitespace-nowrap tracking-wide ft-press transition-colors",
+        "inline-flex items-center justify-center gap-1 rounded-full border whitespace-nowrap ft-press transition-colors",
         sizes[size],
         tones[activeTone],
         className,

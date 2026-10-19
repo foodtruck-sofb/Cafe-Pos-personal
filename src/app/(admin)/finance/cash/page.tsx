@@ -114,7 +114,7 @@ export default async function CashPage() {
               key: "var",
               header: "Variance",
               align: "right",
-              cell: (r) => <span className={`tabular ${(r.c.variancePaise ?? 0) === 0 ? "text-emerald-700" : "text-red-700"}`}>{f.money(r.c.variancePaise ?? 0)}</span>,
+              cell: (r) => <span className={`tabular ${(r.c.variancePaise ?? 0) === 0 ? "text-lime-700" : "text-red-700"}`}>{f.money(r.c.variancePaise ?? 0)}</span>,
             },
             {
               key: "ok",

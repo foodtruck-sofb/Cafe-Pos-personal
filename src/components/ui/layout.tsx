@@ -7,7 +7,7 @@ export function Card({ className, children, ...rest }: { className?: string; chi
   return (
     <div
       className={cn(
-        "rounded-2xl border border-line bg-surface shadow-[0_1px_3px_0_rgba(18,27,22,0.04),0_1px_2px_-1px_rgba(18,27,22,0.02)] transition-shadow duration-200",
+        "rounded-3xl bg-surface ring-1 ring-line ft-slide-up transition-shadow duration-300",
         className,
       )}
       {...rest}
@@ -19,9 +19,9 @@ export function Card({ className, children, ...rest }: { className?: string; chi
 
 export function CardHeader({ title, description, actions }: { title: ReactNode; description?: ReactNode; actions?: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line/80 px-4 py-3.5 sm:px-5 sm:py-4">
+    <div className="flex flex-wrap items-start justify-between gap-3 px-4 pt-4 pb-1 sm:px-5 sm:pt-5">
       <div className="min-w-0 flex-1">
-        <h2 className="text-sm sm:text-base font-semibold tracking-tight text-ink">{title}</h2>
+        <h2 className="text-base font-bold tracking-tight text-ink">{title}</h2>
         {description ? <p className="mt-0.5 text-xs text-muted leading-relaxed">{description}</p> : null}
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2 shrink-0">{actions}</div> : null}
@@ -97,7 +97,7 @@ export function Notice({ tone = "amber", title, children }: { tone?: "amber" | "
     amber: "border-amber-200/90 bg-amber-50/80 text-amber-900 shadow-2xs",
     blue: "border-sky-200/90 bg-sky-50/80 text-sky-900 shadow-2xs",
     red: "border-rose-200/90 bg-rose-50/80 text-rose-900 shadow-2xs",
-    green: "border-emerald-200/90 bg-emerald-50/80 text-emerald-900 shadow-2xs",
+    green: "border-lime-200/90 bg-lime-50/80 text-lime-900 shadow-2xs",
   }[tone];
   return (
     <div className={cn("rounded-xl border px-4 py-3 text-sm", styles)} role={tone === "red" ? "alert" : "status"}>
@@ -145,8 +145,8 @@ export function StatCard({
   };
 }) {
   const iconToneStyles: Record<StatCardIconTone, string> = {
-    brand: "bg-brand-50 text-brand-800 border-brand-200/60",
-    emerald: "bg-emerald-50 text-emerald-800 border-emerald-200/60",
+    brand: "bg-lime-200 text-brand-800 border-transparent",
+    emerald: "bg-lime-50 text-lime-800 border-lime-200/60",
     amber: "bg-amber-50 text-amber-800 border-amber-200/60",
     rose: "bg-rose-50 text-rose-800 border-rose-200/60",
     blue: "bg-sky-50 text-sky-800 border-sky-200/60",
@@ -155,7 +155,7 @@ export function StatCard({
 
   const progressToneStyles = {
     brand: "bg-brand-700",
-    emerald: "bg-emerald-600",
+    emerald: "bg-lime-600",
     amber: "bg-amber-500",
     rose: "bg-rose-600",
     blue: "bg-sky-600",
@@ -174,7 +174,7 @@ export function StatCard({
       {/* Top Header Row: Label + Icon + Estimate */}
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
-          <p className="flex flex-wrap items-center gap-1.5 text-xs font-semibold tracking-wider text-muted uppercase">
+          <p className="flex flex-wrap items-center gap-1.5 text-sm font-medium text-ink-secondary">
             <span>{label}</span>
             {estimate ? (
               <span
@@ -190,7 +190,7 @@ export function StatCard({
         {Icon ? (
           <div
             className={cn(
-              "grid size-8 shrink-0 place-items-center rounded-xl border shadow-2xs transition-transform duration-200 group-hover:scale-105",
+              "grid size-10 shrink-0 place-items-center rounded-full border transition-transform duration-500 group-hover:rotate-[-10deg] group-hover:scale-110",
               iconToneStyles[iconTone],
             )}
           >
@@ -213,7 +213,7 @@ export function StatCard({
             "tabular font-display text-xl sm:text-2xl lg:text-3xl font-extrabold tracking-tight text-ink truncate",
             tone === "bad" && "text-rose-600",
             tone === "warn" && "text-amber-600",
-            tone === "good" && "text-emerald-700",
+            tone === "good" && "text-lime-700",
           )}
         >
           {value}
@@ -223,7 +223,7 @@ export function StatCard({
           <span
             className={cn(
               "inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[11px] font-semibold tabular",
-              trend.direction === "up" && "bg-emerald-50 text-emerald-700 border border-emerald-200/60",
+              trend.direction === "up" && "bg-lime-50 text-lime-700 border border-lime-200/60",
               trend.direction === "down" && "bg-rose-50 text-rose-700 border border-rose-200/60",
               (!trend.direction || trend.direction === "neutral") && "bg-canvas text-muted border border-line",
             )}
@@ -266,11 +266,11 @@ export function StatCard({
     <Card
       className={cn(
         "group relative overflow-hidden transition-all duration-200",
-        href && "hover:border-brand-400 hover:shadow-md hover:-translate-y-0.5 cursor-pointer",
+        href && "hover:shadow-[0_18px_40px_-24px_rgba(17,17,17,0.35)] hover:-translate-y-1 cursor-pointer",
       )}
     >
       {href ? (
-        <Link href={href} className="block h-full rounded-2xl">
+        <Link href={href} className="block h-full rounded-3xl">
           {body}
         </Link>
       ) : (
@@ -282,22 +282,22 @@ export function StatCard({
 
 export function TabNav({ tabs }: { tabs: { href: string; label: string; active: boolean; count?: number }[] }) {
   return (
-    <nav aria-label="Sections" className="mb-5 flex gap-1 overflow-x-auto border-b border-line scrollbar-hide">
+    <nav aria-label="Sections" className="mb-5 flex w-fit max-w-full gap-1 overflow-x-auto rounded-full bg-canvas-alt/70 p-1 scrollbar-hide">
       {tabs.map((t) => (
         <Link
           key={t.href}
           href={t.href}
           aria-current={t.active ? "page" : undefined}
           className={cn(
-            "-mb-px shrink-0 border-b-2 px-3.5 py-2.5 text-sm font-medium whitespace-nowrap transition-colors",
+            "shrink-0 rounded-full px-4 py-2 text-sm font-medium whitespace-nowrap transition-colors",
             t.active
-              ? "border-brand-700 text-brand-900 font-semibold"
-              : "border-transparent text-muted hover:text-ink hover:border-line",
+              ? "bg-brand-800 text-white font-semibold"
+              : "text-muted hover:bg-surface hover:text-ink",
           )}
         >
           {t.label}
           {t.count !== undefined ? (
-            <span className={cn("ml-1.5 rounded-full px-2 py-0.5 text-xs font-semibold", t.active ? "bg-brand-100 text-brand-800" : "bg-canvas text-muted")}>
+            <span className={cn("ml-1.5 rounded-full px-2 py-0.5 text-xs font-semibold", t.active ? "bg-lime-300 text-brand-800" : "bg-canvas text-muted")}>
               {t.count}
             </span>
           ) : null}

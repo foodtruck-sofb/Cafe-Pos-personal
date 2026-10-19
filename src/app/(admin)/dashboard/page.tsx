@@ -1,489 +1,317 @@
 import Link from "next/link";
-import {
-  ArrowUpRight,
-  Boxes,
-  ChefHat,
-  Compass,
-  FileCheck2,
-  Gauge,
-  Receipt,
-  ShoppingBag,
-  ShoppingCart,
-  Sparkles,
-  TrendingUp,
-  UtensilsCrossed,
-  Wallet,
-} from "lucide-react";
+import { AlertTriangle, ChefHat, Gauge, PackageOpen, Plus, Receipt, ShoppingCart, UtensilsCrossed, Wallet } from "lucide-react";
+import { and, eq, inArray } from "drizzle-orm";
 import { cn } from "@/lib/cn";
 import { db } from "@/server/db/client";
+import * as s from "@/server/db/schema";
 import { requirePermission } from "@/server/auth/context";
 import { getSettings, listChannels } from "@/server/services/business";
 import { getDashboardData } from "@/server/services/dashboard";
 import { rangeFromParams } from "@/server/range";
 import { formatters } from "@/lib/format";
-import { Card, CardBody, CardHeader, Notice, PageHeader, StatCard } from "@/components/ui/layout";
+import { Notice } from "@/components/ui/layout";
 import { DateRangeFilter } from "@/components/date-range";
 import { FilterSelect } from "@/components/ui/client";
-import { LinkButton } from "@/components/ui/button";
-import {
-  ChannelPieChart,
-  HorizontalCategoryBarChart,
-  HourlyBarChart,
-  RevenueTrendChart,
-} from "@/components/dashboard/dashboard-charts";
-import * as s from "@/server/db/schema";
-import { and, eq } from "drizzle-orm";
+import { OrderStatusBadge } from "@/components/status-badges";
+import { HorizontalCategoryBarChart, HourlyBarChart, RevenueTrendChart } from "@/components/dashboard/dashboard-charts";
+import { Donut, KpiTile, Meter, Panel, PanelLink, TrendChip, pctChange } from "@/components/dashboard/dash-ui";
 
 export const metadata = { title: "Overview Dashboard" };
 
-export default async function DashboardPage({
-  searchParams,
-}: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
+export default async function DashboardPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const actor = await requirePermission("dashboard.view");
   const sp = await searchParams;
   const settings = await getSettings(db, actor.businessId);
   const f = formatters(settings);
+  const cur = settings.currency === "INR" ? "₹" : "$";
 
   const { range, previous } = rangeFromParams(sp, settings.timezone, "today");
   const channelId = typeof sp.channel === "string" ? sp.channel : undefined;
   const locationId = typeof sp.location === "string" ? sp.location : undefined;
   const includeDemo = sp.demo === "1";
 
-  const [dashboard, channels, locations, [activeCashSession]] = await Promise.all([
-    getDashboardData(db, actor.businessId, {
-      range,
-      previous,
-      timezone: settings.timezone,
-      channelId,
-      locationId,
-      includeDemo,
-    }),
+  const [dashboard, channels, locations, [cashSession]] = await Promise.all([
+    getDashboardData(db, actor.businessId, { range, previous, timezone: settings.timezone, channelId, locationId, includeDemo }),
     listChannels(db, actor.businessId),
     db.select({ id: s.locations.id, name: s.locations.name }).from(s.locations).where(eq(s.locations.businessId, actor.businessId)),
     db
-      .select({ id: s.cashSessions.id, openedAt: s.cashSessions.openedAt, openingFloatPaise: s.cashSessions.openingFloatPaise })
+      .select({ openedAt: s.cashSessions.openedAt, openingFloatPaise: s.cashSessions.openingFloatPaise })
       .from(s.cashSessions)
       .where(and(eq(s.cashSessions.businessId, actor.businessId), eq(s.cashSessions.status, "open")))
       .limit(1),
   ]);
+  const { kpis, revenueTrend, salesByChannel, paymentBreakdown, topProducts, hourlyPerformance, lowStockItems, recentOrders } = dashboard;
 
-  const { kpis, revenueTrend, salesByChannel, paymentBreakdown, topProducts, hourlyPerformance } = dashboard;
+  const topIds = topProducts.map((p) => p.id).filter(Boolean);
+  const images = topIds.length
+    ? new Map(
+        (await db.select({ id: s.products.id, imageUrl: s.products.imageUrl }).from(s.products).where(and(eq(s.products.businessId, actor.businessId), inArray(s.products.id, topIds)))).map(
+          (r) => [r.id, r.imageUrl] as const,
+        ),
+      )
+    : new Map<string, string | null>();
 
-  // Comparison helper
-  const calcChange = (curr: number, prev: number) => {
-    if (!prev) return null;
-    const diff = curr - prev;
-    const pct = Math.round((diff / prev) * 100);
-    return pct > 0 ? `+${pct}% vs prior` : `${pct}% vs prior`;
-  };
-
-  const salesChange = calcChange(kpis.grossSalesPaise, kpis.prevGrossSalesPaise);
-  const ordersChange = calcChange(kpis.ordersCompleted, kpis.prevOrdersCompleted);
+  const netPct = pctChange(kpis.netSalesPaise, kpis.prevNetSalesPaise);
+  const ordersPct = pctChange(kpis.ordersCompleted, kpis.prevOrdersCompleted);
+  const marginPct = kpis.grossMarginBps / 100;
+  const foodCostPct = kpis.foodCostBps / 100;
+  const foodTarget = settings.targetFoodCostBps / 100;
+  const channelTotal = salesByChannel.reduce((a, c) => a + Math.max(0, c.amountPaise), 0);
+  const [topChannel] = [...salesByChannel].sort((a, b) => b.amountPaise - a.amountPaise);
+  const [hero, ...restTop] = topProducts;
 
   return (
-    <div className="space-y-6">
-      {/* Page Header with Real-Time Quick Action Bar */}
-      <PageHeader
-        title="Food Truck Overview"
-        description="Comprehensive real-time operations, sales velocity, live tickets, and recipe-level profit visibility."
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <LinkButton href="/pos" className="bg-brand-700 hover:bg-brand-800 shadow-xs">
-              <ShoppingCart className="size-4 mr-1.5" /> Open POS
-            </LinkButton>
-            <LinkButton href="/kitchen" variant="secondary">
-              <ChefHat className="size-4 mr-1.5" /> Kitchen KDS
-            </LinkButton>
-            <LinkButton href="/orders" variant="secondary">
-              <Receipt className="size-4 mr-1.5" /> Orders
-            </LinkButton>
-          </div>
-        }
-      />
-
-      {/* Daily Operations Routine & Shift Hub */}
-      <div className="overflow-hidden rounded-2xl border border-line bg-surface shadow-xs">
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-line bg-canvas/40 px-4 py-3.5 sm:px-5">
-          <div className="flex items-center gap-3 min-w-0 flex-1">
-            <div className="grid size-9 shrink-0 place-items-center rounded-xl bg-brand-100 text-brand-800">
-              <Compass className="size-5" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-sm font-semibold text-ink">Daily Operations Workflow</p>
-              <p className="text-xs text-muted truncate sm:whitespace-normal">
-                {activeCashSession
-                  ? `Shift is Active · Opened ${new Date(activeCashSession.openedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} with ${f.money(activeCashSession.openingFloatPaise)} float`
-                  : "No shift currently open · Start morning preparation and record float"}
-              </p>
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-            {activeCashSession ? (
-              <LinkButton href="/finance/cash" size="sm" className="bg-emerald-700 hover:bg-emerald-800 flex-1 sm:flex-initial justify-center">
-                <Wallet className="size-3.5 mr-1" /> Reconcile &amp; Close Shift
-              </LinkButton>
-            ) : (
-              <LinkButton href="/finance/cash" size="sm" className="bg-brand-700 hover:bg-brand-800 flex-1 sm:flex-initial justify-center">
-                <Wallet className="size-3.5 mr-1" /> Open Shift &amp; Float
-              </LinkButton>
-            )}
-            <LinkButton href="/safety" variant="secondary" size="sm" className="flex-1 sm:flex-initial justify-center">
-              <FileCheck2 className="size-3.5 mr-1" /> Daily Checklists
-            </LinkButton>
-          </div>
+    <div className="space-y-5">
+      {/* Title row + filters */}
+      <div className="flex flex-wrap items-end justify-between gap-3 ft-fade-in">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-ink font-[family-name:var(--font-display)]">Overview</h1>
+          <p className="mt-0.5 text-sm text-muted">
+            {cashSession
+              ? `Shift open since ${f.time(cashSession.openedAt)} · float ${f.money(cashSession.openingFloatPaise)}`
+              : "No shift open — record the opening float before service."}
+          </p>
         </div>
-
-        {/* 3 Step Workflow Milestones */}
-        <div className="grid grid-cols-1 divide-y divide-line sm:grid-cols-3 sm:divide-y-0 sm:divide-x text-xs">
-          <div className="p-4">
-            <div className="flex items-center justify-between">
-              <span className="font-semibold text-ink">1. Before Opening</span>
-              <span className="rounded-full bg-brand-50 px-2 py-0.5 font-medium text-brand-700">Pre-Service</span>
-            </div>
-            <p className="mt-1 text-muted">Check ingredients, review opening safety checklist, and record cash drawer float.</p>
-            <div className="mt-2.5 flex items-center gap-2">
-              <Link href="/safety" className="text-brand-700 font-medium hover:underline">
-                Safety logs →
-              </Link>
-              <span className="text-muted/40">·</span>
-              <Link href="/inventory?status=low" className="text-brand-700 font-medium hover:underline">
-                Stock check →
-              </Link>
-            </div>
-          </div>
-
-          <div className="p-4">
-            <div className="flex items-center justify-between">
-              <span className="font-semibold text-ink">2. During Service</span>
-              <span className="rounded-full bg-emerald-50 px-2 py-0.5 font-medium text-emerald-800">Rush Hour</span>
-            </div>
-            <p className="mt-1 text-muted">Process tickets across Counter POS, Self-Service Kiosks, QR tables, and delivery apps.</p>
-            <div className="mt-2.5 flex items-center gap-2">
-              <Link href="/pos" className="text-brand-700 font-medium hover:underline">
-                Take orders →
-              </Link>
-              <span className="text-muted/40">·</span>
-              <Link href="/kitchen" className="text-brand-700 font-medium hover:underline">
-                Cook tickets ({kpis.awaitingPrepCount}) →
-              </Link>
-            </div>
-          </div>
-
-          <div className="p-4">
-            <div className="flex items-center justify-between">
-              <span className="font-semibold text-ink">3. Shift Closing</span>
-              <span className="rounded-full bg-amber-50 px-2 py-0.5 font-medium text-amber-800">End of Day</span>
-            </div>
-            <p className="mt-1 text-muted">Count physical cash, reconcile card/UPI settlements, log waste, and run closing report.</p>
-            <div className="mt-2.5 flex items-center gap-2">
-              <Link href="/finance/cash" className="text-brand-700 font-medium hover:underline">
-                Count cash →
-              </Link>
-              <span className="text-muted/40">·</span>
-              <Link href="/reports" className="text-brand-700 font-medium hover:underline">
-                Closing report →
-              </Link>
-            </div>
-          </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/finance/cash"
+            className="inline-flex h-10 items-center gap-2 rounded-full bg-surface px-4 text-sm font-semibold text-ink ring-1 ring-line transition hover:ring-ink/30"
+          >
+            <Wallet className="size-4" /> {cashSession ? "Close shift" : "Open shift"}
+          </Link>
+          <Link
+            href="/pos"
+            className="group inline-flex h-10 items-center gap-2 rounded-full bg-[#151515] pr-1.5 pl-4 text-sm font-semibold text-white shadow-lg shadow-black/10 transition hover:bg-black"
+          >
+            New sale
+            <span className="grid size-7 place-items-center rounded-full bg-lime-300 text-[#151515] transition-transform duration-300 group-hover:rotate-90">
+              <Plus className="size-4" />
+            </span>
+          </Link>
         </div>
       </div>
 
-      {/* Operational Attention Alerts */}
-      {kpis.awaitingPrepCount > 0 || kpis.lowStockCount > 0 || kpis.paymentFailuresCount > 0 || kpis.settlementDiscrepanciesCount > 0 ? (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {kpis.awaitingPrepCount > 0 ? (
-            <Link href="/kitchen" className="block transition-transform hover:-translate-y-0.5">
-              <Notice tone="amber" title={`${kpis.awaitingPrepCount} Order(s) In Kitchen Queue`}>
-                Open KDS to begin cooking and bump orders.
-              </Notice>
-            </Link>
-          ) : null}
-          {kpis.lowStockCount > 0 ? (
-            <Link href="/inventory?status=low" className="block transition-transform hover:-translate-y-0.5">
-              <Notice tone="red" title={`${kpis.lowStockCount} Ingredient(s) Low / Out`}>
-                Ingredients below threshold. Order or restock soon.
-              </Notice>
-            </Link>
-          ) : null}
+      <div className="flex flex-wrap items-center gap-2 rounded-3xl bg-surface p-2.5 ring-1 ring-line ft-fade-in">
+        <DateRangeFilter defaultPreset="today" allowAll />
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          <FilterSelect param="channel" label="All channels" options={channels.map((c) => ({ value: c.id, label: c.name }))} />
+          {locations.length > 1 ? <FilterSelect param="location" label="All locations" options={locations.map((l) => ({ value: l.id, label: l.name }))} /> : null}
+          <FilterSelect param="demo" label="Demo records" options={[{ value: "1", label: "Include demo records" }]} />
+        </div>
+      </div>
+
+      {kpis.paymentFailuresCount > 0 || kpis.settlementDiscrepanciesCount > 0 ? (
+        <div className="grid gap-3 sm:grid-cols-2">
           {kpis.paymentFailuresCount > 0 ? (
-            <Link href="/orders?payment=failed" className="block transition-transform hover:-translate-y-0.5">
-              <Notice tone="red" title={`${kpis.paymentFailuresCount} Failed Payment(s)`}>
-                Orders requiring payment retries or manual settlement.
-              </Notice>
+            <Link href="/orders?payment=failed">
+              <Notice tone="red" title={`${kpis.paymentFailuresCount} failed payment(s)`}>Orders need a payment retry or manual settlement.</Notice>
             </Link>
           ) : null}
           {kpis.settlementDiscrepanciesCount > 0 ? (
-            <Link href="/sales" className="block transition-transform hover:-translate-y-0.5">
-              <Notice tone="amber" title={`${kpis.settlementDiscrepanciesCount} Payout Discrepancy`}>
-                Third-party settlements differ from calculated totals.
-              </Notice>
+            <Link href="/sales">
+              <Notice tone="amber" title={`${kpis.settlementDiscrepanciesCount} payout discrepancy`}>Platform settlements differ from calculated totals.</Notice>
             </Link>
           ) : null}
         </div>
       ) : null}
 
-      {/* Filter Toolbar */}
-      <div className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-3.5 shadow-xs">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <DateRangeFilter defaultPreset="today" allowAll />
-          <div className="flex flex-wrap items-center gap-2">
-            <FilterSelect
-              param="channel"
-              label="All Channels"
-              options={channels.map((c) => ({ value: c.id, label: c.name }))}
-            />
-            {locations.length > 1 ? (
-              <FilterSelect
-                param="location"
-                label="All Locations"
-                options={locations.map((l) => ({ value: l.id, label: l.name }))}
-              />
-            ) : null}
-            <FilterSelect
-              param="demo"
-              label="Demo records"
-              options={[{ value: "1", label: "Include demo records" }]}
-            />
+      {/* KPI tiles */}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+        <KpiTile dark label="Net sales" value={f.money(kpis.netSalesPaise)} icon={<Receipt className="size-5" />} href="/reports" footer={<TrendChip dark pct={netPct} />} />
+        <KpiTile label="Orders" value={kpis.ordersCompleted.toLocaleString(settings.locale)} icon={<ShoppingCart className="size-5" />} href="/orders" footer={<TrendChip pct={ordersPct} />} delay={60} />
+        <KpiTile label="Gross margin" value={`${marginPct.toFixed(1)}%`} icon={<Gauge className="size-5" />} href="/pricing" delay={120}
+          footer={<span className="text-[11px] text-muted">Min target {(settings.minMarginBps / 100).toFixed(0)}% · estimate</span>}>
+          <Meter value={marginPct} className="mt-3" tone={kpis.grossMarginBps >= settings.minMarginBps ? "lime" : "amber"} />
+        </KpiTile>
+        <KpiTile label="In kitchen queue" value={kpis.awaitingPrepCount} icon={<ChefHat className="size-5" />} href="/kitchen" delay={180}
+          footer={<span className="text-[11px] text-muted">{kpis.itemsSold} items sold · AOV {f.money(kpis.aovPaise)}</span>} />
+        <KpiTile danger label="Low stock items" value={kpis.lowStockCount} icon={<AlertTriangle className="size-5" />} href="/inventory?status=low" delay={240}
+          footer={<span className={cn("text-[11px] font-medium", kpis.lowStockCount ? "text-rose-600" : "text-muted")}>{kpis.lowStockCount ? "At or below reorder level" : "All ingredients stocked"}</span>} />
+      </div>
+
+      {/* Revenue · channels · cost guide */}
+      <div className="grid gap-4 lg:grid-cols-4">
+        <Panel
+          className="lg:col-span-2"
+          delay={120}
+          title={
+            <span className="flex flex-wrap items-center gap-3">
+              Revenue
+              <span className="text-2xl font-bold tabular font-[family-name:var(--font-display)]">{f.money(kpis.netSalesPaise)}</span>
+              <TrendChip pct={netPct} />
+            </span>
+          }
+          action={<PanelLink href="/reports">Reports</PanelLink>}
+        >
+          <RevenueTrendChart data={revenueTrend} currency={cur} />
+          <p className="mt-2 text-[11px] text-muted">Net sales ex tax, after discounts and refunds.</p>
+        </Panel>
+
+        <Panel title="Sales by channel" delay={180}>
+          <div className="relative overflow-hidden rounded-2xl bg-[#151515] p-4 text-white">
+            <div className="pointer-events-none absolute -top-10 -right-10 size-32 rounded-full bg-lime-300/20 blur-2xl ft-float" aria-hidden />
+            <p className="text-xs text-white/55">Top channel</p>
+            <p className="mt-1 text-lg font-bold">{topChannel?.name ?? "—"}</p>
+            <p className="mt-0.5 inline-flex rounded-full bg-lime-300 px-2.5 py-0.5 text-xs font-bold text-[#151515] tabular">
+              {topChannel ? f.money(topChannel.amountPaise) : f.money(0)}
+            </p>
           </div>
-        </div>
+          <ul className="mt-4 space-y-3">
+            {salesByChannel.length === 0 ? <li className="text-sm text-muted">No sales in this period.</li> : null}
+            {salesByChannel.slice(0, 5).map((c) => {
+              const share = channelTotal ? Math.round((Math.max(0, c.amountPaise) / channelTotal) * 100) : 0;
+              return (
+                <li key={c.name}>
+                  <div className="mb-1 flex justify-between text-xs">
+                    <span className="font-medium text-ink">{c.name}</span>
+                    <span className="tabular text-muted">{share}% · {c.value} orders</span>
+                  </div>
+                  <Meter value={share} />
+                </li>
+              );
+            })}
+          </ul>
+        </Panel>
+
+        <Panel title="Cost guide" delay={240}>
+          <div className="flex items-center gap-4">
+            <Donut value={foodCostPct} max={Math.max(50, foodCostPct)} tone={kpis.foodCostBps <= settings.targetFoodCostBps ? "lime" : "rose"}>
+              <span>
+                <span className="block text-xl font-bold tabular">{foodCostPct.toFixed(1)}%</span>
+                <span className="block text-[10px] text-muted">food cost</span>
+              </span>
+            </Donut>
+            <div className="space-y-2 text-xs">
+              <p>
+                <span className="font-semibold text-ink">Target {foodTarget.toFixed(0)}%</span>
+                <span className="block text-muted">{kpis.foodCostBps <= settings.targetFoodCostBps ? "Within target" : "Above target"}</span>
+              </p>
+              {kpis.ordersMissingCost ? <p className="text-amber-700">{kpis.ordersMissingCost} order(s) without recipe cost</p> : null}
+            </div>
+          </div>
+          <dl className="mt-4 space-y-2 border-t border-line pt-4 text-sm">
+            {[
+              ["Est. operating profit", kpis.estimatedOperatingProfitPaise, "/reports"],
+              ["Operating expenses", kpis.operatingExpensesPaise, "/finance"],
+              ["Waste", kpis.wasteCostPaise, "/inventory"],
+              ["Stock value", kpis.inventoryValuationPaise, "/inventory"],
+            ].map(([label, v, href]) => (
+              <div key={label as string} className="flex justify-between">
+                <dt>
+                  <Link href={href as string} className="text-muted hover:text-ink hover:underline">{label}</Link>
+                </dt>
+                <dd className={cn("font-semibold tabular", (v as number) < 0 ? "text-rose-600" : "text-ink")}>{f.money(v as number)}</dd>
+              </div>
+            ))}
+          </dl>
+        </Panel>
       </div>
 
-      {/* PRIMARY HERO METRICS: 4 Most Critical Business Numbers */}
-      <div>
-        <div className="mb-2.5 flex items-center justify-between">
-          <h2 className="text-xs font-semibold tracking-wider text-muted uppercase">Core Business Performance</h2>
-          <span className="text-[11px] text-muted">Reconciled in real time</span>
-        </div>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <StatCard
-            label="Net Sales"
-            value={f.money(kpis.netSalesPaise)}
-            sub="Ex-tax, after discounts and refunds"
-            tone="good"
-            icon={TrendingUp}
-            iconTone="emerald"
-            trend={salesChange ? { value: salesChange, direction: kpis.grossSalesPaise >= (kpis.prevGrossSalesPaise || 0) ? "up" : "down" } : undefined}
-            href="/orders"
-          />
-          <StatCard
-            label="Completed Orders"
-            value={kpis.ordersCompleted}
-            sub="Total fulfilled customer tickets"
-            tone="default"
-            icon={Receipt}
-            iconTone="brand"
-            trend={ordersChange ? { value: ordersChange, direction: kpis.ordersCompleted >= (kpis.prevOrdersCompleted || 0) ? "up" : "down" } : undefined}
-            href="/orders"
-          />
-          <StatCard
-            label="Average Order Value"
-            value={f.money(kpis.aovPaise)}
-            sub="Average spend per ticket"
-            icon={ShoppingBag}
-            iconTone="blue"
-            href="/orders"
-          />
-          <StatCard
-            label="Est. Operating Profit"
-            value={f.money(kpis.estimatedOperatingProfitPaise)}
-            sub="After COGS, platform & payment fees, and expenses"
-            estimate
-            icon={Sparkles}
-            iconTone="amber"
-            tone={kpis.estimatedOperatingProfitPaise >= 0 ? "good" : "bad"}
-            href="/reports"
-          />
-        </div>
-      </div>
+      {/* Orders · best sellers · low stock */}
+      <div className="grid gap-4 lg:grid-cols-4">
+        <Panel title="Recent orders" className="lg:col-span-2" delay={160} action={<PanelLink href="/orders">All orders</PanelLink>}>
+          {recentOrders.length === 0 ? (
+            <p className="py-8 text-center text-sm text-muted">No orders yet.</p>
+          ) : (
+            <div className="-mx-2 overflow-x-auto">
+              <table className="w-full min-w-[520px] text-sm">
+                <thead>
+                  <tr className="text-left text-xs text-muted">
+                    <th className="px-2 pb-2 font-medium">Order</th>
+                    <th className="px-2 pb-2 font-medium">Channel</th>
+                    <th className="px-2 pb-2 font-medium">Time</th>
+                    <th className="px-2 pb-2 text-right font-medium">Total</th>
+                    <th className="px-2 pb-2 font-medium">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {recentOrders.map((o, i) => (
+                    <tr key={o.id} className="ft-slide-up transition-colors hover:bg-canvas/60" style={{ animationDelay: `${200 + i * 50}ms` }}>
+                      <td className="px-2 py-2.5">
+                        <Link href={`/orders/${o.id}`} className="font-semibold text-ink hover:underline">#{o.orderNumber}</Link>
+                        {o.customerName ? <span className="block text-[11px] text-muted">{o.customerName}</span> : null}
+                      </td>
+                      <td className="px-2 py-2.5 text-ink-secondary">{o.channel}</td>
+                      <td className="px-2 py-2.5 text-muted tabular">{f.time(o.placedAt)}</td>
+                      <td className="px-2 py-2.5 text-right font-semibold tabular">{f.money(o.totalPaise)}</td>
+                      <td className="px-2 py-2.5"><OrderStatusBadge status={o.status} /></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Panel>
 
-      {/* SECONDARY METRICS: Profitability & Cost Breakdown */}
-      <div className="space-y-2.5">
-        <h2 className="text-xs font-semibold tracking-wider text-muted uppercase">Cost Control &amp; Inventory</h2>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <StatCard
-            label="Food Cost %"
-            value={`${(kpis.foodCostBps / 100).toFixed(1)}%`}
-            sub={`Target: ${(settings.targetFoodCostBps / 100).toFixed(0)}% max`}
-            estimate
-            icon={UtensilsCrossed}
-            iconTone={kpis.foodCostBps <= settings.targetFoodCostBps ? "emerald" : "amber"}
-            tone={kpis.foodCostBps <= settings.targetFoodCostBps ? "good" : "warn"}
-            progress={{
-              value: kpis.foodCostBps / 100,
-              max: 50,
-              target: settings.targetFoodCostBps / 100,
-              label: `${(kpis.foodCostBps / 100).toFixed(1)}% cost`,
-              targetLabel: `Target: ${(settings.targetFoodCostBps / 100).toFixed(0)}%`,
-              tone: kpis.foodCostBps <= settings.targetFoodCostBps ? "emerald" : "amber",
-            }}
-            href="/recipes"
-          />
-          <StatCard
-            label="Gross Margin %"
-            value={`${(kpis.grossMarginBps / 100).toFixed(1)}%`}
-            sub={`Min target: ${(settings.minMarginBps / 100).toFixed(0)}%`}
-            estimate
-            icon={Gauge}
-            iconTone={kpis.grossMarginBps >= settings.minMarginBps ? "emerald" : "amber"}
-            tone={kpis.grossMarginBps >= settings.minMarginBps ? "good" : "warn"}
-            progress={{
-              value: kpis.grossMarginBps / 100,
-              max: 100,
-              target: settings.minMarginBps / 100,
-              label: `${(kpis.grossMarginBps / 100).toFixed(1)}% margin`,
-              targetLabel: `Min: ${(settings.minMarginBps / 100).toFixed(0)}%`,
-              tone: kpis.grossMarginBps >= settings.minMarginBps ? "emerald" : "rose",
-            }}
-            href="/pricing"
-          />
-          <StatCard
-            label="Operating Expenses"
-            value={f.money(kpis.operatingExpensesPaise)}
-            sub="Fuel, maintenance & recorded expenses"
-            icon={Wallet}
-            iconTone="purple"
-            href="/finance"
-          />
-          <StatCard
-            label="Inventory Valuation"
-            value={f.money(kpis.inventoryValuationPaise)}
-            sub="Weighted-average cost of stock on truck"
-            icon={Boxes}
-            iconTone="brand"
-            href="/inventory"
-          />
-        </div>
-      </div>
-
-      {/* Main Charts & Analytics Grids */}
-      <div className="grid gap-6 lg:grid-cols-3">
-        {/* Revenue & Sales Trend */}
-        <Card className="lg:col-span-2">
-          <CardHeader
-            title="Revenue Velocity &amp; Trend"
-            description="Hourly net sales over the selected range"
-            actions={
-              <Link href="/reports" className="inline-flex items-center text-xs font-medium text-brand-700 hover:underline">
-                Full reports <ArrowUpRight className="size-3.5 ml-1" />
-              </Link>
-            }
-          />
-          <CardBody>
-            <RevenueTrendChart data={revenueTrend} currency={settings.currency === "INR" ? "₹" : "$"} />
-          </CardBody>
-        </Card>
-
-        {/* Sales by Channel */}
-        <Card>
-          <CardHeader
-            title="Sales by Channel"
-            description="POS vs Kiosk vs QR vs Delivery"
-            actions={
-              <Link href="/pricing" className="inline-flex items-center text-xs font-medium text-brand-700 hover:underline">
-                Price matrix <ArrowUpRight className="size-3.5 ml-1" />
-              </Link>
-            }
-          />
-          <CardBody>
-            <ChannelPieChart data={salesByChannel} currency={settings.currency === "INR" ? "₹" : "$"} />
-          </CardBody>
-        </Card>
-      </div>
-
-      <div className="grid gap-6 lg:grid-cols-3">
-        {/* Hourly Peak Order Times */}
-        <Card>
-          <CardHeader
-            title="Peak Ordering Rush Hours"
-            description="Ticket distribution across the day"
-          />
-          <CardBody>
-            <HourlyBarChart data={hourlyPerformance} />
-          </CardBody>
-        </Card>
-
-        {/* Payment Methods */}
-        <Card>
-          <CardHeader
-            title="Tender &amp; Payments"
-            description="Cash vs UPI vs Card breakdown"
-            actions={
-              <Link href="/finance/cash" className="inline-flex items-center text-xs font-medium text-brand-700 hover:underline">
-                Drawer sessions <ArrowUpRight className="size-3.5 ml-1" />
-              </Link>
-            }
-          />
-          <CardBody>
-            <HorizontalCategoryBarChart data={paymentBreakdown} currency={settings.currency === "INR" ? "₹" : "$"} />
-          </CardBody>
-        </Card>
-
-        {/* Top Selling Products */}
-        <Card>
-          <CardHeader
-            title="Best Selling Menu Items"
-            description="Highest volume portions served"
-            actions={
-              <Link href="/menu" className="inline-flex items-center text-xs font-medium text-brand-700 hover:underline">
-                Full catalog <ArrowUpRight className="size-3.5 ml-1" />
-              </Link>
-            }
-          />
-          <CardBody className="p-0">
-            {topProducts.length === 0 ? (
-              <div className="p-8 text-center text-sm text-muted">No dishes sold in this period.</div>
-            ) : (
-              <ul className="divide-y divide-line text-sm">
-                {(() => {
-                  const maxQuantity = Math.max(...topProducts.map((p) => p.quantity), 1);
-                  return topProducts.map((p, idx) => {
-                    const pct = Math.round((p.quantity / maxQuantity) * 100);
-                    return (
-                      <li key={p.id || idx} className="group px-5 py-3 transition-colors hover:bg-canvas/50">
-                        <div className="flex items-center justify-between gap-3">
-                          <div className="flex items-center gap-3 min-w-0">
-                            <span
-                              className={cn(
-                                "grid size-6 shrink-0 place-items-center rounded-lg text-xs font-bold shadow-2xs",
-                                idx === 0
-                                  ? "bg-amber-100 text-amber-900 border border-amber-300"
-                                  : idx === 1
-                                    ? "bg-slate-100 text-slate-800 border border-slate-300"
-                                    : idx === 2
-                                      ? "bg-orange-100 text-orange-900 border border-orange-300"
-                                      : "bg-canvas text-muted border border-line",
-                              )}
-                            >
-                              #{idx + 1}
-                            </span>
-                            <div className="min-w-0">
-                              <p className="truncate font-semibold text-ink group-hover:text-brand-800 transition-colors">
-                                {p.name}
-                              </p>
-                              <p className="text-[11px] text-muted">{p.quantity} portions served</p>
-                            </div>
-                          </div>
-                          <span className="tabular font-display font-bold text-ink shrink-0">
-                            {f.money(p.revenuePaise)}
-                          </span>
-                        </div>
-                        {/* Visual portion share bar */}
-                        <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-canvas-alt border border-line-subtle">
-                          <div
-                            className="h-full rounded-full bg-emerald-600 transition-all duration-500 ease-out"
-                            style={{ width: `${pct}%` }}
-                          />
-                        </div>
-                      </li>
-                    );
-                  });
-                })()}
+        <Panel title="Best sellers" delay={220} action={<PanelLink href="/menu">Menu</PanelLink>}>
+          {hero ? (
+            <>
+              <div className="group relative overflow-hidden rounded-2xl bg-canvas-alt">
+                <div className="grid aspect-[4/3] place-items-center overflow-hidden">
+                  {images.get(hero.id) ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={images.get(hero.id)!} alt="" className="size-full object-cover transition-transform duration-700 group-hover:scale-110" />
+                  ) : (
+                    <UtensilsCrossed className="size-12 text-muted/40" aria-hidden />
+                  )}
+                </div>
+                <div className="absolute inset-x-2 bottom-2 flex items-end justify-between gap-2 rounded-xl bg-white/90 p-2.5 backdrop-blur">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-bold text-ink">{hero.name}</p>
+                    <p className="text-[11px] text-muted">{hero.quantity} sold · {f.money(hero.revenuePaise)}</p>
+                  </div>
+                  <span className="shrink-0 rounded-full bg-lime-300 px-2 py-0.5 text-[10px] font-bold text-[#151515]">#1</span>
+                </div>
+              </div>
+              <ul className="mt-3 space-y-2 text-sm">
+                {restTop.slice(0, 3).map((p, i) => (
+                  <li key={p.id || i} className="flex items-center justify-between gap-2">
+                    <span className="flex min-w-0 items-center gap-2">
+                      <span className="grid size-6 shrink-0 place-items-center rounded-full bg-canvas text-[10px] font-bold text-muted">{i + 2}</span>
+                      <span className="truncate text-ink">{p.name}</span>
+                    </span>
+                    <span className="shrink-0 text-xs text-muted tabular">{p.quantity} sold</span>
+                  </li>
+                ))}
               </ul>
-            )}
-          </CardBody>
-        </Card>
+            </>
+          ) : (
+            <p className="py-8 text-center text-sm text-muted">No dishes sold in this period.</p>
+          )}
+        </Panel>
+
+        <Panel title="Low stock" delay={280} action={<PanelLink href="/inventory/reorder">Reorder</PanelLink>}>
+          {lowStockItems.length === 0 ? (
+            <div className="grid flex-1 place-items-center py-8 text-center text-sm text-muted">
+              <PackageOpen className="mb-2 size-8 text-lime-500" aria-hidden />
+              Everything is above its reorder level.
+            </div>
+          ) : (
+            <ul className="space-y-3">
+              {lowStockItems.map((it) => (
+                <li key={it.id}>
+                  <div className="mb-1 flex justify-between gap-2 text-sm">
+                    <Link href={`/inventory/ingredients/${it.id}`} className="truncate font-medium text-ink hover:underline">{it.name}</Link>
+                    <span className="shrink-0 text-xs text-muted tabular">
+                      {f.qty(it.quantity, it.unit)} / {f.qty(it.reorderLevel, it.unit)}
+                    </span>
+                  </div>
+                  <Meter value={it.quantity} max={it.reorderLevel} tone={it.quantity <= 0 ? "rose" : "amber"} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+      </div>
+
+      {/* Rush hours · payments */}
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Panel title="Rush hours" delay={200}>
+          <HourlyBarChart data={hourlyPerformance} />
+        </Panel>
+        <Panel title="Payments" delay={260} action={<PanelLink href="/finance/cash">Cash drawer</PanelLink>}>
+          <HorizontalCategoryBarChart data={paymentBreakdown} currency={cur} />
+        </Panel>
       </div>
     </div>
   );

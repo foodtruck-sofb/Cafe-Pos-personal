@@ -167,7 +167,7 @@ export function ProductForm({
                     isActive
                       ? "bg-brand-700 text-white"
                       : isCompleted
-                        ? "bg-emerald-100 text-emerald-800"
+                        ? "bg-lime-100 text-lime-800"
                         : "bg-canvas text-muted",
                   )}
                 >

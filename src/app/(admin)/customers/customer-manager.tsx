@@ -234,7 +234,7 @@ export function CustomerManager({
               <p className="text-xs text-muted uppercase font-semibold">Total Customers</p>
               <p className="text-2xl font-bold text-ink mt-0.5">{customers.length}</p>
             </div>
-            <div className="p-2.5 rounded-lg bg-emerald-50 text-emerald-700">
+            <div className="p-2.5 rounded-lg bg-lime-50 text-lime-700">
               <Users className="h-5 w-5" />
             </div>
           </CardBody>
@@ -334,7 +334,7 @@ export function CustomerManager({
                 {filteredCustomers.map((c) => (
                   <div key={c.id} className="p-4 flex items-center justify-between hover:bg-surface-subtle transition-colors">
                     <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-full bg-emerald-100 text-emerald-800 font-bold flex items-center justify-center text-sm">
+                      <div className="w-10 h-10 rounded-full bg-lime-100 text-lime-800 font-bold flex items-center justify-center text-sm">
                         {(c.name || c.phone || "CU").slice(0, 2).toUpperCase()}
                       </div>
                       <div>
@@ -595,7 +595,7 @@ export function CustomerManager({
                         </div>
                         <span
                           className={`font-bold ${
-                            tx.points >= 0 ? "text-emerald-700" : "text-red-600"
+                            tx.points >= 0 ? "text-lime-700" : "text-red-600"
                           }`}
                         >
                           {tx.points > 0 ? `+${tx.points}` : tx.points} pts

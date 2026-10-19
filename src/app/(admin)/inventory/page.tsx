@@ -116,7 +116,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
                             ? "bg-rose-500"
                             : r.state === "low"
                               ? "bg-amber-500"
-                              : "bg-emerald-600",
+                              : "bg-lime-600",
                         )}
                         style={{ width: `${r.state === "out" ? 5 : Math.max(10, ratio)}%` }}
                       />

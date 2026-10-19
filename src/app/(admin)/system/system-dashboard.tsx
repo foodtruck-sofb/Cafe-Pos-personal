@@ -49,7 +49,7 @@ export function SystemDashboard({ data }: { data: SystemHealthData }) {
           <div
             className={`flex size-12 items-center justify-center rounded-xl ${
               data.status === "healthy"
-                ? "bg-emerald-100 text-emerald-800"
+                ? "bg-lime-100 text-lime-800"
                 : data.status === "degraded"
                   ? "bg-amber-100 text-amber-800"
                   : "bg-rose-100 text-rose-800"
@@ -69,12 +69,12 @@ export function SystemDashboard({ data }: { data: SystemHealthData }) {
               <span className="relative flex size-2.5">
                 <span
                   className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-75 ${
-                    data.status === "healthy" ? "bg-emerald-400" : "bg-amber-400"
+                    data.status === "healthy" ? "bg-lime-400" : "bg-amber-400"
                   }`}
                 />
                 <span
                   className={`relative inline-flex size-2.5 rounded-full ${
-                    data.status === "healthy" ? "bg-emerald-500" : "bg-amber-500"
+                    data.status === "healthy" ? "bg-lime-500" : "bg-amber-500"
                   }`}
                 />
               </span>
@@ -100,11 +100,11 @@ export function SystemDashboard({ data }: { data: SystemHealthData }) {
           <CardBody className="p-5">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">Database Engine</span>
-              <Database className="size-4 text-emerald-600" />
+              <Database className="size-4 text-lime-600" />
             </div>
             <p className="mt-2 text-xl font-bold text-slate-900">{data.database.engine}</p>
             <div className="mt-2 flex items-center justify-between text-xs text-slate-500">
-              <span>Status: <strong className="text-emerald-700">Connected</strong></span>
+              <span>Status: <strong className="text-lime-700">Connected</strong></span>
               <span>Latency: <strong className="font-mono text-slate-900">{data.database.pingLatencyMs} ms</strong></span>
             </div>
           </CardBody>
@@ -151,7 +151,7 @@ export function SystemDashboard({ data }: { data: SystemHealthData }) {
               {data.jobs.pending + data.jobs.running} Active
             </p>
             <div className="mt-2 flex items-center justify-between text-xs text-slate-500">
-              <span>Completed: <strong className="font-mono text-emerald-700">{data.jobs.completed}</strong></span>
+              <span>Completed: <strong className="font-mono text-lime-700">{data.jobs.completed}</strong></span>
               <span>Failed: <strong className={`font-mono ${data.jobs.failed > 0 ? "text-rose-600" : "text-slate-900"}`}>{data.jobs.failed}</strong></span>
             </div>
           </CardBody>

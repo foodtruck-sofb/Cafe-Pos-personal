@@ -7,22 +7,22 @@ type Size = "sm" | "md" | "lg" | "xl";
 
 const variants: Record<Variant, string> = {
   primary:
-    "bg-brand-800 text-white border border-brand-900/60 hover:bg-brand-700 shadow-[0_1px_2px_rgba(0,0,0,0.12),inset_0_1px_0_rgba(255,255,255,0.18)] active:bg-brand-950 disabled:bg-brand-300 disabled:border-transparent disabled:text-brand-100 disabled:shadow-none",
+    "bg-brand-800 text-white border border-brand-900/60 hover:bg-black shadow-[0_6px_16px_-8px_rgba(0,0,0,0.5)] active:bg-brand-950 disabled:bg-canvas-alt disabled:border-transparent disabled:text-muted disabled:shadow-none",
   secondary:
-    "bg-surface text-ink border border-line hover:bg-brand-50/60 hover:border-brand-300/80 hover:text-brand-900 shadow-[0_1px_2px_rgba(0,0,0,0.03)] active:bg-brand-100/50 disabled:bg-canvas disabled:border-line disabled:text-muted disabled:shadow-none",
+    "bg-surface text-ink border border-line hover:bg-lime-50 hover:border-lime-300 hover:text-brand-900 shadow-[0_1px_2px_rgba(0,0,0,0.03)] active:bg-brand-100/50 disabled:bg-canvas disabled:border-line disabled:text-muted disabled:shadow-none",
   ghost:
     "text-ink-secondary hover:bg-brand-50/60 hover:text-brand-900 active:bg-brand-100/50 disabled:text-muted disabled:bg-transparent disabled:shadow-none",
   danger:
     "bg-rose-600 text-white border border-rose-700/80 hover:bg-rose-700 shadow-[0_1px_2px_rgba(0,0,0,0.12),inset_0_1px_0_rgba(255,255,255,0.2)] active:bg-rose-800 disabled:bg-rose-300 disabled:border-transparent disabled:text-rose-100 disabled:shadow-none",
   accent:
-    "bg-accent-500 text-white border border-accent-600/80 hover:bg-accent-600 shadow-[0_1px_2px_rgba(0,0,0,0.12),inset_0_1px_0_rgba(255,255,255,0.2)] active:bg-accent-700 disabled:bg-accent-200 disabled:border-transparent disabled:text-accent-100 disabled:shadow-none",
+    "bg-lime-300 text-brand-800 border border-lime-400 hover:bg-lime-400 active:bg-lime-500 disabled:bg-lime-100 disabled:border-transparent disabled:text-muted disabled:shadow-none",
 };
 
 const sizes: Record<Size, string> = {
-  sm: "h-8 px-3 text-xs gap-1.5 rounded-lg",
-  md: "h-10 px-4 text-sm gap-2 rounded-xl",
-  lg: "h-12 px-5 text-base gap-2.5 rounded-xl font-semibold",
-  xl: "h-14 px-6 text-lg gap-3 rounded-2xl font-bold",
+  sm: "h-8 px-3.5 text-xs gap-1.5 rounded-full",
+  md: "h-10 px-4.5 text-sm gap-2 rounded-full",
+  lg: "h-12 px-6 text-base gap-2.5 rounded-full font-semibold",
+  xl: "h-14 px-7 text-lg gap-3 rounded-full font-bold",
 };
 
 export function buttonClass(variant: Variant = "primary", size: Size = "md", className?: string) {

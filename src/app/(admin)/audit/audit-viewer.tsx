@@ -76,7 +76,7 @@ export function AuditViewer({ logs }: { logs: AuditLogRow[] }) {
               <p className="text-xs text-muted uppercase font-semibold">Total Logged Events</p>
               <p className="text-2xl font-bold text-ink mt-0.5">{logs.length}</p>
             </div>
-            <div className="p-2.5 rounded-lg bg-emerald-50 text-emerald-700">
+            <div className="p-2.5 rounded-lg bg-lime-50 text-lime-700">
               <Shield className="h-5 w-5" />
             </div>
           </CardBody>
@@ -259,8 +259,8 @@ export function AuditViewer({ logs }: { logs: AuditLogRow[] }) {
               </div>
 
               <div>
-                <h4 className="text-xs font-bold text-emerald-700 uppercase mb-1">State After</h4>
-                <pre className="max-h-60 overflow-y-auto p-3 rounded-lg bg-gray-900 text-emerald-300 font-mono text-[11px] whitespace-pre-wrap">
+                <h4 className="text-xs font-bold text-lime-700 uppercase mb-1">State After</h4>
+                <pre className="max-h-60 overflow-y-auto p-3 rounded-lg bg-gray-900 text-lime-300 font-mono text-[11px] whitespace-pre-wrap">
                   {selectedEntry.after ? JSON.stringify(selectedEntry.after, null, 2) : "null (Deleted entity)"}
                 </pre>
               </div>

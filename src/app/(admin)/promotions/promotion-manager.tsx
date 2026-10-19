@@ -195,7 +195,7 @@ export function PromotionManager({
               <p className="text-xs text-muted uppercase font-semibold">Active Coupons</p>
               <p className="text-2xl font-bold text-ink mt-0.5">{activeCouponCount} / {coupons.length}</p>
             </div>
-            <div className="p-2.5 rounded-lg bg-emerald-50 text-emerald-700">
+            <div className="p-2.5 rounded-lg bg-lime-50 text-lime-700">
               <Ticket className="h-5 w-5" />
             </div>
           </CardBody>
@@ -340,7 +340,7 @@ export function PromotionManager({
                 {redemptions.map((r) => (
                   <div key={r.id} className="p-4 flex items-center justify-between hover:bg-surface-subtle transition-colors">
                     <div className="flex items-center gap-3">
-                      <div className="p-2 rounded-lg bg-emerald-50 text-emerald-800">
+                      <div className="p-2 rounded-lg bg-lime-50 text-lime-800">
                         <Receipt className="h-5 w-5" />
                       </div>
                       <div>
@@ -359,7 +359,7 @@ export function PromotionManager({
                     </div>
 
                     <div className="text-right">
-                      <p className="text-sm font-bold text-emerald-700">
+                      <p className="text-sm font-bold text-lime-700">
                         -₹{(r.discountPaise / 100).toFixed(2)}
                       </p>
                       <p className="text-[11px] text-muted">
@@ -434,7 +434,7 @@ export function PromotionManager({
                 onChange={(e) =>
                   kind === "percent" ? setPercentVal(e.target.value) : setAmountVal(e.target.value)
                 }
-                className="w-full rounded-lg border border-line px-3 py-2 text-sm bg-surface font-bold text-emerald-800"
+                className="w-full rounded-lg border border-line px-3 py-2 text-sm bg-surface font-bold text-lime-800"
               />
             </div>
           </div>

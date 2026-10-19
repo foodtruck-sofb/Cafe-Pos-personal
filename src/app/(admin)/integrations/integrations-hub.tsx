@@ -285,7 +285,7 @@ export function IntegrationsHub({
               <p className="text-xs text-muted uppercase font-semibold">Available Adapters</p>
               <p className="text-2xl font-bold text-ink mt-0.5">{providers.length}</p>
             </div>
-            <div className="p-2.5 rounded-lg bg-emerald-50 text-emerald-700">
+            <div className="p-2.5 rounded-lg bg-lime-50 text-lime-700">
               <Zap className="h-5 w-5" />
             </div>
           </CardBody>
@@ -427,7 +427,7 @@ export function IntegrationsHub({
                         {conn.publicCredentials?.upiId && (
                           <div className="flex justify-between">
                             <span className="text-muted">UPI ID / VPA:</span>
-                            <span className="font-mono font-bold text-emerald-800">{conn.publicCredentials.upiId}</span>
+                            <span className="font-mono font-bold text-lime-800">{conn.publicCredentials.upiId}</span>
                           </div>
                         )}
                         {conn.publicCredentials?.payeeName && (
@@ -648,7 +648,7 @@ export function IntegrationsHub({
                       <div
                         className={`w-2.5 h-2.5 rounded-full ${
                           l.outcome === "success"
-                            ? "bg-emerald-500"
+                            ? "bg-lime-500"
                             : l.outcome === "failure"
                             ? "bg-red-500"
                             : "bg-gray-400"
@@ -696,7 +696,7 @@ export function IntegrationsHub({
       >
         {selectedProvider && (
           <div className="space-y-4 py-2">
-            <div className="p-3 rounded-lg bg-emerald-50/70 border border-emerald-200 text-xs text-emerald-800 space-y-1">
+            <div className="p-3 rounded-lg bg-lime-50/70 border border-lime-200 text-xs text-lime-800 space-y-1">
               <p className="font-semibold flex items-center gap-1.5">
                 <Lock className="h-3.5 w-3.5" />
                 Server-Side AES-256-GCM Encryption

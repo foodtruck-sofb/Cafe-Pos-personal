@@ -232,8 +232,8 @@ export function ChannelManager({
                     </td>
                     <td className="px-5 py-3.5">
                       {c.commissionVerified ? (
-                        <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-md">
-                          <ShieldCheck className="size-3.5 text-emerald-600" />
+                        <span className="inline-flex items-center gap-1 text-xs font-medium text-lime-800 bg-lime-50 px-2 py-0.5 rounded-md">
+                          <ShieldCheck className="size-3.5 text-lime-600" />
                           Verified
                         </span>
                       ) : (

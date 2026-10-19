@@ -167,7 +167,7 @@ export function ExpenseManager({
       map.set(e.categoryId, prev);
       total += e.amountPaise;
     }
-    const colors = ["#123b2c", "#d97706", "#2563eb", "#ea580c", "#059669", "#7c3aed", "#64748b"];
+    const colors = ["#151515", "#d97706", "#2563eb", "#ea580c", "#a3e635", "#7c3aed", "#64748b"];
     return Array.from(map.values())
       .filter((c) => c.amountPaise > 0)
       .sort((a, b) => b.amountPaise - a.amountPaise)
@@ -380,12 +380,12 @@ export function ExpenseManager({
                       </td>
                       <td className="px-5 py-3.5 text-xs text-muted">
                         <div>{exp.paymentMethod || "Cash"}</div>
-                        <span className={`text-[11px] font-medium ${exp.paymentStatus === "paid" ? "text-emerald-700" : "text-amber-700"}`}>
+                        <span className={`text-[11px] font-medium ${exp.paymentStatus === "paid" ? "text-lime-700" : "text-amber-700"}`}>
                           {exp.paymentStatus === "paid" ? "Paid" : "Unpaid"}
                         </span>
                         {exp.isReimbursable ? (
                           exp.reimbursedAt ? (
-                            <div className="text-[11px] text-emerald-700">Reimbursed</div>
+                            <div className="text-[11px] text-lime-700">Reimbursed</div>
                           ) : canApprove ? (
                             <ConfirmButton
                               action={markReimbursedAction}

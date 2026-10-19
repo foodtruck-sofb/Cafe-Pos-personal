@@ -14,6 +14,8 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { useToast } from "@/components/ui/client";
 import { IngredientMascot, ConfettiBurst } from "@/components/kiosk/mascots";
 import { KioskWelcomeScene } from "@/components/kiosk/welcome-scene";
+import { KioskMenu } from "@/components/kiosk/kiosk-menu";
+import { KioskChef, type ChefHandle } from "@/components/kiosk/chef";
 
 export type PlaceOrderResult =
   | { ok: true; data: { orderNumber: string; publicToken: string; status: string; totalPaise: number } }
@@ -88,6 +90,10 @@ export function CustomerOrderApp({
   const [burstProductId, setBurstProductId] = useState<string | null>(null);
   const [confetti, setConfetti] = useState(false);
   const lastActivity = useRef(0);
+  // Kiosk only: category chosen on the welcome screen, and the chef who reacts to adds / placed orders.
+  const [kioskStartCat, setKioskStartCat] = useState<string | null>(null);
+  const chefRef = useRef<ChefHandle>(null);
+  const doneChefRef = useRef<ChefHandle>(null);
   const fmt = useCallback((p: number) => formatMoney(p, menu.currency, menu.locale), [menu.currency, menu.locale]);
   const category = menu.categories.find((c) => c.id === categoryId) ?? menu.categories[0];
 
@@ -103,6 +109,7 @@ export function CustomerOrderApp({
     setSelected(null);
     setOrderKey(crypto.randomUUID());
     setBurstProductId(null);
+    setKioskStartCat(null);
     setStep(mode === "kiosk" ? "welcome" : "menu");
   }, [mode]);
 
@@ -124,6 +131,12 @@ export function CustomerOrderApp({
       window.removeEventListener("keydown", touch);
     };
   }, [mode, step, idleTimeoutSeconds, reset]);
+
+  useEffect(() => {
+    if (step !== "done" || mode !== "kiosk") return;
+    const t = setTimeout(() => doneChefRef.current?.cheer(), 700);
+    return () => clearTimeout(t);
+  }, [step, mode]);
 
   const totals = useMemo(
     () =>
@@ -147,6 +160,7 @@ export function CustomerOrderApp({
     });
     setBurstProductId(line.productId);
     setTimeout(() => setBurstProductId(null), 600);
+    chefRef.current?.cheer(line.quantity > 1 ? `${line.quantity}× yum!` : "Yum!");
     toast({ tone: "success", message: `${line.quantity}× ${line.name} added` });
   };
 
@@ -275,6 +289,7 @@ export function CustomerOrderApp({
           onStartOrder={(targetCategoryId) => {
             if (targetCategoryId) {
               setCategoryId(targetCategoryId);
+              setKioskStartCat(targetCategoryId);
             }
             setStep("menu");
           }}
@@ -284,7 +299,24 @@ export function CustomerOrderApp({
       ) : null}
 
       {/* STEP 2: Menu */}
-      {step === "menu" ? (
+      {step === "menu" && mode === "kiosk" && menu.categories.length > 0 ? (
+        <KioskMenu
+          menu={menu}
+          cart={cart}
+          removingKeys={removingKeys}
+          totalPaise={totals?.totalPaise ?? null}
+          fmt={fmt}
+          startCategoryId={kioskStartCat}
+          chefRef={chefRef}
+          addLine={addLine}
+          customize={setSelected}
+          changeQty={changeQty}
+          removeItem={removeItem}
+          onReview={() => setStep("review")}
+        />
+      ) : null}
+
+      {step === "menu" && !(mode === "kiosk" && menu.categories.length > 0) ? (
         <>
           {menu.categories.length === 0 ? (
             <div className="flex-1 px-6 pt-12">
@@ -557,9 +589,13 @@ export function CustomerOrderApp({
           <div className="pointer-events-none absolute -top-32 size-[560px] rounded-full bg-emerald-500/10 blur-[120px] ft-float" style={{ animationDelay: "0s" }} />
           <ConfettiBurst active={confetti} />
           <div className="relative z-10 flex max-w-md flex-col items-center gap-6">
-            <div className="flex size-20 items-center justify-center rounded-3xl bg-emerald-100 text-emerald-700 ring-8 ring-emerald-100 shadow-lg ft-checkout-burst">
-              <CheckCircle2 className="size-12" aria-hidden />
-            </div>
+            {mode === "kiosk" ? (
+              <KioskChef ref={doneChefRef} size={150} greeting="Thank you! Cooking now" />
+            ) : (
+              <div className="flex size-20 items-center justify-center rounded-3xl bg-emerald-100 text-emerald-700 ring-8 ring-emerald-100 shadow-lg ft-checkout-burst">
+                <CheckCircle2 className="size-12" aria-hidden />
+              </div>
+            )}
 
             <div className="space-y-1">
               <h1 className="text-2xl font-black text-ink font-[family-name:var(--font-display)]">Order Sent to Kitchen!</h1>

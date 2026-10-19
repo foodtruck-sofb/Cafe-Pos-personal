@@ -51,6 +51,7 @@ export type DashboardKpis = {
 export type TrendPoint = { label: string; salesPaise: number; orders: number };
 export type CategoryBreakdown = { name: string; value: number; amountPaise: number };
 export type ProductPerformance = { id: string; name: string; quantity: number; revenuePaise: number; cogsPaise?: number };
+export type LowStockItem = { id: string; name: string; unit: string; quantity: number; reorderLevel: number };
 export type HourlyPerformance = { hour: number; label: string; orders: number; revenuePaise: number };
 
 const hourLabel = (h: number) => (h === 0 ? "12 AM" : h < 12 ? `${h} AM` : h === 12 ? "12 PM" : `${h - 12} PM`);
@@ -76,18 +77,41 @@ export async function getDashboardData(db: DbOrTx, businessId: string, filters: 
     .where(and(eq(s.orders.businessId, businessId), inArray(s.orders.status, KITCHEN_STATUSES.filter((x) => x !== "ready")), filters.includeDemo ? undefined : eq(s.orders.isDemo, false)));
 
   const stockRows = await db
-    .select({ id: s.ingredients.id, qty: sql<string>`coalesce(sum(${s.stockLevels.quantity}),0)`, reorder: s.ingredients.reorderLevel, avg: s.ingredients.avgCostPaise })
+    .select({ id: s.ingredients.id, name: s.ingredients.name, unit: s.ingredients.baseUnit, qty: sql<string>`coalesce(sum(${s.stockLevels.quantity}),0)`, reorder: s.ingredients.reorderLevel, avg: s.ingredients.avgCostPaise })
     .from(s.ingredients)
     .leftJoin(s.stockLevels, eq(s.stockLevels.ingredientId, s.ingredients.id))
     .where(and(eq(s.ingredients.businessId, businessId), eq(s.ingredients.isActive, true)))
     .groupBy(s.ingredients.id);
   let inventoryValuationPaise = 0;
   let lowStockCount = 0;
+  const lowStockItems: LowStockItem[] = [];
   for (const r of stockRows) {
     const q = num(r.qty);
     if (q > 0) inventoryValuationPaise += Math.round(q * r.avg);
-    if (r.reorder !== null && q <= r.reorder) lowStockCount++;
+    if (r.reorder !== null && q <= r.reorder) {
+      lowStockCount++;
+      lowStockItems.push({ id: r.id, name: r.name, unit: r.unit, quantity: q, reorderLevel: num(r.reorder) });
+    }
   }
+  lowStockItems.sort((a, b) => a.quantity / (a.reorderLevel || 1) - b.quantity / (b.reorderLevel || 1));
+
+  // Latest tickets (any status except drafts), newest first — an activity feed, not a sales figure.
+  const recentOrders = await db
+    .select({
+      id: s.orders.id,
+      orderNumber: s.orders.orderNumber,
+      channel: s.salesChannels.name,
+      customerName: s.orders.customerName,
+      totalPaise: s.orders.totalPaise,
+      status: s.orders.status,
+      paymentStatus: s.orders.paymentStatus,
+      placedAt: s.orders.placedAt,
+    })
+    .from(s.orders)
+    .innerJoin(s.salesChannels, eq(s.salesChannels.id, s.orders.channelId))
+    .where(and(eq(s.orders.businessId, businessId), sql`${s.orders.status} <> 'draft'`, filters.includeDemo ? undefined : eq(s.orders.isDemo, false), filters.channelId ? eq(s.orders.channelId, filters.channelId) : undefined))
+    .orderBy(desc(s.orders.placedAt))
+    .limit(6);
 
   const [failures] = await db
     .select({ n: count() })
@@ -210,5 +234,7 @@ export async function getDashboardData(db: DbOrTx, businessId: string, filters: 
     paymentBreakdown: paymentRows.map((r) => ({ name: r.method.toUpperCase(), value: Number(r.n), amountPaise: num(r.amount) })) as CategoryBreakdown[],
     topProducts: productRows.map((r) => ({ id: r.id ?? "", name: r.name, quantity: num(r.quantity), revenuePaise: num(r.revenue), cogsPaise: num(r.cogs) })) as ProductPerformance[],
     hourlyPerformance,
+    lowStockItems: lowStockItems.slice(0, 5),
+    recentOrders,
   };
 }
