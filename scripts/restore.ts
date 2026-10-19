@@ -55,7 +55,9 @@ async function main() {
 
     console.log(`[restore] Validated backup created at ${parsed.metadata.timestamp}.`);
     console.log(`[restore] Contains ${parsed.metadata.totalBusinesses} business tenant(s).`);
-    console.log("[restore] JSON snapshot verified and ready for recovery.");
+    console.log("[restore] JSON snapshot is valid. NOTE: JSON snapshots are NOT imported automatically — they are a readable export for auditors/migration.");
+    console.log("[restore] To recover a PostgreSQL database use pg_restore or your provider's point-in-time restore (see docs/DEPLOYMENT.md).");
+    process.exit(0);
   }
 
   console.log("[restore] Database restore operation completed.");

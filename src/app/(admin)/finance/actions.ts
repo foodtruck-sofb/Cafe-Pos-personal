@@ -2,7 +2,14 @@
 
 import { z } from "zod";
 import { db } from "@/server/db/client";
+import { and, eq } from "drizzle-orm";
+import * as s from "@/server/db/schema";
 import { action } from "@/server/actions/safe-action";
+import { audit } from "@/server/audit";
+import { notFound } from "@/server/errors";
+import { getSettings } from "@/server/services/business";
+import { generateDueRecurringExpenses, RecurringExpenseInput, saveRecurringExpense } from "@/server/services/recurring";
+import { businessDay } from "@/lib/time";
 import {
   decideExpense,
   ExpenseCategoryInput,
@@ -31,3 +38,30 @@ export const saveExpenseCategoryAction = action(
   { schema: ExpenseCategoryInput, permission: "expenses.manage" },
   async (i, actor) => saveExpenseCategory(db, actor, i),
 );
+
+export const saveRecurringAction = action(
+  { schema: RecurringExpenseInput, permission: "expenses.manage" },
+  async (i, actor) => {
+    const r = await saveRecurringExpense(db, actor, i);
+    return { id: r.id };
+  },
+);
+
+/** Generate any due recurring expenses now (also runs daily via /api/jobs/run). */
+export const runRecurringNowAction = action({ schema: z.object({}), permission: "expenses.manage" }, async (_i, actor) => {
+  const settings = await getSettings(db, actor.businessId);
+  return { created: await generateDueRecurringExpenses(db, actor.businessId, businessDay(new Date(), settings.timezone)) };
+});
+
+export const markReimbursedAction = action({ schema: z.object({ expenseId: z.uuid() }), permission: "expenses.approve" }, async (i, actor) => {
+  await db.transaction(async (tx) => {
+    const [row] = await tx
+      .update(s.expenses)
+      .set({ reimbursedAt: new Date(), paymentStatus: "paid" })
+      .where(and(eq(s.expenses.id, i.expenseId), eq(s.expenses.businessId, actor.businessId), eq(s.expenses.isReimbursable, true)))
+      .returning();
+    if (!row) throw notFound("Reimbursable expense");
+    await audit(tx, actor, { action: "expense.reimbursed", entityType: "expense", entityId: row.id, summary: `${row.description} ₹${(row.amountPaise / 100).toFixed(2)}` });
+  });
+  return null;
+});

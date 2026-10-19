@@ -14,11 +14,13 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge, Card, CardBody, CardHeader } from "@/components/ui/layout";
-import { Dialog, useAction, useToast } from "@/components/ui/client";
+import { ConfirmButton, Dialog, useAction, useToast } from "@/components/ui/client";
 import {
   adjustCustomerPointsAction,
+  anonymizeCustomerAction,
   getCustomerDetailsAction,
   saveCustomerAction,
+  unsubscribeCustomerAction,
 } from "./actions";
 
 export type CustomerRow = {
@@ -370,6 +372,23 @@ export function CustomerManager({
                           <History className="h-4 w-4 mr-1" />
                           History
                         </Button>
+                        {canManage && c.marketingConsent ? (
+                          <ConfirmButton action={unsubscribeCustomerAction} input={{ customerId: c.id }} label="Unsubscribe" size="sm" variant="ghost" confirmVariant="primary" title="Stop marketing to this customer?" confirmLabel="Unsubscribe" success="Unsubscribed." />
+                        ) : null}
+                        {canManage && (c.name || c.phone || c.email) ? (
+                          <ConfirmButton
+                            action={anonymizeCustomerAction}
+                            input={{ customerId: c.id }}
+                            label="Delete data"
+                            size="sm"
+                            variant="ghost"
+                            title="Delete this customer's personal data?"
+                            description="Name, phone, email, birthday, notes and loyalty points are removed, including from past order records. Order amounts stay for your accounts. This can't be undone."
+                            confirmLabel="Delete personal data"
+                            requireReason
+                            success="Personal data removed."
+                          />
+                        ) : null}
                         {canManage && (
                           <Button size="sm" variant="ghost" onClick={() => openEditCustomer(c)}>
                             <Edit2 className="h-4 w-4 mr-1" />

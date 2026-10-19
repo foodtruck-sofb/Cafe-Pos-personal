@@ -4,8 +4,8 @@ import { useMemo, useState } from "react";
 import { Check, FolderPlus, Percent, Plus, Receipt, Tag, TrendingDown, Wallet, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge, Card, CardBody, CardHeader, StatCard } from "@/components/ui/layout";
-import { Dialog, useAction, useToast } from "@/components/ui/client";
-import { decideExpenseAction, saveExpenseAction, saveExpenseCategoryAction } from "./actions";
+import { ConfirmButton, Dialog, useAction, useToast } from "@/components/ui/client";
+import { decideExpenseAction, markReimbursedAction, saveExpenseAction, saveExpenseCategoryAction } from "./actions";
 
 export type ExpenseRow = {
   id: string;
@@ -380,7 +380,29 @@ export function ExpenseManager({
                       </td>
                       <td className="px-5 py-3.5 text-xs text-muted">
                         <div>{exp.paymentMethod || "Cash"}</div>
-                        <span className="text-[11px] text-emerald-700 font-medium">Paid</span>
+                        <span className={`text-[11px] font-medium ${exp.paymentStatus === "paid" ? "text-emerald-700" : "text-amber-700"}`}>
+                          {exp.paymentStatus === "paid" ? "Paid" : "Unpaid"}
+                        </span>
+                        {exp.isReimbursable ? (
+                          exp.reimbursedAt ? (
+                            <div className="text-[11px] text-emerald-700">Reimbursed</div>
+                          ) : canApprove ? (
+                            <ConfirmButton
+                              action={markReimbursedAction}
+                              input={{ expenseId: exp.id }}
+                              label="Mark reimbursed"
+                              size="sm"
+                              variant="ghost"
+                              confirmVariant="primary"
+                              title="Mark this expense as reimbursed?"
+                              description="Records that the staff member has been paid back."
+                              confirmLabel="Mark reimbursed"
+                              success="Marked reimbursed."
+                            />
+                          ) : (
+                            <div className="text-[11px] text-amber-700">Awaiting reimbursement</div>
+                          )
+                        ) : null}
                       </td>
                       <td className="px-5 py-3.5 font-bold text-ink tabular whitespace-nowrap">
                         ₹{(exp.amountPaise / 100).toFixed(2)}

@@ -4,6 +4,7 @@ import * as s from "@/server/db/schema";
 import { requirePermission } from "@/server/auth/context";
 import { getComprehensiveReport } from "@/server/services/reports";
 import { ReportsDashboard } from "./reports-dashboard";
+import { ReportsTabs } from "./reports-tabs";
 
 export const metadata = {
   title: "Reports & Analytics | Food Truck POS",
@@ -36,6 +37,7 @@ export default async function ReportsPage({
 
   return (
     <div className="ft-reveal space-y-6">
+      <ReportsTabs active="overview" />
       <ReportsDashboard
         data={reportData}
         channels={channelRows}

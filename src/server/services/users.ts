@@ -1,8 +1,11 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Db } from "../db/create";
 import * as s from "../db/schema";
 import { assertCan, type Actor } from "../actor";
+import { forbidden } from "../errors";
+import { revokeAllSessions } from "../auth/sessions";
+import { validatePassword } from "./auth";
 import { audit } from "../audit";
 import { hashPassword } from "../crypto";
 import { conflict, invalid, notFound } from "../errors";
@@ -15,7 +18,7 @@ export const SaveUserInput = z.object({
   phone: z.string().trim().max(30).nullish(),
   status: z.enum(["active", "invited", "suspended"]).default("active"),
   roleIds: z.array(z.uuid()).min(1),
-  password: z.string().min(8).optional(),
+  password: z.string().max(200).optional(),
 });
 
 export async function listUsers(db: Db, businessId: string) {
@@ -51,6 +54,19 @@ export async function listUsers(db: Db, businessId: string) {
   }));
 }
 
+/**
+ * Escalation guard: a non-owner may only grant roles whose permissions they already hold,
+ * may not change their own roles, and may never edit the owner account.
+ */
+async function assertCanGrantRoles(tx: Parameters<Parameters<Db["transaction"]>[0]>[0], actor: Actor, roleIds: string[]) {
+  const roles = await tx.select({ id: s.roles.id }).from(s.roles).where(and(eq(s.roles.businessId, actor.businessId), inArray(s.roles.id, roleIds)));
+  if (roles.length !== new Set(roleIds).size) throw invalid("Unknown role.");
+  if (actor.kind !== "user" || actor.isOwner) return;
+  const perms = await tx.selectDistinct({ p: s.rolePermissions.permission }).from(s.rolePermissions).where(inArray(s.rolePermissions.roleId, roleIds));
+  const missing = perms.map((x) => x.p).filter((p) => !actor.permissions.has(p as Permission));
+  if (missing.length) throw forbidden(`You can only assign roles whose permissions you already have (missing: ${missing.slice(0, 3).join(", ")}${missing.length > 3 ? "…" : ""}).`);
+}
+
 export async function saveUser(db: Db, actor: Actor, raw: z.input<typeof SaveUserInput>) {
   assertCan(actor, "users.manage");
   const input = SaveUserInput.parse(raw);
@@ -64,6 +80,8 @@ export async function saveUser(db: Db, actor: Actor, raw: z.input<typeof SaveUse
         .from(s.users)
         .where(and(eq(s.users.id, userId), eq(s.users.businessId, actor.businessId)));
       if (!existing) throw notFound("User");
+      if (existing.isOwner && !(actor.kind === "user" && actor.isOwner)) throw forbidden("Only the owner can edit the owner account.");
+      if (actor.kind === "user" && !actor.isOwner && existing.id === actor.userId) throw forbidden("Ask the owner to change your own roles or status.");
 
       const updateData: Partial<typeof s.users.$inferInsert> = {
         name: input.name,
@@ -72,10 +90,14 @@ export async function saveUser(db: Db, actor: Actor, raw: z.input<typeof SaveUse
       };
 
       if (input.password) {
+        const problem = validatePassword(input.password);
+        if (problem) throw invalid(problem, { password: [problem] });
         updateData.passwordHash = await hashPassword(input.password);
       }
 
       await tx.update(s.users).set(updateData).where(eq(s.users.id, userId));
+      // Password change or suspension ends every existing session for that user.
+      if (input.password || (updateData.status && updateData.status !== "active")) await revokeAllSessions(tx, userId);
     } else {
       const [dup] = await tx
         .select({ id: s.users.id })
@@ -84,6 +106,8 @@ export async function saveUser(db: Db, actor: Actor, raw: z.input<typeof SaveUse
       if (dup) throw conflict("A user with that email already exists.");
 
       if (!input.password) throw invalid("A password is required for new users.");
+      const problem = validatePassword(input.password);
+      if (problem) throw invalid(problem, { password: [problem] });
       const passwordHash = await hashPassword(input.password);
 
       const [created] = await tx
@@ -101,6 +125,7 @@ export async function saveUser(db: Db, actor: Actor, raw: z.input<typeof SaveUse
       userId = created.id;
     }
 
+    await assertCanGrantRoles(tx, actor, input.roleIds);
     // Sync Roles
     await tx.delete(s.userRoles).where(eq(s.userRoles.userId, userId!));
     if (input.roleIds.length > 0) {
@@ -137,12 +162,12 @@ export async function listRolesWithPermissions(db: Db, businessId: string) {
     .where(eq(s.roles.businessId, businessId))
     .orderBy(s.roles.name);
 
-  const permissions = await db
-    .select({
-      roleId: s.rolePermissions.roleId,
-      permission: s.rolePermissions.permission,
-    })
-    .from(s.rolePermissions);
+  const permissions = roles.length
+    ? await db
+        .select({ roleId: s.rolePermissions.roleId, permission: s.rolePermissions.permission })
+        .from(s.rolePermissions)
+        .where(inArray(s.rolePermissions.roleId, roles.map((r) => r.id)))
+    : [];
 
   return roles.map((r) => ({
     ...r,
@@ -157,6 +182,10 @@ export async function saveRole(db: Db, actor: Actor, raw: z.input<typeof SaveRol
   // Validate permissions
   const validPerms = input.permissions.filter((p) => ALL_PERMISSIONS.includes(p as Permission));
   if (validPerms.length === 0) throw invalid("Select at least one valid permission.");
+  if (actor.kind === "user" && !actor.isOwner) {
+    const missing = validPerms.filter((p) => !actor.permissions.has(p as Permission));
+    if (missing.length) throw forbidden("You can only include permissions you already have.");
+  }
 
   return db.transaction(async (tx) => {
     let roleId = input.id;

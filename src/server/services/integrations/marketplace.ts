@@ -1,10 +1,14 @@
 import type { ProviderAdapter } from "./registry";
 
 /**
- * Swiggy and Zomato do not publish open, self-serve APIs for restaurant POS systems. Order intake,
- * menu/price/availability sync and status updates are available only to approved POS partners or
- * through authorised integration aggregators, under a commercial agreement that supplies the API
- * specification and credentials.
+ * Provider status, checked 2026-10-19:
+ *  - Zomato publishes POS Integration API docs (https://www.zomato.com/developer/integration/docs/overview/):
+ *    menu management (items, prices, out-of-stock), order management (accept/reject/status) and outlet
+ *    management over JSON REST, with order events delivered to webhooks that Zomato configures.
+ *    Credentials/sandbox are issued only after Zomato acknowledges a POS-integration request.
+ *  - Swiggy has a developer portal (https://developers.swiggy.com) that is login-gated; no public API
+ *    catalog or specification is visible without partner access.
+ * Aggregators (e.g. UrbanPiper, Petpooja) are the usual route for a single restaurant.
  *
  * This adapter therefore implements NO network calls. It reports every capability as unavailable and
  * every price publication as "manual_action_required", so the app never claims a sync that did not happen.

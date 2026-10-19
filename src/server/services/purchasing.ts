@@ -1,11 +1,12 @@
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Db, DbOrTx } from "../db/create";
 import * as s from "../db/schema";
 import { actorUserId, assertCan, can, type Actor } from "../actor";
 import { audit } from "../audit";
 import { forbidden, invalid, notFound } from "../errors";
-import { postMovement, round3 } from "./inventory";
+import { closeLotsWhenEmpty, openStockLot, postMovement, round3 } from "./inventory";
+import { getSettings } from "./business";
 
 /* ---------------- Suppliers ---------------- */
 
@@ -149,7 +150,7 @@ export async function saveSupplierItem(db: Db, actor: Actor, raw: z.input<typeof
 
     let id = input.id;
     if (id) {
-      const [before] = await tx.select().from(s.supplierItems).where(eq(s.supplierItems.id, id));
+      const [before] = await tx.select().from(s.supplierItems).where(and(eq(s.supplierItems.id, id), eq(s.supplierItems.supplierId, input.supplierId)));
       if (!before) throw notFound("Supplier item");
       await tx.update(s.supplierItems).set(values).where(eq(s.supplierItems.id, id));
 
@@ -375,9 +376,21 @@ export async function transitionPOStatus(
   newStatus: "pending_approval" | "approved" | "sent" | "closed" | "cancelled",
 ) {
   assertCan(actor, "purchasing.manage");
+  if (newStatus === "approved" && !can(actor, "purchasing.approve")) throw forbidden("Approving purchase orders needs the purchasing approval permission.");
   return db.transaction(async (tx) => {
     const [po] = await tx.select().from(s.purchaseOrders).where(and(eq(s.purchaseOrders.id, poId), eq(s.purchaseOrders.businessId, actor.businessId))).for("update");
     if (!po) throw notFound("Purchase order");
+    const allowed: Record<string, string[]> = {
+      draft: ["pending_approval", "approved", "cancelled"],
+      pending_approval: ["approved", "cancelled"],
+      approved: ["sent", "cancelled"],
+      sent: ["cancelled", "closed"],
+      partially_received: ["closed"],
+      received: ["closed"],
+      closed: [],
+      cancelled: [],
+    };
+    if (!allowed[po.status]?.includes(newStatus)) throw invalid(`A ${po.status.replace(/_/g, " ")} purchase order can't become ${newStatus.replace(/_/g, " ")}.`);
 
     const patch: Partial<typeof s.purchaseOrders.$inferInsert> = { status: newStatus };
     if (newStatus === "approved") {
@@ -424,6 +437,27 @@ export async function receiveGoods(db: Db, actor: Actor, raw: z.input<typeof Rec
   return db.transaction(async (tx) => {
     const [loc] = await tx.select().from(s.inventoryLocations).where(and(eq(s.inventoryLocations.id, input.locationId), eq(s.inventoryLocations.businessId, actor.businessId)));
     if (!loc) throw notFound("Delivery location");
+    const [supplier] = await tx.select({ id: s.suppliers.id }).from(s.suppliers).where(and(eq(s.suppliers.id, input.supplierId), eq(s.suppliers.businessId, actor.businessId)));
+    if (!supplier) throw notFound("Supplier");
+    const ingredientIds = [...new Set(input.lines.map((l) => l.ingredientId))];
+    const owned = await tx.select({ id: s.ingredients.id }).from(s.ingredients).where(and(eq(s.ingredients.businessId, actor.businessId), inArray(s.ingredients.id, ingredientIds)));
+    if (owned.length !== ingredientIds.length) throw invalid("Unknown ingredient in delivery.");
+    for (const l of input.lines) if (l.expiresOn && !/^\d{4}-\d{2}-\d{2}$/.test(l.expiresOn)) throw invalid("Expiry dates must be YYYY-MM-DD.");
+
+    if (input.purchaseOrderId) {
+      const [po] = await tx
+        .select()
+        .from(s.purchaseOrders)
+        .where(and(eq(s.purchaseOrders.id, input.purchaseOrderId), eq(s.purchaseOrders.businessId, actor.businessId)))
+        .for("update");
+      if (!po) throw notFound("Purchase order");
+      if (po.supplierId !== input.supplierId) throw invalid("This purchase order belongs to a different supplier.");
+      if (!["approved", "sent", "partially_received"].includes(po.status)) throw invalid(`Can't receive against a ${po.status.replace(/_/g, " ")} purchase order.`);
+      const poLineIds = (await tx.select({ id: s.purchaseOrderLines.id }).from(s.purchaseOrderLines).where(eq(s.purchaseOrderLines.purchaseOrderId, po.id))).map((x) => x.id);
+      for (const l of input.lines) if (l.purchaseOrderLineId && !poLineIds.includes(l.purchaseOrderLineId)) throw invalid("A delivery line doesn't belong to this purchase order.");
+    } else if (input.lines.some((l) => l.purchaseOrderLineId)) {
+      throw invalid("Purchase order lines given without a purchase order.");
+    }
 
     let totalPaise = 0;
     for (const l of input.lines) {
@@ -479,6 +513,20 @@ export async function receiveGoods(db: Db, actor: Actor, raw: z.input<typeof Rec
         reason: `GRN received: doc ${input.supplierDocumentRef || "N/A"}`,
         actorId: actorUserId(actor),
       });
+      await openStockLot(tx, { businessId: actor.businessId, ingredientId: l.ingredientId, locationId: input.locationId, quantity: baseQty, expiresOn: l.expiresOn ?? null, sourceId: grn.id });
+
+      // Keep the supplier price list current; every change is recorded in price history.
+      const [item] = await tx
+        .select()
+        .from(s.supplierItems)
+        .where(and(eq(s.supplierItems.supplierId, input.supplierId), eq(s.supplierItems.ingredientId, l.ingredientId), eq(s.supplierItems.purchaseUnit, l.purchaseUnit)));
+      if (!item) {
+        const [created] = await tx.insert(s.supplierItems).values({ supplierId: input.supplierId, ingredientId: l.ingredientId, purchaseUnit: l.purchaseUnit, unitFactor: l.unitFactor, pricePaise: l.unitPricePaise }).returning({ id: s.supplierItems.id });
+        await tx.insert(s.supplierPriceHistory).values({ supplierItemId: created.id, oldPricePaise: null, newPricePaise: l.unitPricePaise, source: "receipt", actorId: actorUserId(actor) });
+      } else if (item.pricePaise !== l.unitPricePaise) {
+        await tx.update(s.supplierItems).set({ pricePaise: l.unitPricePaise, updatedAt: new Date() }).where(eq(s.supplierItems.id, item.id));
+        await tx.insert(s.supplierPriceHistory).values({ supplierItemId: item.id, oldPricePaise: item.pricePaise, newPricePaise: l.unitPricePaise, source: "receipt", actorId: actorUserId(actor) });
+      }
 
       // Update PO line received quantity if attached to a PO
       if (l.purchaseOrderLineId) {
@@ -759,3 +807,65 @@ export async function listSupplierPayments(
   return rows;
 }
 
+
+/* ---------------- Purchase returns ---------------- */
+
+export const PurchaseReturnInput = z.object({
+  supplierId: z.uuid(),
+  receiptId: z.uuid().nullish(),
+  locationId: z.uuid(),
+  ingredientId: z.uuid(),
+  /** Quantity in the ingredient's base unit. */
+  quantity: z.number().positive().max(10_000_000),
+  creditPaise: z.number().int().min(0).max(1_000_000_00).default(0),
+  reason: z.string().trim().min(3, "Give a reason").max(300),
+  requestKey: z.string().min(8).max(100),
+});
+
+/** Returns stock to a supplier: removes it through the ledger (at average cost) and records the expected credit. */
+export async function createPurchaseReturn(db: Db, actor: Actor, raw: z.input<typeof PurchaseReturnInput>) {
+  assertCan(actor, "purchasing.manage");
+  const input = PurchaseReturnInput.parse(raw);
+  return db.transaction(async (tx) => {
+    const [supplier] = await tx.select().from(s.suppliers).where(and(eq(s.suppliers.id, input.supplierId), eq(s.suppliers.businessId, actor.businessId)));
+    if (!supplier) throw notFound("Supplier");
+    const [loc] = await tx.select().from(s.inventoryLocations).where(and(eq(s.inventoryLocations.id, input.locationId), eq(s.inventoryLocations.businessId, actor.businessId)));
+    if (!loc) throw notFound("Inventory location");
+    if (input.receiptId) {
+      const [grn] = await tx.select().from(s.goodsReceipts).where(and(eq(s.goodsReceipts.id, input.receiptId), eq(s.goodsReceipts.businessId, actor.businessId)));
+      if (!grn || grn.supplierId !== input.supplierId) throw invalid("That delivery isn't from this supplier.");
+    }
+    const settings = await getSettings(tx, actor.businessId);
+    const res = await postMovement(tx, {
+      businessId: actor.businessId,
+      ingredientId: input.ingredientId,
+      locationId: input.locationId,
+      type: "return_to_supplier",
+      quantity: -input.quantity,
+      sourceType: "purchase_return",
+      sourceId: input.receiptId ?? undefined,
+      idempotencyKey: `return:${input.requestKey}`,
+      reason: `Returned to ${supplier.name}: ${input.reason}`,
+      actorId: actorUserId(actor),
+      allowNegative: settings.allowNegativeStock,
+    });
+    if (!res.applied) return { duplicate: true as const };
+    const [row] = await tx
+      .insert(s.purchaseReturns)
+      .values({ businessId: actor.businessId, supplierId: input.supplierId, receiptId: input.receiptId ?? null, locationId: input.locationId, ingredientId: input.ingredientId, quantity: input.quantity, creditPaise: input.creditPaise, reason: input.reason, createdBy: actorUserId(actor) })
+      .returning();
+    await closeLotsWhenEmpty(tx, input.ingredientId);
+    await audit(tx, actor, { action: "purchase.returned", entityType: "purchase_return", entityId: row.id, summary: `${input.quantity} returned to ${supplier.name}, credit ₹${(input.creditPaise / 100).toFixed(2)}` });
+    return { duplicate: false as const, id: row.id };
+  });
+}
+
+export async function listPurchaseReturns(db: DbOrTx, businessId: string, supplierId?: string) {
+  return db
+    .select({ r: s.purchaseReturns, supplier: s.suppliers.name, ingredient: s.ingredients.name, unit: s.ingredients.baseUnit })
+    .from(s.purchaseReturns)
+    .innerJoin(s.suppliers, eq(s.suppliers.id, s.purchaseReturns.supplierId))
+    .innerJoin(s.ingredients, eq(s.ingredients.id, s.purchaseReturns.ingredientId))
+    .where(and(eq(s.purchaseReturns.businessId, businessId), supplierId ? eq(s.purchaseReturns.supplierId, supplierId) : undefined))
+    .orderBy(desc(s.purchaseReturns.createdAt));
+}

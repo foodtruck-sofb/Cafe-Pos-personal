@@ -2,6 +2,9 @@ import { and, eq, lte, or, sql } from "drizzle-orm";
 import type { Db } from "../db/create";
 import * as s from "../db/schema";
 import { raiseNotification } from "../services/notifications";
+import { getSettings } from "../services/business";
+import { generateDueRecurringExpenses, runDailyAlerts } from "../services/recurring";
+import { businessDay } from "@/lib/time";
 
 export async function enqueueJob(
   db: Db,
@@ -117,22 +120,26 @@ async function executeJobHandler(db: Db, job: typeof s.jobs.$inferSelect) {
         .where(lte(s.sessions.expiresAt, new Date()));
       break;
     }
-    default: {
-      console.log(`[Job Runner] Executed default task for ${job.type}`);
-    }
+    default:
+      // Unknown job types fail (and eventually go "dead") instead of pretending to succeed.
+      throw new Error(`No handler for job type "${job.type}"`);
   }
 }
 
 async function runMaintenanceSweep(db: Db) {
   const businesses = await db.select({ id: s.businesses.id }).from(s.businesses);
   let lowStockAlerts = 0;
+  let recurringCreated = 0;
+  const daily: Record<string, unknown>[] = [];
 
   for (const b of businesses) {
-    const alerts = await scanLowStock(db, b.id);
-    lowStockAlerts += alerts;
+    lowStockAlerts += await scanLowStock(db, b.id);
+    const settings = await getSettings(db, b.id);
+    recurringCreated += await generateDueRecurringExpenses(db, b.id, businessDay(new Date(), settings.timezone));
+    daily.push(await runDailyAlerts(db, b.id));
   }
 
-  return { businessesSwept: businesses.length, lowStockAlertsGenerated: lowStockAlerts };
+  return { businessesSwept: businesses.length, lowStockAlertsGenerated: lowStockAlerts, recurringExpensesCreated: recurringCreated, daily };
 }
 
 async function scanLowStock(db: Db, businessId: string): Promise<number> {

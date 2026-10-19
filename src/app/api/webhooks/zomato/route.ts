@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@/server/db/client";
 import * as s from "@/server/db/schema";
 import { decryptSecret, safeEqual } from "@/server/crypto";
+import { recordWebhookEvent, webhookEventId } from "@/server/services/integrations/webhooks";
 
 export async function POST(req: NextRequest) {
   try {
@@ -14,7 +15,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
     }
 
-    const eventId = String(payload.order_id || payload.event_id || payload.id || `zomato_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`);
+    const eventId = webhookEventId("zomato", payload.order_id ?? payload.event_id ?? payload.id, rawBody);
     const eventType = String(payload.event_type || payload.action || "order.inbound");
 
     let matchedBusinessId: string | null = null;
@@ -70,29 +71,13 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const [existing] = await db
-      .select({ id: s.webhookEvents.id })
-      .from(s.webhookEvents)
-      .where(and(eq(s.webhookEvents.provider, "zomato"), eq(s.webhookEvents.eventId, eventId)));
-
-    if (existing) {
-      return NextResponse.json({ status: "success", message: "Duplicate event acknowledged" });
-    }
-
-    // Authenticated via shared secret.
+    // Authenticated via shared secret only.
     // NOTE: Official Zomato partner payload HMAC format remains unverified until commercial agreement onboarding.
     const signatureValid = false;
-
-    await db.insert(s.webhookEvents).values({
-      businessId: matchedBusinessId,
-      provider: "zomato",
-      eventId,
-      eventType,
-      signatureValid,
-      payload,
-      status: "received",
-      receivedAt: new Date(),
-    });
+    const recordId = await recordWebhookEvent(db, { provider: "zomato", eventId, eventType, businessId: matchedBusinessId, signatureValid, payload });
+    if (!recordId) {
+      return NextResponse.json({ status: "success", message: "Duplicate event acknowledged" });
+    }
 
     if (matchedBusinessId) {
       await db.insert(s.integrationLogs).values({

@@ -13,6 +13,8 @@ import {
   CreatePurchaseInvoiceInput,
   recordSupplierPayment,
   RecordSupplierPaymentInput,
+  createPurchaseReturn,
+  PurchaseReturnInput,
 } from "@/server/services/purchasing";
 
 export const createPOAction = action(
@@ -46,3 +48,8 @@ export const recordSupplierPaymentAction = action(
   async (i, actor) => recordSupplierPayment(db, actor, i),
 );
 
+
+export const purchaseReturnAction = action(
+  { schema: PurchaseReturnInput, permission: "purchasing.manage" },
+  async (i, actor) => createPurchaseReturn(db, actor, i),
+);

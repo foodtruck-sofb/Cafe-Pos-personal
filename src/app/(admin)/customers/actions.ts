@@ -8,6 +8,8 @@ import {
   CustomerInput,
   getCustomer,
   saveCustomer,
+  unsubscribeCustomer,
+  anonymizeCustomer,
 } from "@/server/services/customers";
 
 export const saveCustomerAction = action(
@@ -34,3 +36,16 @@ export async function getCustomerDetailsAction(customerId: string) {
   if (!actor) return null;
   return getCustomer(db, actor.businessId, customerId);
 }
+
+export const unsubscribeCustomerAction = action({ schema: z.object({ customerId: z.uuid() }), permission: "customers.manage", revalidate: ["/customers"] }, async (i, actor) => {
+  await unsubscribeCustomer(db, actor, i.customerId);
+  return null;
+});
+
+export const anonymizeCustomerAction = action(
+  { schema: z.object({ customerId: z.uuid(), reason: z.string().trim().min(3).max(300) }), permission: "customers.manage", revalidate: ["/customers"] },
+  async (i, actor) => {
+    await anonymizeCustomer(db, actor, i.customerId, i.reason);
+    return null;
+  },
+);

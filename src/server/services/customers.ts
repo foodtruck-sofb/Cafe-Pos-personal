@@ -343,3 +343,39 @@ export async function recordFeedback(
 
   return row;
 }
+
+/** Marketing opt-out. Keeps the customer and their loyalty; stops consented marketing. */
+export async function unsubscribeCustomer(db: Db, actor: Actor, customerId: string) {
+  assertCan(actor, "customers.manage");
+  await db.transaction(async (tx) => {
+    const [row] = await tx
+      .update(s.customers)
+      .set({ marketingConsent: false, unsubscribedAt: new Date() })
+      .where(and(eq(s.customers.id, customerId), eq(s.customers.businessId, actor.businessId)))
+      .returning();
+    if (!row) throw notFound("Customer");
+    await audit(tx, actor, { action: "customer.unsubscribed", entityType: "customer", entityId: customerId });
+  });
+}
+
+/**
+ * Data-deletion request: removes personal data from the customer record and from name/phone
+ * snapshots on their past orders. Orders, amounts and tax records are kept (needed for accounts).
+ */
+export async function anonymizeCustomer(db: Db, actor: Actor, customerId: string, reason: string) {
+  assertCan(actor, "customers.manage");
+  if (reason.trim().length < 3) throw invalid("Record why (e.g. customer request on date).");
+  await db.transaction(async (tx) => {
+    const [row] = await tx.select().from(s.customers).where(and(eq(s.customers.id, customerId), eq(s.customers.businessId, actor.businessId))).for("update");
+    if (!row) throw notFound("Customer");
+    if (row.anonymizedAt) throw invalid("Already anonymised.");
+    await tx
+      .update(s.customers)
+      .set({ name: null, phone: null, email: null, birthday: null, notes: null, referralCode: null, marketingConsent: false, consentAt: null, consentSource: null, unsubscribedAt: new Date(), pointsBalance: 0, anonymizedAt: new Date() })
+      .where(eq(s.customers.id, customerId));
+    await tx.update(s.orders).set({ customerName: null, customerPhone: null }).where(eq(s.orders.customerId, customerId));
+    await tx.update(s.feedback).set({ comment: null }).where(eq(s.feedback.customerId, customerId));
+    // Audit without the personal data itself.
+    await audit(tx, actor, { action: "customer.anonymized", entityType: "customer", entityId: customerId, summary: reason.trim() });
+  });
+}

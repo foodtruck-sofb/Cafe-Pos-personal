@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@/server/db/client";
 import * as s from "@/server/db/schema";
 import { decryptSecret, safeEqual } from "@/server/crypto";
+import { recordWebhookEvent, webhookEventId } from "@/server/services/integrations/webhooks";
 
 export async function POST(req: NextRequest) {
   try {
@@ -14,7 +15,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
     }
 
-    const eventId = String(payload.order_id || payload.event_id || payload.id || `swiggy_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`);
+    const eventId = webhookEventId("swiggy", payload.order_id ?? payload.event_id ?? payload.id, rawBody);
     const eventType = String(payload.event_type || payload.status || "order.inbound");
 
     // Determine outlet / business and configured webhook secret
@@ -71,29 +72,13 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const [existing] = await db
-      .select({ id: s.webhookEvents.id })
-      .from(s.webhookEvents)
-      .where(and(eq(s.webhookEvents.provider, "swiggy"), eq(s.webhookEvents.eventId, eventId)));
-
-    if (existing) {
-      return NextResponse.json({ status: "acknowledged", duplicate: true });
-    }
-
-    // Authenticated via shared secret.
+    // Authenticated via shared secret only.
     // NOTE: Official Swiggy partner payload HMAC format remains unverified until commercial agreement onboarding.
     const signatureValid = false;
-
-    await db.insert(s.webhookEvents).values({
-      businessId: matchedBusinessId,
-      provider: "swiggy",
-      eventId,
-      eventType,
-      signatureValid,
-      payload,
-      status: "received",
-      receivedAt: new Date(),
-    });
+    const recordId = await recordWebhookEvent(db, { provider: "swiggy", eventId, eventType, businessId: matchedBusinessId, signatureValid, payload });
+    if (!recordId) {
+      return NextResponse.json({ status: "acknowledged", duplicate: true });
+    }
 
     if (matchedBusinessId) {
       await db.insert(s.integrationLogs).values({

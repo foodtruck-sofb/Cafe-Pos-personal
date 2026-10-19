@@ -1,7 +1,11 @@
-import { and, count, eq, gte, lte, ne, sql } from "drizzle-orm";
+import { and, count, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import type { DbOrTx } from "../db/create";
 import * as s from "../db/schema";
-import { rangeBounds, type DateRange } from "@/lib/time";
+import { businessDay, rangeBounds, type DateRange } from "@/lib/time";
+import { KITCHEN_STATUSES } from "@/lib/order-status";
+import { num } from "../db/util";
+import { periodMetrics, recognizedOrderWhere, orderNetExTax, refundsExTaxByChannel, type PeriodMetrics } from "./metrics";
+import { getSettings } from "./business";
 
 export type DashboardFilters = {
   range: DateRange | null;
@@ -31,365 +35,180 @@ export type DashboardKpis = {
   settlementDiscrepanciesCount: number;
   prevGrossSalesPaise: number;
   prevOrdersCompleted: number;
+  prevNetSalesPaise: number;
+  refundsPaise: number;
+  discountPaise: number;
+  taxCollectedPaise: number;
+  platformFeesPaise: number;
+  paymentFeesPaise: number;
+  contributionPaise: number;
+  laborFromAttendancePaise: number;
+  laborHours: number;
+  laborCostPaise: number;
+  ordersMissingCost: number;
 };
 
-export type TrendPoint = {
-  label: string;
-  salesPaise: number;
-  orders: number;
-};
+export type TrendPoint = { label: string; salesPaise: number; orders: number };
+export type CategoryBreakdown = { name: string; value: number; amountPaise: number };
+export type ProductPerformance = { id: string; name: string; quantity: number; revenuePaise: number; cogsPaise?: number };
+export type HourlyPerformance = { hour: number; label: string; orders: number; revenuePaise: number };
 
-export type CategoryBreakdown = {
-  name: string;
-  value: number;
-  amountPaise: number;
-};
+const hourLabel = (h: number) => (h === 0 ? "12 AM" : h < 12 ? `${h} AM` : h === 12 ? "12 PM" : `${h - 12} PM`);
 
-export type ProductPerformance = {
-  id: string;
-  name: string;
-  quantity: number;
-  revenuePaise: number;
-};
-
-export type HourlyPerformance = {
-  hour: number;
-  label: string;
-  orders: number;
-  revenuePaise: number;
-};
-
+/** Owner dashboard. All money KPIs come from periodMetrics so they match the reports exactly. */
 export async function getDashboardData(db: DbOrTx, businessId: string, filters: DashboardFilters) {
-  const { range, previous, timezone = "Asia/Kolkata", channelId, locationId, includeDemo = false } = filters;
+  const settings = await getSettings(db, businessId);
+  const tz = filters.timezone ?? settings.timezone;
+  const today = businessDay(new Date(), tz);
+  const range: DateRange = filters.range ?? { from: "2000-01-01", to: today };
+  const scope = { channelId: filters.channelId, locationId: filters.locationId, includeDemo: filters.includeDemo };
+  const base = { timeZone: tz, laborCostSource: settings.laborCostSource, ...scope };
+  const [cur, prev] = await Promise.all([
+    periodMetrics(db, businessId, { ...base, range }),
+    filters.previous ? periodMetrics(db, businessId, { ...base, range: filters.previous }) : Promise.resolve(null as PeriodMetrics | null),
+  ]);
+  const where = recognizedOrderWhere(businessId, { range, ...scope });
+  const { start, end } = rangeBounds(range, tz);
 
-  const currentBounds = range ? rangeBounds(range, timezone) : null;
-  const previousBounds = previous ? rangeBounds(previous, timezone) : null;
-
-  const baseOrderConditions = [
-    eq(s.orders.businessId, businessId),
-    includeDemo ? undefined : eq(s.orders.isDemo, false),
-    channelId ? eq(s.orders.channelId, channelId) : undefined,
-    locationId ? eq(s.orders.locationId, locationId) : undefined,
-  ].filter(Boolean);
-
-  const rangeOrderConditions = [
-    ...baseOrderConditions,
-    currentBounds ? gte(s.orders.placedAt, currentBounds.start) : undefined,
-    currentBounds ? lte(s.orders.placedAt, currentBounds.end) : undefined,
-  ].filter(Boolean);
-
-  const prevRangeOrderConditions = previousBounds ? [
-    ...baseOrderConditions,
-    gte(s.orders.placedAt, previousBounds.start),
-    lte(s.orders.placedAt, previousBounds.end),
-  ].filter(Boolean) : null;
-
-  // 1. Current period orders summary
-  const [currOrdersSummary] = await db
-    .select({
-      totalCount: count(),
-      completedCount: sql<number>`count(*) filter (where ${s.orders.status} in ('completed', 'ready', 'preparing', 'accepted', 'confirmed'))`,
-      awaitingCount: sql<number>`count(*) filter (where ${s.orders.status} in ('confirmed', 'accepted'))`,
-      grossSales: sql<number>`coalesce(sum(case when ${s.orders.status} != 'cancelled' then ${s.orders.subtotalPaise} else 0 end), 0)`,
-      netSales: sql<number>`coalesce(sum(case when ${s.orders.status} != 'cancelled' and ${s.orders.paymentStatus} != 'refunded' then greatest(0, ${s.orders.subtotalPaise} - ${s.orders.discountPaise} - ${s.orders.refundedPaise}) else 0 end), 0)`,
-      totalCogs: sql<number>`coalesce(sum(case when ${s.orders.status} != 'cancelled' and ${s.orders.paymentStatus} != 'refunded' then coalesce(${s.orders.estimatedCogsPaise}, 0) else 0 end), 0)`,
-    })
+  const [awaiting] = await db
+    .select({ n: count() })
     .from(s.orders)
-    .where(and(...rangeOrderConditions));
+    .where(and(eq(s.orders.businessId, businessId), inArray(s.orders.status, KITCHEN_STATUSES.filter((x) => x !== "ready")), filters.includeDemo ? undefined : eq(s.orders.isDemo, false)));
 
-  // Items sold in current period
-  const [itemsSoldRow] = await db
-    .select({
-      totalItems: sql<number>`coalesce(sum(${s.orderItems.quantity}), 0)`,
-    })
-    .from(s.orderItems)
-    .innerJoin(s.orders, eq(s.orders.id, s.orderItems.orderId))
-    .where(and(
-      ...rangeOrderConditions,
-      ne(s.orders.status, "cancelled"),
-      ne(s.orders.paymentStatus, "refunded"),
-    ));
-
-  // Previous period orders summary (for comparison)
-  let prevGrossSales = 0;
-  let prevOrdersCompleted = 0;
-  if (prevRangeOrderConditions) {
-    const [prevSummary] = await db
-      .select({
-        completedCount: sql<number>`count(*) filter (where ${s.orders.status} in ('completed', 'ready', 'preparing', 'accepted', 'confirmed'))`,
-        grossSales: sql<number>`coalesce(sum(case when ${s.orders.status} != 'cancelled' then ${s.orders.subtotalPaise} else 0 end), 0)`,
-      })
-      .from(s.orders)
-      .where(and(...prevRangeOrderConditions));
-    prevGrossSales = Number(prevSummary?.grossSales ?? 0);
-    prevOrdersCompleted = Number(prevSummary?.completedCount ?? 0);
-  }
-
-  // 2. Operating Expenses in current period
-  const expenseConditions = [
-    eq(s.expenses.businessId, businessId),
-    eq(s.expenses.status, "approved"),
-    includeDemo ? undefined : eq(s.expenses.isDemo, false),
-    range ? gte(s.expenses.expenseDate, range.from) : undefined,
-    range ? lte(s.expenses.expenseDate, range.to) : undefined,
-  ].filter(Boolean);
-
-  const [expensesRow] = await db
-    .select({
-      totalOperating: sql<number>`coalesce(sum(case when ${s.expenseCategories.classification} = 'operating' then ${s.expenses.amountPaise} else 0 end), 0)`,
-    })
-    .from(s.expenses)
-    .innerJoin(s.expenseCategories, eq(s.expenseCategories.id, s.expenses.categoryId))
-    .where(and(...expenseConditions));
-
-  // 3. Waste cost in current period
-  const wasteConditions = [
-    eq(s.stockMovements.businessId, businessId),
-    eq(s.stockMovements.reason, "waste"),
-    currentBounds ? gte(s.stockMovements.createdAt, currentBounds.start) : undefined,
-    currentBounds ? lte(s.stockMovements.createdAt, currentBounds.end) : undefined,
-  ].filter(Boolean);
-
-  const [wasteRow] = await db
-    .select({
-      wasteCost: sql<number>`coalesce(sum(abs(${s.stockMovements.quantity}) * coalesce(${s.stockMovements.unitCostPaise}, 0)), 0)`,
-    })
-    .from(s.stockMovements)
-    .where(and(...wasteConditions));
-
-  // 4. Inventory Valuation and Low-Stock counts (Current snapshot)
   const stockRows = await db
-    .select({
-      quantity: s.stockLevels.quantity,
-      reorderLevel: s.ingredients.reorderLevel,
-      avgCostPaise: s.ingredients.avgCostPaise,
-      baseUnit: s.ingredients.baseUnit,
-    })
+    .select({ id: s.ingredients.id, qty: sql<string>`coalesce(sum(${s.stockLevels.quantity}),0)`, reorder: s.ingredients.reorderLevel, avg: s.ingredients.avgCostPaise })
     .from(s.ingredients)
     .leftJoin(s.stockLevels, eq(s.stockLevels.ingredientId, s.ingredients.id))
-    .where(and(eq(s.ingredients.businessId, businessId), eq(s.ingredients.isActive, true)));
-
+    .where(and(eq(s.ingredients.businessId, businessId), eq(s.ingredients.isActive, true)))
+    .groupBy(s.ingredients.id);
   let inventoryValuationPaise = 0;
   let lowStockCount = 0;
   for (const r of stockRows) {
-    const onHand = Number(r.quantity ?? 0);
-    const avgCost = Number(r.avgCostPaise ?? 0);
-    if (onHand > 0 && avgCost > 0) {
-      inventoryValuationPaise += Math.round(onHand * avgCost);
-    }
-    if (r.reorderLevel !== null && onHand <= Number(r.reorderLevel)) {
-      lowStockCount++;
-    }
+    const q = num(r.qty);
+    if (q > 0) inventoryValuationPaise += Math.round(q * r.avg);
+    if (r.reorder !== null && q <= r.reorder) lowStockCount++;
   }
 
-  // 5. Operational exceptions: Payment failures and Settlement discrepancies
-  const [failuresRow] = await db
-    .select({ count: count() })
+  const [failures] = await db
+    .select({ n: count() })
     .from(s.payments)
-    .where(and(
-      eq(s.payments.businessId, businessId),
-      eq(s.payments.status, "failed"),
-      currentBounds ? gte(s.payments.createdAt, currentBounds.start) : undefined,
-      currentBounds ? lte(s.payments.createdAt, currentBounds.end) : undefined,
-    ));
+    .where(and(eq(s.payments.businessId, businessId), eq(s.payments.status, "failed"), gte(s.payments.createdAt, start), lt(s.payments.createdAt, end)));
+  const [discrepancies] = await db.select({ n: count() }).from(s.settlements).where(and(eq(s.settlements.businessId, businessId), eq(s.settlements.status, "discrepancy")));
 
-  const [discrepanciesRow] = await db
-    .select({ count: count() })
-    .from(s.settlements)
-    .where(and(
-      eq(s.settlements.businessId, businessId),
-      eq(s.settlements.status, "discrepancy"),
-    ));
-
-  // Calculations
-  const grossSalesPaise = Number(currOrdersSummary?.grossSales ?? 0);
-  const netSalesPaise = Number(currOrdersSummary?.netSales ?? 0);
-  const ordersCompleted = Number(currOrdersSummary?.completedCount ?? 0);
-  const aovPaise = ordersCompleted > 0 ? Math.round(netSalesPaise / ordersCompleted) : 0;
-  const itemsSold = Number(itemsSoldRow?.totalItems ?? 0);
-  const totalCogsPaise = Number(currOrdersSummary?.totalCogs ?? 0);
-  const operatingExpensesPaise = Number(expensesRow?.totalOperating ?? 0);
-  const wasteCostPaise = Number(wasteRow?.wasteCost ?? 0);
-
-  const estimatedGrossProfitPaise = netSalesPaise - totalCogsPaise;
-  const estimatedOperatingProfitPaise = estimatedGrossProfitPaise - operatingExpensesPaise;
-  const foodCostBps = netSalesPaise > 0 ? Math.round((totalCogsPaise / netSalesPaise) * 10000) : 0;
-  const grossMarginBps = netSalesPaise > 0 ? Math.round((estimatedGrossProfitPaise / netSalesPaise) * 10000) : 0;
-
-  const kpis: DashboardKpis = {
-    grossSalesPaise,
-    netSalesPaise,
-    ordersCompleted,
-    aovPaise,
-    itemsSold,
-    estimatedGrossProfitPaise,
-    estimatedOperatingProfitPaise,
-    operatingExpensesPaise,
-    foodCostBps,
-    grossMarginBps,
-    wasteCostPaise,
-    inventoryValuationPaise,
-    lowStockCount,
-    awaitingPrepCount: Number(currOrdersSummary?.awaitingCount ?? 0),
-    paymentFailuresCount: Number(failuresRow?.count ?? 0),
-    settlementDiscrepanciesCount: Number(discrepanciesRow?.count ?? 0),
-    prevGrossSalesPaise: prevGrossSales,
-    prevOrdersCompleted: prevOrdersCompleted,
-  };
-
-  // 6. Hour-of-day performance (computed first for hourly velocity mapping)
-  const hourlyRows = await db
+  const [labor] = await db
     .select({
-      hour: sql<number>`extract(hour from ${s.orders.placedAt})::int`,
-      orders: count(),
-      revenue: sql<number>`coalesce(sum(${s.orders.totalPaise}), 0)`,
+      minutes: sql<string>`coalesce(sum(extract(epoch from (${s.attendance.clockOutAt} - ${s.attendance.clockInAt})) / 60 - ${s.attendance.breakMinutes}),0)`,
+      cost: sql<string>`coalesce(sum(case when ${s.staffProfiles.payType} = 'hourly' then (extract(epoch from (${s.attendance.clockOutAt} - ${s.attendance.clockInAt})) / 3600 - ${s.attendance.breakMinutes} / 60.0) * ${s.staffProfiles.payRatePaise} when ${s.staffProfiles.payType} = 'daily' then ${s.staffProfiles.payRatePaise} else 0 end),0)`,
     })
-    .from(s.orders)
-    .where(and(
-      ...rangeOrderConditions,
-      ne(s.orders.status, "cancelled"),
-      ne(s.orders.paymentStatus, "refunded"),
-    ))
-    .groupBy(sql`extract(hour from ${s.orders.placedAt})::int`)
-    .orderBy(sql`extract(hour from ${s.orders.placedAt})::int`);
+    .from(s.attendance)
+    .leftJoin(s.staffProfiles, eq(s.staffProfiles.userId, s.attendance.userId))
+    .where(and(eq(s.attendance.businessId, businessId), gte(s.attendance.clockInAt, start), lt(s.attendance.clockInAt, end), sql`${s.attendance.clockOutAt} is not null`, sql`${s.attendance.status} <> 'rejected'`));
 
+  // Charts — grouped in the business time zone, recognised orders only, net sales ex tax.
+  const localTs = sql`(${s.orders.placedAt} at time zone ${tz})`;
+  const hourlyRows = await db
+    .select({ hour: sql<number>`extract(hour from ${localTs})::int`, orders: count(), revenue: sql<string>`coalesce(sum(${orderNetExTax}),0)` })
+    .from(s.orders)
+    .where(where)
+    .groupBy(sql`1`);
   const hourlyPerformance: HourlyPerformance[] = Array.from({ length: 24 }, (_, h) => {
-    const match = hourlyRows.find((r) => r.hour === h);
-    const ampm = h >= 12 ? (h === 12 ? "12 PM" : `${h - 12} PM`) : h === 0 ? "12 AM" : `${h} AM`;
-    return {
-      hour: h,
-      label: ampm,
-      orders: match ? Number(match.orders) : 0,
-      revenuePaise: match ? Number(match.revenue) : 0,
-    };
+    const m = hourlyRows.find((r) => Number(r.hour) === h);
+    return { hour: h, label: hourLabel(h), orders: m ? Number(m.orders) : 0, revenuePaise: m ? num(m.revenue) : 0 };
   });
 
-  // 7. Trend data (Hourly for single day, Daily for multi-day date ranges)
-  const isSingleDay = Boolean(range && range.from === range.to);
-  let revenueTrend: TrendPoint[] = [];
-
-  if (isSingleDay) {
-    const activeHours = hourlyPerformance.filter((h) => h.hour >= 8 && h.hour <= 22);
-    revenueTrend = activeHours.map((h) => ({
-      label: h.label,
-      salesPaise: h.revenuePaise,
-      orders: h.orders,
-    }));
+  let revenueTrend: TrendPoint[];
+  if (range.from === range.to) {
+    const active = hourlyPerformance.filter((h) => h.orders > 0);
+    const lo = Math.min(8, ...active.map((h) => h.hour));
+    const hi = Math.max(22, ...active.map((h) => h.hour));
+    revenueTrend = hourlyPerformance.filter((h) => h.hour >= lo && h.hour <= hi).map((h) => ({ label: h.label, salesPaise: h.revenuePaise, orders: h.orders }));
   } else {
-    const trendRows = await db
-      .select({
-        day: sql<string>`to_char(${s.orders.placedAt}, 'YYYY-MM-DD')`,
-        sales: sql<number>`coalesce(sum(case when ${s.orders.status} != 'cancelled' and ${s.orders.paymentStatus} != 'refunded' then ${s.orders.totalPaise} else 0 end), 0)`,
-        orders: sql<number>`count(*) filter (where ${s.orders.status} != 'cancelled' and ${s.orders.paymentStatus} != 'refunded')`,
-      })
+    const rows = await db
+      .select({ day: s.orders.businessDay, sales: sql<string>`coalesce(sum(${orderNetExTax}),0)`, orders: count() })
       .from(s.orders)
-      .where(and(...rangeOrderConditions))
-      .groupBy(sql`to_char(${s.orders.placedAt}, 'YYYY-MM-DD')`)
-      .orderBy(sql`to_char(${s.orders.placedAt}, 'YYYY-MM-DD')`);
-
-    revenueTrend = trendRows.map((r) => ({
-      label: r.day,
-      salesPaise: Number(r.sales),
-      orders: Number(r.orders),
-    }));
+      .where(where)
+      .groupBy(s.orders.businessDay)
+      .orderBy(s.orders.businessDay);
+    revenueTrend = rows.map((r) => ({ label: r.day, salesPaise: num(r.sales), orders: Number(r.orders) }));
   }
 
-  // 7. Sales by Channel
-  const channelSalesRows = await db
-    .select({
-      channelName: s.salesChannels.name,
-      revenue: sql<number>`coalesce(sum(case when ${s.orders.status} != 'cancelled' and ${s.orders.paymentStatus} != 'refunded' then ${s.orders.totalPaise} else 0 end), 0)`,
-      orderCount: sql<number>`count(*) filter (where ${s.orders.status} != 'cancelled' and ${s.orders.paymentStatus} != 'refunded')`,
-    })
+  const channelRows = await db
+    .select({ id: s.salesChannels.id, name: s.salesChannels.name, revenue: sql<string>`coalesce(sum(${orderNetExTax}),0)`, n: count() })
     .from(s.orders)
     .innerJoin(s.salesChannels, eq(s.salesChannels.id, s.orders.channelId))
-    .where(and(...rangeOrderConditions))
-    .groupBy(s.salesChannels.name)
-    .orderBy(sql`sum(${s.orders.totalPaise}) desc`);
-
-  const salesByChannel: CategoryBreakdown[] = channelSalesRows.map((r) => ({
-    name: r.channelName,
-    value: Number(r.orderCount),
-    amountPaise: Number(r.revenue),
-  }));
-
-  // 8. Sales by Location
-  const locationSalesRows = await db
-    .select({
-      locationName: s.locations.name,
-      revenue: sql<number>`coalesce(sum(case when ${s.orders.status} != 'cancelled' and ${s.orders.paymentStatus} != 'refunded' then ${s.orders.totalPaise} else 0 end), 0)`,
-      orderCount: sql<number>`count(*) filter (where ${s.orders.status} != 'cancelled' and ${s.orders.paymentStatus} != 'refunded')`,
-    })
+    .where(where)
+    .groupBy(s.salesChannels.id, s.salesChannels.name)
+    .orderBy(desc(sql`3`));
+  const channelRefunds = await refundsExTaxByChannel(db, businessId, { ...base, range });
+  const locationRows = await db
+    .select({ name: s.locations.name, revenue: sql<string>`coalesce(sum(${orderNetExTax}),0)`, n: count() })
     .from(s.orders)
     .innerJoin(s.locations, eq(s.locations.id, s.orders.locationId))
-    .where(and(...rangeOrderConditions))
+    .where(where)
     .groupBy(s.locations.name)
-    .orderBy(sql`sum(${s.orders.totalPaise}) desc`);
-
-  const salesByLocation: CategoryBreakdown[] = locationSalesRows.map((r) => ({
-    name: r.locationName,
-    value: Number(r.orderCount),
-    amountPaise: Number(r.revenue),
-  }));
-
-  // 9. Payment Methods Breakdown
+    .orderBy(desc(sql`2`));
   const paymentRows = await db
-    .select({
-      method: s.payments.method,
-      amount: sql<number>`coalesce(sum(${s.payments.amountPaise}), 0)`,
-      count: count(),
-    })
+    .select({ method: s.payments.method, amount: sql<string>`coalesce(sum(${s.payments.amountPaise}),0)`, n: count() })
     .from(s.payments)
-    .where(and(
-      eq(s.payments.businessId, businessId),
-      eq(s.payments.status, "succeeded"),
-      currentBounds ? gte(s.payments.createdAt, currentBounds.start) : undefined,
-      currentBounds ? lte(s.payments.createdAt, currentBounds.end) : undefined,
-    ))
+    .innerJoin(s.orders, eq(s.orders.id, s.payments.orderId))
+    .where(and(where, eq(s.payments.status, "succeeded")))
     .groupBy(s.payments.method)
-    .orderBy(sql`sum(${s.payments.amountPaise}) desc`);
-
-  const paymentBreakdown: CategoryBreakdown[] = paymentRows.map((r) => ({
-    name: r.method.toUpperCase(),
-    value: Number(r.count),
-    amountPaise: Number(r.amount),
-  }));
-
-  // 10. Top 5 Products by Quantity
-  const topProductsRows = await db
+    .orderBy(desc(sql`2`));
+  const productRows = await db
     .select({
       id: s.orderItems.productId,
       name: s.orderItems.name,
-      quantity: sql<number>`coalesce(sum(${s.orderItems.quantity}), 0)`,
-      revenue: sql<number>`coalesce(sum(${s.orderItems.lineTotalPaise}), 0)`,
+      quantity: sql<string>`coalesce(sum(${s.orderItems.quantity}),0)`,
+      revenue: sql<string>`coalesce(sum(${s.orderItems.taxableAmountPaise}),0)`,
+      cogs: sql<string>`coalesce(sum(${s.orderItems.unitCostPaise} * ${s.orderItems.quantity}),0)`,
     })
     .from(s.orderItems)
     .innerJoin(s.orders, eq(s.orders.id, s.orderItems.orderId))
-    .where(and(
-      ...rangeOrderConditions,
-      ne(s.orders.status, "cancelled"),
-      ne(s.orders.paymentStatus, "refunded"),
-    ))
+    .where(and(where, sql`${s.orderItems.prepStatus} <> 'voided'`))
     .groupBy(s.orderItems.productId, s.orderItems.name)
-    .orderBy(sql`sum(${s.orderItems.quantity}) desc`)
-    .limit(5);
+    .orderBy(desc(sql`3`))
+    .limit(10);
 
-  const topProducts: ProductPerformance[] = topProductsRows.map((r) => ({
-    id: r.id ?? "",
-    name: r.name,
-    quantity: Number(r.quantity),
-    revenuePaise: Number(r.revenue),
-  }));
-
-
+  const kpis: DashboardKpis = {
+    grossSalesPaise: cur.grossSalesPaise,
+    netSalesPaise: cur.netSalesPaise,
+    ordersCompleted: cur.orders,
+    aovPaise: cur.aovPaise,
+    itemsSold: cur.itemsSold,
+    estimatedGrossProfitPaise: cur.grossProfitPaise,
+    estimatedOperatingProfitPaise: cur.operatingProfitPaise,
+    operatingExpensesPaise: cur.operatingExpensesPaise,
+    foodCostBps: cur.foodCostBps ?? 0,
+    grossMarginBps: cur.grossMarginBps ?? 0,
+    wasteCostPaise: cur.wastePaise,
+    inventoryValuationPaise,
+    lowStockCount,
+    awaitingPrepCount: Number(awaiting.n),
+    paymentFailuresCount: Number(failures.n),
+    settlementDiscrepanciesCount: Number(discrepancies.n),
+    prevGrossSalesPaise: prev?.grossSalesPaise ?? 0,
+    prevOrdersCompleted: prev?.orders ?? 0,
+    prevNetSalesPaise: prev?.netSalesPaise ?? 0,
+    refundsPaise: cur.refundsPaise,
+    discountPaise: cur.discountPaise,
+    taxCollectedPaise: cur.taxCollectedPaise,
+    platformFeesPaise: cur.platformFeesPaise,
+    paymentFeesPaise: cur.paymentFeesPaise,
+    contributionPaise: cur.contributionPaise,
+    laborFromAttendancePaise: cur.laborFromAttendancePaise,
+    laborHours: Math.round((num(labor.minutes) / 60) * 10) / 10,
+    laborCostPaise: Math.round(num(labor.cost)),
+    ordersMissingCost: cur.ordersMissingCost,
+  };
 
   return {
     kpis,
+    metrics: cur,
     revenueTrend,
-    salesByChannel,
-    salesByLocation,
-    paymentBreakdown,
-    topProducts,
+    salesByChannel: channelRows.map((r) => ({ name: r.name, value: Number(r.n), amountPaise: num(r.revenue) - (channelRefunds.get(r.id) ?? 0) })) as CategoryBreakdown[],
+    salesByLocation: locationRows.map((r) => ({ name: r.name, value: Number(r.n), amountPaise: num(r.revenue) })) as CategoryBreakdown[],
+    paymentBreakdown: paymentRows.map((r) => ({ name: r.method.toUpperCase(), value: Number(r.n), amountPaise: num(r.amount) })) as CategoryBreakdown[],
+    topProducts: productRows.map((r) => ({ id: r.id ?? "", name: r.name, quantity: num(r.quantity), revenuePaise: num(r.revenue), cogsPaise: num(r.cogs) })) as ProductPerformance[],
     hourlyPerformance,
   };
 }

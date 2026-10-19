@@ -260,7 +260,7 @@ export default async function DashboardPage({
           <StatCard
             label="Net Sales"
             value={f.money(kpis.netSalesPaise)}
-            sub="Revenue collected after discounts"
+            sub="Ex-tax, after discounts and refunds"
             tone="good"
             icon={TrendingUp}
             iconTone="emerald"
@@ -288,7 +288,7 @@ export default async function DashboardPage({
           <StatCard
             label="Est. Operating Profit"
             value={f.money(kpis.estimatedOperatingProfitPaise)}
-            sub="Gross profit minus recorded expenses"
+            sub="After COGS, platform & payment fees, and expenses"
             estimate
             icon={Sparkles}
             iconTone="amber"

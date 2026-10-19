@@ -18,6 +18,7 @@ import { Badge, Card, CardBody, CardHeader } from "@/components/ui/layout";
 import { Dialog, useAction, useToast } from "@/components/ui/client";
 import { PERMISSIONS, type Permission } from "@/server/auth/permissions";
 import { saveRoleAction, saveUserAction } from "./actions";
+import { ResetLinkButton } from "./reset-link-button";
 
 export type UserRow = {
   id: string;
@@ -381,10 +382,13 @@ export function UsersManager({
                       </div>
 
                       {canManage && (
-                        <Button size="sm" variant="ghost" onClick={() => openEditUser(u)}>
-                          <Edit2 className="h-4 w-4 mr-1" />
-                          Edit
-                        </Button>
+                        <>
+                          <ResetLinkButton userId={u.id} name={u.name} />
+                          <Button size="sm" variant="ghost" onClick={() => openEditUser(u)}>
+                            <Edit2 className="h-4 w-4 mr-1" />
+                            Edit
+                          </Button>
+                        </>
                       )}
                     </div>
                   </div>

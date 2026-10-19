@@ -8,6 +8,8 @@ import { can } from "@/server/actor";
 import { PageHeader } from "@/components/ui/layout";
 import { Button } from "@/components/ui/button";
 import { listExpenses, listExpenseCategories } from "@/server/services/finance";
+import { listRecurringExpenses } from "@/server/services/recurring";
+import { RecurringPanel } from "./recurring-panel";
 import {
   ExpenseManager,
   type ExpenseRow,
@@ -24,7 +26,7 @@ export default async function FinancePage() {
   const canManage = can(actor, "expenses.manage");
   const canApprove = can(actor, "expenses.approve");
 
-  const [expenses, categories, locations] = await Promise.all([
+  const [expenses, categories, locations, recurring] = await Promise.all([
     listExpenses(db, actor.businessId),
     listExpenseCategories(db, actor.businessId),
     db
@@ -32,6 +34,7 @@ export default async function FinancePage() {
       .from(s.locations)
       .where(eq(s.locations.businessId, actor.businessId))
       .orderBy(asc(s.locations.name)),
+    listRecurringExpenses(db, actor.businessId),
   ]);
 
   const expenseRows: ExpenseRow[] = expenses.map((e) => ({
@@ -89,6 +92,12 @@ export default async function FinancePage() {
         locations={locationOptions}
         canManage={canManage}
         canApprove={canApprove}
+      />
+
+      <RecurringPanel
+        rows={recurring.map((r) => ({ id: r.r.id, categoryId: r.r.categoryId, category: r.category, description: r.r.description, amountPaise: r.r.amountPaise, frequency: r.r.frequency, nextDueOn: r.r.nextDueOn, vendor: r.r.vendor, isActive: r.r.isActive }))}
+        categories={categories.map((c) => ({ id: c.id, name: c.name }))}
+        canManage={canManage}
       />
     </div>
   );

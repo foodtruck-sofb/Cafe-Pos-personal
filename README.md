@@ -1,36 +1,51 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Food Truck Manager
 
-## Getting Started
+One system for running the truck: staff POS, self-service kiosk, QR ordering, kitchen display, menu & multi-channel pricing, recipes & food cost, ingredient inventory, purchasing, expenses, cash closing, settlements, staff, customers, food safety, reports and admin.
 
-First, run the development server:
+Stack: Next.js 16 (App Router) · TypeScript · Tailwind v4 · Drizzle ORM · PostgreSQL (embedded PGlite for local dev) · Zod · Vitest.
+
+## Quick start (local)
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000 — the first visit shows **Set up your food truck** (creates the owner; works once). No database install needed: with no `DATABASE_URL`, an embedded Postgres (PGlite) is stored in `.data/pglite` and migrated automatically.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Optional demo data (clearly flagged, excluded from reports by default, purgeable under Import & Export):
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npm run db:demo
+```
 
-## Learn More
+## Commands
 
-To learn more about Next.js, take a look at the following resources:
+| Command | What it does |
+|---|---|
+| `npm run dev` | Dev server |
+| `npm run build` / `npm start` | Production build / serve |
+| `npm run typecheck` · `npm run lint` · `npm test` | Checks (Vitest runs on in-memory Postgres) |
+| `npm run verify` | All of the above + build |
+| `npm run db:generate` | New migration from schema changes (`src/server/db/schema/*`) |
+| `npm run db:migrate` | Apply migrations (required step for real Postgres) |
+| `npm run db:backup` / `npm run db:restore` | Backup / restore (see `docs/DEPLOYMENT.md`) |
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Production checklist
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+1. Postgres (Supabase / Neon / RDS): set `DATABASE_URL`, run `npm run db:migrate` on each deploy.
+2. Set `APP_ENCRYPTION_KEY` (32 bytes), `SETUP_TOKEN`, `APP_URL`, `CRON_SECRET`.
+3. Schedule `POST /api/jobs/run` with `Authorization: Bearer $CRON_SECRET` (e.g. every 15 min): low stock, expiry, recurring expenses, upcoming events, backup reminders.
+4. Uploads: persistent `UPLOAD_DIR` volume, or S3/R2 (`S3_*`) on serverless hosts.
+5. Email (password reset): `RESEND_API_KEY` + `EMAIL_FROM`. Without it, the owner issues reset links from Users & Roles.
+6. Verify tax rates with your accountant (Business Settings). The GST preset is only a starting point.
 
-## Deploy on Vercel
+See `.env.example` for every variable.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Documentation
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- `docs/COMPLETION_REPORT.md` — what's built, verified, and still pending
+- `docs/IMPLEMENTATION_PLAN.md` — architecture decisions and invariants
+- `docs/INTEGRATIONS.md` — Swiggy / Zomato / Razorpay status and onboarding
+- Metric definitions: `src/server/services/metrics.ts` (header comment)
+- Pricing precedence: `src/lib/pricing/engine.ts` (header comment)

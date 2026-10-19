@@ -60,7 +60,9 @@ export function parseCSV(text: string): string[][] {
 export function generateCSV(headers: string[], rows: (string | number | null | undefined)[][]): string {
   const formatField = (val: string | number | null | undefined): string => {
     if (val === null || val === undefined) return '""';
-    const str = String(val);
+    // Neutralise spreadsheet formula injection (=, +, @, tab/CR, or "-" not followed by a number).
+    const raw = String(val);
+    const str = typeof val === "string" && /^([=+@\t\r]|-(?![\d.]))/.test(raw) ? `'${raw}` : raw;
     if (str.includes(",") || str.includes('"') || str.includes("\n") || str.includes("\r")) {
       return `"${str.replace(/"/g, '""')}"`;
     }
