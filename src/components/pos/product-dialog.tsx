@@ -144,24 +144,24 @@ export function ProductDialog({
                       "group relative flex flex-col justify-between rounded-2xl border p-3.5 text-left transition-all duration-150 ft-press",
                       btn,
                       isSelected
-                        ? "border-emerald-600 bg-emerald-50/70 shadow-xs ring-2 ring-emerald-500/30"
+                        ? "border-lime-600 bg-lime-50/70 shadow-xs ring-2 ring-lime-500/30"
                         : "border-line bg-surface hover:border-brand-300 hover:bg-canvas/50",
                     )}
                   >
                     <div className="flex items-center justify-between w-full mb-1">
-                      <span className={cn("font-semibold text-sm", isSelected ? "text-emerald-950 font-bold" : "text-ink")}>
+                      <span className={cn("font-semibold text-sm", isSelected ? "text-lime-950 font-bold" : "text-ink")}>
                         {v.name}
                       </span>
                       <span
                         className={cn(
                           "size-4 rounded-full border-2 flex items-center justify-center transition-colors",
-                          isSelected ? "border-emerald-600 bg-emerald-600" : "border-muted/40",
+                          isSelected ? "border-[#151515] bg-[#151515]" : "border-muted/40",
                         )}
                       >
                         {isSelected && <span className="size-1.5 rounded-full bg-white" />}
                       </span>
                     </div>
-                    <span className={cn("tabular text-xs font-medium", isSelected ? "text-emerald-800 font-bold" : "text-muted")}>
+                    <span className={cn("tabular text-xs font-medium", isSelected ? "text-lime-800 font-bold" : "text-muted")}>
                       {formatMoney(v.pricePaise, currency, locale)}
                     </span>
                   </button>
@@ -207,24 +207,24 @@ export function ProductDialog({
                         "group relative flex flex-col justify-between rounded-2xl border p-3.5 text-left transition-all duration-150 disabled:opacity-40 ft-press",
                         btn,
                         isChecked
-                          ? "border-emerald-600 bg-emerald-50/70 shadow-xs ring-2 ring-emerald-500/30"
+                          ? "border-lime-600 bg-lime-50/70 shadow-xs ring-2 ring-lime-500/30"
                           : "border-line bg-surface hover:border-brand-300 hover:bg-canvas/50",
                       )}
                     >
                       <div className="flex items-center justify-between w-full mb-1">
-                        <span className={cn("font-medium text-sm", isChecked ? "text-emerald-950 font-bold" : "text-ink")}>
+                        <span className={cn("font-medium text-sm", isChecked ? "text-lime-950 font-bold" : "text-ink")}>
                           {o.name}
                         </span>
                         <span
                           className={cn(
                             "size-4 rounded-md border flex items-center justify-center transition-colors text-[10px]",
-                            isChecked ? "border-emerald-600 bg-emerald-600 text-white font-bold" : "border-muted/40",
+                            isChecked ? "border-lime-600 bg-[#151515] text-white font-bold" : "border-muted/40",
                           )}
                         >
                           {isChecked ? "✓" : "+"}
                         </span>
                       </div>
-                      <span className={cn("tabular text-xs font-medium", isChecked ? "text-emerald-800 font-semibold" : "text-muted")}>
+                      <span className={cn("tabular text-xs font-medium", isChecked ? "text-lime-800 font-semibold" : "text-muted")}>
                         {o.pricePaise ? `+${formatMoney(o.pricePaise, currency, locale)}` : "Free"}
                       </span>
                     </button>

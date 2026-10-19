@@ -53,7 +53,7 @@ export function PosProductTile({
       <span className="mt-1 flex items-center justify-between gap-2 px-0.5">
         <span className="tabular truncate text-sm font-bold text-ink">{price}</span>
         {!soldOut ? (
-          <span className="pos-tile-plus grid size-7 shrink-0 place-items-center rounded-lg bg-brand-500 text-white shadow-sm shadow-brand-500/40 group-hover:bg-brand-600" aria-hidden>
+          <span className="pos-tile-plus grid size-7 shrink-0 place-items-center rounded-lg bg-lime-300 text-[#151515] shadow-sm group-hover:bg-[#151515] group-hover:text-lime-300" aria-hidden>
             <Plus className="size-4" />
           </span>
         ) : null}

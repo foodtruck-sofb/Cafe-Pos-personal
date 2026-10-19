@@ -35,7 +35,7 @@ export function PosSidebar({ permissions, userName }: { permissions: string[] | 
   return (
     <aside className="pos-sidebar hidden lg:flex w-[220px] xl:w-[236px] shrink-0 flex-col px-3 py-5 text-white ft-fade-in" aria-label="POS navigation">
       <Link href="/dashboard" className="mb-7 flex items-center gap-2.5 px-2.5">
-        <span className="grid size-9 place-items-center rounded-xl bg-white/15 ring-1 ring-white/25">
+        <span className="grid size-9 place-items-center rounded-xl bg-lime-300 text-[#151515] shadow-[0_0_24px_-6px_rgba(190,242,100,0.8)]">
           <Truck className="size-5" aria-hidden />
         </span>
         <span className="text-lg font-semibold tracking-tight">Truck POS</span>
@@ -52,10 +52,10 @@ export function PosSidebar({ permissions, userName }: { permissions: string[] | 
               aria-current={active ? "page" : undefined}
               className={cn(
                 "group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-200",
-                active ? "bg-white text-brand-700 shadow-md shadow-brand-950/15" : "text-white/90 hover:bg-white/12 hover:translate-x-0.5",
+                active ? "bg-lime-300 text-[#151515] font-semibold shadow-[0_0_24px_-8px_rgba(190,242,100,0.8)]" : "text-white/60 hover:bg-white/[0.06] hover:text-white hover:translate-x-0.5",
               )}
             >
-              <Icon className={cn("size-[18px] transition-transform duration-300 group-hover:scale-110", active ? "text-brand-600" : "text-white/85")} aria-hidden />
+              <Icon className={cn("size-[18px] transition-transform duration-300 group-hover:scale-110", active ? "text-[#151515]" : "text-white/45")} aria-hidden />
               {SHORT_LABEL[item.href] ?? item.label}
             </Link>
           );

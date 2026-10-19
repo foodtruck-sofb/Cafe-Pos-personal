@@ -326,7 +326,7 @@ export function PosApp({
   const allCategories = [{ id: "all", name: "All" }, ...menu.categories.map((c) => ({ id: c.id, name: c.name, count: c.products.length }))];
 
   return (
-    <div className="pos-teal flex h-dvh w-full overflow-hidden ft-fade-in">
+    <div className="theme-vault flex h-dvh w-full overflow-hidden ft-fade-in">
       <PosSidebar permissions={permissions} userName={userName} />
 
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
@@ -353,7 +353,7 @@ export function PosApp({
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search items or SKU"
               aria-label="Search menu"
-              className="h-10 w-full rounded-xl border border-line bg-canvas pr-10 pl-9 text-sm transition focus:border-brand-400 focus:bg-surface focus:ring-4 focus:ring-brand-100 focus:outline-none"
+              className="h-10 w-full rounded-xl border border-line bg-canvas pr-10 pl-9 text-sm transition focus:border-lime-500 focus:bg-surface focus:ring-4 focus:ring-lime-300/40 focus:outline-none"
             />
             <kbd className="pointer-events-none absolute top-1/2 right-2.5 hidden -translate-y-1/2 rounded-md border border-line bg-surface px-1.5 text-[10px] font-semibold text-muted sm:block">/</kbd>
           </div>
@@ -376,7 +376,7 @@ export function PosApp({
               </button>
             ) : null}
             <span
-              className={cn("grid size-10 place-items-center rounded-xl", online ? "text-brand-600" : "bg-red-600 text-white")}
+              className={cn("grid size-10 place-items-center rounded-xl", online ? "text-lime-600" : "bg-red-600 text-white")}
               role="status"
               title={online ? "Online" : "Offline"}
               aria-label={online ? "Online" : "Offline"}
@@ -415,7 +415,7 @@ export function PosApp({
               <div className="flex items-center justify-between border-b border-line px-4 py-3">
                 <div className="flex items-center gap-2">
                   <h2 className="text-base font-semibold text-ink">Current Sale</h2>
-                  <span key={cart.reduce((a, l) => a + l.quantity, 0)} className="tabular rounded-full bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-700 ft-cart-pop">
+                  <span key={cart.reduce((a, l) => a + l.quantity, 0)} className="tabular rounded-full bg-lime-300 px-2 py-0.5 text-xs font-semibold text-[#151515] ft-cart-pop">
                     {cart.reduce((a, l) => a + l.quantity, 0)}
                   </span>
                 </div>
@@ -500,7 +500,7 @@ export function PosApp({
                       <dd>{fmt(totals.subtotalPaise)}</dd>
                     </div>
                     {totals.discountPaise ? (
-                      <div className="flex justify-between font-medium text-emerald-700">
+                      <div className="flex justify-between font-medium text-lime-700">
                         <dt>Discount</dt>
                         <dd>−{fmt(totals.discountPaise)}</dd>
                       </div>
@@ -541,7 +541,7 @@ export function PosApp({
                       setCheckoutOpen(true);
                     }}
                     disabled={!cart.length || (isMarketplace && !externalId.trim())}
-                    className="pos-pay border-brand-600! bg-brand-500! text-base font-bold shadow-lg shadow-brand-500/30 hover:bg-brand-600!"
+                    className="pos-pay border-[#151515]! bg-[#151515]! text-base font-bold text-white shadow-lg shadow-black/25 hover:bg-black!"
                   >
                     Pay {totals ? fmt(totals.totalPaise) : ""}
                   </Button>
@@ -562,7 +562,7 @@ export function PosApp({
                       onClick={() => setCategoryId(c.id)}
                       className={cn(
                         "shrink-0 rounded-xl px-4 py-2 text-sm font-medium whitespace-nowrap transition-all duration-200 ft-press",
-                        active ? "bg-brand-500 text-white shadow-md shadow-brand-500/30" : "bg-canvas text-ink-secondary hover:bg-brand-50 hover:text-brand-700",
+                        active ? "bg-[#151515] text-white shadow-md shadow-black/20" : "bg-canvas text-ink-secondary hover:bg-brand-50 hover:text-brand-700",
                       )}
                     >
                       {c.name}
@@ -604,7 +604,7 @@ export function PosApp({
         <div className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom,0px))] z-30 lg:hidden ft-slide-up">
           <button
             onClick={() => setMobileCartOpen(true)}
-            className="flex h-14 w-full items-center justify-between rounded-2xl bg-brand-600 px-4 text-white shadow-2xl shadow-brand-900/30 transition hover:bg-brand-700 active:scale-[0.98] sm:px-5 ft-press"
+            className="flex h-14 w-full items-center justify-between rounded-2xl bg-[#151515] px-4 text-white shadow-2xl shadow-black/30 transition hover:bg-black active:scale-[0.98] sm:px-5 ft-press"
           >
             <span className="flex items-center gap-2 text-sm font-semibold">
               <ShoppingBag className="size-5" />

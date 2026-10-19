@@ -47,7 +47,7 @@ export function UpiQrCard({
       margin: 1,
       errorCorrectionLevel: "M",
       color: {
-        dark: "#0a261c",
+        dark: "#151515",
         light: "#ffffff",
       },
     })
@@ -76,15 +76,15 @@ export function UpiQrCard({
   };
 
   return (
-    <div className="rounded-2xl border-2 border-emerald-500/20 bg-gradient-to-b from-emerald-50/50 via-white to-white p-4 shadow-sm space-y-4">
+    <div className="rounded-2xl border-2 border-lime-500/20 bg-gradient-to-b from-lime-50/50 via-white to-white p-4 shadow-sm space-y-4">
       {/* Header Info */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <div className="flex size-7 items-center justify-center rounded-lg bg-emerald-600 text-white shadow-sm">
+          <div className="flex size-7 items-center justify-center rounded-lg bg-[#151515] text-white shadow-sm">
             <Smartphone className="size-4" />
           </div>
           <div>
-            <span className="text-xs font-bold uppercase tracking-wider text-emerald-900 block leading-tight">
+            <span className="text-xs font-bold uppercase tracking-wider text-lime-900 block leading-tight">
               Direct UPI QR Payment
             </span>
             <span className="text-[11px] text-muted block leading-tight">
@@ -92,15 +92,15 @@ export function UpiQrCard({
             </span>
           </div>
         </div>
-        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-800">
-          <ShieldCheck className="size-3 text-emerald-700" />
+        <span className="inline-flex items-center gap-1 rounded-full bg-lime-100 px-2 py-0.5 text-[11px] font-bold text-lime-800">
+          <ShieldCheck className="size-3 text-lime-700" />
           Instant
         </span>
       </div>
 
       {/* QR Code Canvas / Image Display */}
       <div className="flex flex-col items-center justify-center py-1">
-        <div className="relative flex items-center justify-center rounded-2xl border-2 border-emerald-500/30 bg-white p-3 shadow-md">
+        <div className="relative flex items-center justify-center rounded-2xl border-2 border-lime-500/30 bg-white p-3 shadow-md">
           {dataUrl ? (
             /* eslint-disable-next-line @next/next/no-img-element */
             <img
@@ -115,7 +115,7 @@ export function UpiQrCard({
             </div>
           ) : (
             <div className="flex size-48 sm:size-52 flex-col items-center justify-center gap-2 text-center text-xs text-muted">
-              <div className="size-6 animate-spin rounded-full border-2 border-emerald-600 border-t-transparent" />
+              <div className="size-6 animate-spin rounded-full border-2 border-lime-600 border-t-transparent" />
               <span>Generating dynamic QR…</span>
             </div>
           )}
@@ -123,7 +123,7 @@ export function UpiQrCard({
 
         {/* Dynamic Amount Pill */}
         <div className="mt-3 flex items-center gap-1.5 rounded-full bg-brand-900 px-4 py-1 text-sm font-bold text-white shadow-sm">
-          <span className="text-emerald-300 font-normal text-xs">Scan & Pay</span>
+          <span className="text-lime-300 font-normal text-xs">Scan & Pay</span>
           <span className="tabular">{formatMoney(amountPaise, currency, locale)}</span>
         </div>
       </div>
@@ -146,8 +146,8 @@ export function UpiQrCard({
             >
               {copied ? (
                 <>
-                  <Check className="size-3 text-emerald-600" />
-                  <span className="text-emerald-600">Copied</span>
+                  <Check className="size-3 text-lime-600" />
+                  <span className="text-lime-600">Copied</span>
                 </>
               ) : (
                 <>
@@ -176,7 +176,7 @@ export function UpiQrCard({
       <div className="pt-1 text-center">
         <a
           href={upiUri}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 hover:text-emerald-800 hover:underline"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-lime-700 hover:text-lime-800 hover:underline"
         >
           <ExternalLink className="size-3.5" />
           Tap to open in installed UPI App

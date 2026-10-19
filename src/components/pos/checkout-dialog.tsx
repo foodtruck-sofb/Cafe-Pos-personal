@@ -127,9 +127,9 @@ export function CheckoutDialog({
       }
     >
       <div className="space-y-5">
-        <div className="flex items-end justify-between rounded-2xl bg-gradient-to-r from-brand-900 via-brand-850 to-brand-800 p-4 text-white shadow-md ring-1 ring-white/10">
+        <div className="flex items-end justify-between rounded-2xl bg-gradient-to-r from-brand-900 to-brand-800 p-4 text-white shadow-md ring-1 ring-white/10">
           <div>
-            <p className="text-[11px] font-bold tracking-wider text-emerald-300 uppercase">Total Amount Due</p>
+            <p className="text-[11px] font-bold tracking-wider text-lime-300 uppercase">Total Amount Due</p>
             <p className="tabular font-display text-3xl font-extrabold text-white tracking-tight">{fmt(totalPaise)}</p>
           </div>
           {paid > 0 ? (
@@ -152,7 +152,7 @@ export function CheckoutDialog({
                   ) : null}
                 </span>
                 <span className="flex items-center gap-3">
-                  <span className="tabular font-bold text-emerald-700">{fmt(p.amountPaise)}</span>
+                  <span className="tabular font-bold text-lime-700">{fmt(p.amountPaise)}</span>
                   <button
                     aria-label="Remove payment"
                     className="rounded-lg p-1.5 text-muted hover:bg-red-50 hover:text-red-600 transition-colors"
@@ -181,14 +181,14 @@ export function CheckoutDialog({
                     className={cn(
                       "flex min-h-20 flex-col items-center justify-center gap-1.5 rounded-2xl border text-sm font-semibold transition-all duration-150 ft-press",
                       isChosen
-                        ? "border-emerald-600 bg-emerald-50 text-emerald-950 shadow-xs ring-2 ring-emerald-500/30"
+                        ? "border-lime-600 bg-lime-50 text-lime-950 shadow-xs ring-2 ring-lime-500/30"
                         : "border-line bg-surface text-ink hover:border-brand-300 hover:bg-canvas/60",
                     )}
                   >
                     <div
                       className={cn(
                         "grid size-9 place-items-center rounded-xl transition-colors",
-                        isChosen ? "bg-emerald-600 text-white" : "bg-canvas text-muted",
+                        isChosen ? "bg-[#151515] text-white" : "bg-canvas text-muted",
                       )}
                     >
                       <Icon className="size-5" aria-hidden />
@@ -241,9 +241,9 @@ export function CheckoutDialog({
                     orderNumber={orderNumber}
                   />
                 ) : (
-                  <div className="rounded-xl border border-dashed border-emerald-300 bg-emerald-50/60 p-4 text-xs text-emerald-950 space-y-2">
-                    <div className="flex items-center gap-2 font-bold text-emerald-900 text-sm">
-                      <Smartphone className="size-4 text-emerald-700" />
+                  <div className="rounded-xl border border-dashed border-lime-300 bg-lime-50/60 p-4 text-xs text-lime-950 space-y-2">
+                    <div className="flex items-center gap-2 font-bold text-lime-900 text-sm">
+                      <Smartphone className="size-4 text-lime-700" />
                       <span>Direct UPI QR Not Configured</span>
                     </div>
                     <p className="text-muted text-xs leading-relaxed">

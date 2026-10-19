@@ -40,7 +40,7 @@ function Change({ now, prev }: { now: number; prev: number }) {
   const Icon = up ? ArrowUpRight : ArrowDownRight;
   return (
     <span className="text-muted">
-      <span className={cn("inline-flex items-center font-semibold", up ? "text-emerald-600" : "text-rose-600")}>
+      <span className={cn("inline-flex items-center font-semibold", up ? "text-lime-700" : "text-rose-600")}>
         <Icon className="size-3.5" aria-hidden />
         {Math.abs(pct).toFixed(1)}%
       </span>
@@ -53,7 +53,7 @@ function KpiCard({ label, icon: Icon, now, prev, format }: { label: string; icon
   const shown = useCountUp(now);
   return (
     <div className="pos-card pos-kpi flex items-start gap-3 p-3.5 sm:p-4">
-      <span className="pos-kpi-icon grid size-9 sm:size-11 shrink-0 place-items-center rounded-full bg-brand-500 text-white shadow-md shadow-brand-500/30">
+      <span className="pos-kpi-icon grid size-9 sm:size-11 shrink-0 place-items-center rounded-full bg-lime-200 text-[#151515] shadow-[0_0_0_6px_rgba(217,249,157,0.35)]">
         <Icon className="size-5" aria-hidden />
       </span>
       <div className="min-w-0">
