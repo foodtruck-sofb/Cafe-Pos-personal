@@ -15,14 +15,15 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const push = useCallback((t: Omit<Toast, "id">) => {
     const id = Date.now() + Math.random();
-    setToasts((prev) => [...prev, { ...t, id }]);
+    // Newest three only, so a burst of toasts never builds a wall over the page.
+    setToasts((prev) => [...prev, { ...t, id }].slice(-3));
     setTimeout(() => setToasts((prev) => prev.filter((x) => x.id !== id)), t.tone === "error" ? 7000 : 3800);
   }, []);
 
   return (
     <ToastCtx.Provider value={push}>
       {children}
-      <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-4 z-[100] flex flex-col items-center gap-2.5 px-4 sm:items-end sm:pr-6">
+      <div aria-live="polite" className="pointer-events-none fixed inset-x-0 top-[calc(0.75rem+env(safe-area-inset-top,0px))] z-[100] flex flex-col items-center gap-2 px-4 sm:items-end sm:pr-6">
         {toasts.map((t) => (
           <div
             key={t.id}

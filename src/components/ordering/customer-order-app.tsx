@@ -11,7 +11,6 @@ import { UpiQrCard, type DirectUpiDetails } from "@/components/pos/upi-qr-card";
 import { ProductCard } from "@/components/ui/product-card";
 import { CartRow } from "@/components/ui/cart-row";
 import { EmptyState } from "@/components/ui/empty-state";
-import { useToast } from "@/components/ui/client";
 import { IngredientMascot, ConfettiBurst } from "@/components/kiosk/mascots";
 import { KioskWelcomeScene } from "@/components/kiosk/welcome-scene";
 import { KioskMenu } from "@/components/kiosk/kiosk-menu";
@@ -69,7 +68,6 @@ export function CustomerOrderApp({
   placeOrder: (input: PlaceOrderInput) => Promise<PlaceOrderResult>;
   onDone?: (token: string) => void;
 }) {
-  const toast = useToast();
   const [step, setStep] = useState<Step>(mode === "kiosk" ? "welcome" : "menu");
   const [cart, setCart] = useState<CartLine[]>([]);
   // Keys currently playing the exit animation before unmount.
@@ -88,6 +86,8 @@ export function CustomerOrderApp({
   const [orderKey, setOrderKey] = useState(() => crypto.randomUUID());
   // Brief add-to-cart confirmation burst on the touched product card.
   const [burstProductId, setBurstProductId] = useState<string | null>(null);
+  // Screen-reader confirmation for adds (visual feedback is the card burst + cart count, not a toast).
+  const [addedAnnouncement, setAddedAnnouncement] = useState("");
   const [confetti, setConfetti] = useState(false);
   const lastActivity = useRef(0);
   // Kiosk only: category chosen on the welcome screen, and the chef who reacts to adds / placed orders.
@@ -161,7 +161,7 @@ export function CustomerOrderApp({
     setBurstProductId(line.productId);
     setTimeout(() => setBurstProductId(null), 600);
     chefRef.current?.cheer(line.quantity > 1 ? `${line.quantity}× yum!` : "Yum!");
-    toast({ tone: "success", message: `${line.quantity}× ${line.name} added` });
+    setAddedAnnouncement(`${line.quantity}× ${line.name} added`);
   };
 
   const tap = (p: MenuProduct) => {
@@ -225,6 +225,7 @@ export function CustomerOrderApp({
 
   return (
     <div className={cn("flex min-h-dvh flex-col bg-canvas selection:bg-brand-100", big && "text-lg", contrast && "bg-white contrast-125")}>
+      <span className="sr-only" role="status" aria-live="polite">{addedAnnouncement}</span>
       {/* Header */}
       <header className="sticky top-0 z-40 flex items-center justify-between border-b border-brand-900/30 bg-gradient-to-r from-brand-950 via-brand-900 to-brand-950 px-4 py-3 text-white shadow-lg ft-slide-down">
         <div className="flex items-center gap-3">

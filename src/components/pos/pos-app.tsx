@@ -82,6 +82,8 @@ export function PosApp({
   const [done, setDone] = useState<Done | null>(null);
   const [panel, setPanel] = useState<null | "held" | "recent" | "customer" | "queue">(null);
   const [burstProductId, setBurstProductId] = useState<string | null>(null);
+  // Screen-reader confirmation for adds (visual feedback is the card burst + cart count, not a toast).
+  const [addedAnnouncement, setAddedAnnouncement] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
   const fmt = useCallback((p: number) => formatMoney(p, menu.currency, menu.locale), [menu.currency, menu.locale]);
   const channel = channels.find((c) => c.id === channelId);
@@ -196,7 +198,7 @@ export function PosApp({
     });
     setBurstProductId(line.productId);
     setTimeout(() => setBurstProductId(null), 600);
-    toast({ tone: "success", message: `${line.quantity}× ${line.name} added` });
+    setAddedAnnouncement(`${line.quantity}× ${line.name} added`);
   };
   const quickAdd = (p: MenuProduct) => {
     if (!p.available) return;
@@ -327,6 +329,7 @@ export function PosApp({
 
   return (
     <div className="theme-vault flex h-dvh w-full overflow-hidden ft-fade-in">
+      <span className="sr-only" role="status" aria-live="polite">{addedAnnouncement}</span>
       <PosSidebar permissions={permissions} userName={userName} />
 
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
