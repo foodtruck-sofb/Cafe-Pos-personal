@@ -8,6 +8,8 @@ import { setItemPrepStatus, transitionOrder } from "@/server/services/orders/lif
 import { toActionError, type ActionResult } from "@/server/actions/safe-action";
 import type { KitchenTicket } from "@/server/services/kitchen";
 import { AppError } from "@/server/errors";
+import { listAvailability, setProductAvailability } from "@/server/services/catalog";
+import { revalidatePath } from "next/cache";
 
 async function kitchenActor() {
   const actor = await getDeviceOrUser("kds", "kitchen.operate");
@@ -33,6 +35,29 @@ export async function bumpOrderAction(input: z.input<typeof Bump>): Promise<Acti
     const actor = await kitchenActor();
     const p = Bump.parse(input);
     await transitionOrder(db, actor, p.orderId, p.to);
+    return { ok: true, data: null };
+  } catch (err) {
+    return toActionError(err);
+  }
+}
+
+export type KitchenMenuItem = Awaited<ReturnType<typeof listAvailability>>[number];
+
+export async function kitchenMenuAction(): Promise<ActionResult<KitchenMenuItem[]>> {
+  try {
+    const actor = await kitchenActor();
+    return { ok: true, data: await listAvailability(db, actor.businessId) };
+  } catch (err) {
+    return toActionError(err);
+  }
+}
+
+export async function kitchenAvailabilityAction(input: { productId: string; isAvailable: boolean }): Promise<ActionResult<null>> {
+  try {
+    const actor = await kitchenActor();
+    const p = z.object({ productId: z.uuid(), isAvailable: z.boolean() }).parse(input);
+    await setProductAvailability(db, actor, p.productId, p.isAvailable, "Sold out");
+    revalidatePath("/menu");
     return { ok: true, data: null };
   } catch (err) {
     return toActionError(err);

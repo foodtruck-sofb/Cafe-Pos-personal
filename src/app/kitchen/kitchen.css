@@ -1,0 +1,31 @@
+/* Kitchen display motion. Imported only by the KDS; every class is kds- prefixed.
+   In the components layer so Tailwind utilities still win. */
+@layer components {
+  @keyframes kds-arrive-kf {
+    from { opacity: 0; transform: translate3d(0, -10px, 0) scale(0.98); }
+    to { opacity: 1; transform: none; }
+  }
+  /* A new ticket slides in once, then keeps a lime outline while it's still "new". */
+  .kds-arrive {
+    animation: kds-arrive-kf 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    box-shadow: 0 0 0 3px #bef264, 0 10px 30px -12px rgba(12, 50, 35, 0.35);
+  }
+
+  @keyframes kds-moved-kf {
+    0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.6); }
+    100% { box-shadow: 0 0 0 14px rgba(16, 185, 129, 0); }
+  }
+  /* Confirms a status change landed (card just arrived in this column). */
+  .kds-moved { animation: kds-arrive-kf 360ms cubic-bezier(0.16, 1, 0.3, 1) both, kds-moved-kf 900ms ease-out 120ms; }
+
+  @keyframes kds-late-kf {
+    0%, 100% { box-shadow: 0 0 0 2px rgba(225, 29, 72, 0.9); }
+    50% { box-shadow: 0 0 0 5px rgba(225, 29, 72, 0.35); }
+  }
+  /* Gentle, slow emphasis for overdue tickets (text label + icon carry the meaning too). */
+  .kds-late { animation: kds-late-kf 2.4s ease-in-out infinite; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kds-arrive, .kds-moved, .kds-late { animation: none !important; }
+}

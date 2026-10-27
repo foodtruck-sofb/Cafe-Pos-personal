@@ -2,9 +2,9 @@ import { and, count, eq, inArray, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Db, DbOrTx } from "../db/create";
 import * as s from "../db/schema";
-import { actorUserId, assertCan, type Actor } from "../actor";
+import { actorUserId, assertCan, can, type Actor } from "../actor";
 import { audit } from "../audit";
-import { conflict, invalid, isUniqueViolation, notFound } from "../errors";
+import { conflict, forbidden, invalid, isUniqueViolation, notFound } from "../errors";
 
 const money = z.number().int().min(0).max(10_000_000);
 
@@ -213,8 +213,31 @@ export async function saveProduct(db: Db, actor: Actor, raw: ProductInput) {
   }
 }
 
+/** Who may mark items sold out / back on: menu managers, kitchen staff, and paired kitchen displays. */
+export function canToggleAvailability(actor: Actor): boolean {
+  if (actor.kind === "device") return actor.deviceType === "kds";
+  return can(actor, "menu.manage") || can(actor, "kitchen.operate");
+}
+
+/** Active menu items with their on/off state, for the kitchen's sold-out panel. */
+export async function listAvailability(db: DbOrTx, businessId: string) {
+  return db
+    .select({
+      id: s.products.id,
+      name: s.products.name,
+      isAvailable: s.products.isAvailable,
+      unavailableReason: s.products.unavailableReason,
+      category: s.categories.name,
+      station: s.categories.kdsStation,
+    })
+    .from(s.products)
+    .leftJoin(s.categories, eq(s.categories.id, s.products.categoryId))
+    .where(and(eq(s.products.businessId, businessId), eq(s.products.status, "active")))
+    .orderBy(s.categories.sortOrder, s.categories.name, s.products.sortOrder, s.products.name);
+}
+
 export async function setProductAvailability(db: Db, actor: Actor, productId: string, isAvailable: boolean, reason?: string) {
-  assertCan(actor, "menu.manage");
+  if (!canToggleAvailability(actor)) throw forbidden();
   return db.transaction(async (tx) => {
     const [row] = await tx
       .update(s.products)
