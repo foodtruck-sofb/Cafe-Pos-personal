@@ -2,16 +2,18 @@ import { createDb, resolveTarget } from "../src/server/db/create";
 import { runMigrations } from "../src/server/db/migrate";
 import { bootstrapBusiness, hasAnyUser } from "../src/server/services/setup";
 import * as s from "../src/server/db/schema";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { openCashSession } from "../src/server/services/cash";
 import { createOrder } from "../src/server/services/orders/create";
 import { recordPayment } from "../src/server/services/payments";
 import { transitionOrder } from "../src/server/services/orders/lifecycle";
 import { loadPermissions } from "../src/server/auth/sessions";
 import type { UserActor } from "../src/server/actor";
+import { assertDemoSeedAllowed } from "./demo-guard";
 
 async function main() {
   const target = resolveTarget();
+  assertDemoSeedAllowed(target);
   console.log(`Setting up local dev database at ${target.kind === "postgres" ? target.url : target.dataDir}…`);
   const db = createDb(target);
   await runMigrations(db, target);
@@ -55,7 +57,10 @@ async function main() {
 
   console.log("Activating products with menu prices…");
   const products = await db.select().from(s.products).where(eq(s.products.businessId, businessId));
-  const variants = await db.select().from(s.productVariants);
+  // Only this business's variants, never another tenant's.
+  const variants = products.length
+    ? await db.select().from(s.productVariants).where(inArray(s.productVariants.productId, products.map((p) => p.id)))
+    : [];
 
   // Set prices for variants and make products available
   const samplePrices = [14000, 16000, 18000, 22000, 24000, 26000, 19000, 28000, 15000, 20000];
@@ -63,7 +68,7 @@ async function main() {
   for (const v of variants) {
     const price = samplePrices[priceIdx % samplePrices.length];
     priceIdx++;
-    await db.update(s.productVariants).set({ basePricePaise: price }).where(eq(s.productVariants.id, v.id));
+    await db.update(s.productVariants).set({ basePricePaise: price, priceIsDemo: true }).where(eq(s.productVariants.id, v.id));
   }
 
   for (const p of products) {
@@ -106,6 +111,7 @@ async function main() {
         },
         { source: "pos" },
       );
+      await db.update(s.orders).set({ isDemo: true }).where(eq(s.orders.id, ord1.id));
       await recordPayment(db, owner, {
         orderId: ord1.id,
         method: "cash",
@@ -133,6 +139,7 @@ async function main() {
           },
           { source: "kiosk" },
         );
+        await db.update(s.orders).set({ isDemo: true }).where(eq(s.orders.id, ord2.id));
         await recordPayment(db, owner, {
           orderId: ord2.id,
           method: "upi",

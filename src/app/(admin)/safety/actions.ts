@@ -6,7 +6,7 @@ import { action } from "@/server/actions/safe-action";
 import {
   ChecklistTemplateInput,
   completeChecklistRun,
-  getChecklistRun,
+  getChecklistRunForActor,
   recordChecklistResponse,
   saveChecklistTemplate,
   startChecklistRun,
@@ -62,6 +62,6 @@ export const completeRunAction = action(
 export async function getRunDetailsAction(runId: string) {
   const { getActor } = await import("@/server/auth/context");
   const actor = await getActor();
-  if (!actor) return null;
-  return getChecklistRun(db, actor.businessId, runId);
+  if (!actor || !z.uuid().safeParse(runId).success) return null;
+  return getChecklistRunForActor(db, actor, runId);
 }

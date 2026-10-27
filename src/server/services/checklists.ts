@@ -2,9 +2,9 @@ import { and, asc, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import type { Db, DbOrTx } from "../db/create";
 import * as s from "../db/schema";
-import { actorUserId, assertCan, type Actor } from "../actor";
+import { actorUserId, assertCan, can, type Actor } from "../actor";
 import { audit } from "../audit";
-import { invalid, notFound } from "../errors";
+import { forbidden, invalid, notFound } from "../errors";
 
 /* ---------------- Checklist Templates & Items ---------------- */
 
@@ -153,6 +153,12 @@ export async function listChecklistRuns(
     )
     .orderBy(desc(s.checklistRuns.createdAt))
     .limit(100);
+}
+
+/** Checklist run detail for a signed-in actor; requires checklists.operate or checklists.manage. */
+export async function getChecklistRunForActor(db: DbOrTx, actor: Actor, runId: string) {
+  if (!can(actor, "checklists.operate") && !can(actor, "checklists.manage")) throw forbidden();
+  return getChecklistRun(db, actor.businessId, runId);
 }
 
 export async function getChecklistRun(db: DbOrTx, businessId: string, runId: string) {

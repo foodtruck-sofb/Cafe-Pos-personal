@@ -2,16 +2,18 @@ import { createDb, resolveTarget } from "../src/server/db/create";
 import { runMigrations } from "../src/server/db/migrate";
 import { bootstrapBusiness, hasAnyUser } from "../src/server/services/setup";
 import * as s from "../src/server/db/schema";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { openCashSession } from "../src/server/services/cash";
 import { createOrder } from "../src/server/services/orders/create";
 import { recordPayment } from "../src/server/services/payments";
 import { transitionOrder } from "../src/server/services/orders/lifecycle";
 import { loadPermissions } from "../src/server/auth/sessions";
 import type { UserActor } from "../src/server/actor";
+import { assertDemoSeedAllowed } from "./demo-guard";
 
 async function main() {
   const target = resolveTarget();
+  assertDemoSeedAllowed(target);
   console.log(`[demo-data] Connecting to database: ${target.kind === "postgres" ? "PostgreSQL (DATABASE_URL)" : `PGlite at ${target.dataDir}`}...`);
   const db = createDb(target);
   await runMigrations(db, target);
@@ -55,7 +57,10 @@ async function main() {
 
   console.log("[demo-data] Setting up active channel pricing for catalog items...");
   const products = await db.select().from(s.products).where(eq(s.products.businessId, businessId));
-  const variants = await db.select().from(s.productVariants);
+  // Only this business's variants, never another tenant's.
+  const variants = products.length
+    ? await db.select().from(s.productVariants).where(inArray(s.productVariants.productId, products.map((p) => p.id)))
+    : [];
 
   const samplePrices = [12000, 15000, 18000, 22000, 25000, 28000, 16000, 19000, 24000, 30000];
   let priceIdx = 0;
@@ -106,6 +111,7 @@ async function main() {
         },
         { source: "pos" },
       );
+      await db.update(s.orders).set({ isDemo: true }).where(eq(s.orders.id, ord1.id));
       await recordPayment(db, owner, {
         orderId: ord1.id,
         method: "cash",
@@ -133,6 +139,7 @@ async function main() {
           },
           { source: "kiosk" },
         );
+        await db.update(s.orders).set({ isDemo: true }).where(eq(s.orders.id, ord2.id));
         await recordPayment(db, owner, {
           orderId: ord2.id,
           method: "upi",
@@ -160,6 +167,7 @@ async function main() {
           },
           { source: "qr" },
         );
+        await db.update(s.orders).set({ isDemo: true }).where(eq(s.orders.id, ord3.id));
         await recordPayment(db, owner, {
           orderId: ord3.id,
           method: "upi",

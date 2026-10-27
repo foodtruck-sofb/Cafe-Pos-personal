@@ -4,10 +4,10 @@ import * as s from "@/server/db/schema";
 import type { Db } from "@/server/db/create";
 import type { UserActor } from "@/server/actor";
 import { freshDb, setupBusiness } from "../helpers/db";
-import { saveRole, saveUser } from "@/server/services/users";
+import { issueResetLink, saveRole, saveUser } from "@/server/services/users";
 import { createSession, loadPermissions, validateSessionToken } from "@/server/auth/sessions";
 import { beginMfaSetup, changePassword, confirmMfa } from "@/server/services/account";
-import { login } from "@/server/services/auth";
+import { completeMfa, login } from "@/server/services/auth";
 import { totp } from "@/server/auth/totp";
 
 let db: Db;
@@ -37,6 +37,15 @@ describe("privilege escalation guards", () => {
     await expect(saveUser(db, owner, { name: "Weak", email: "weak@example.test", roleIds: [roles["Cashier"]], password: "short" })).rejects.toThrow(/at least 10/);
   });
 
+  it("GF-03: non-owners can only issue reset links for users with no extra permissions", async () => {
+    const admin = await saveUser(db, owner, { name: "Ada Admin", email: "ada@example.test", roleIds: [roles["Administrator"]], password: "admin-pass-12345" });
+    const [cal] = await db.select().from(s.users).where(eq(s.users.email, "cal@example.test"));
+    await expect(issueResetLink(db, manager, admin.id!)).rejects.toThrow(/permissions you don't/);
+    await expect(issueResetLink(db, manager, owner.userId)).rejects.toThrow(/Only the owner/);
+    expect((await issueResetLink(db, manager, cal.id)).link).toContain("token");
+    expect((await issueResetLink(db, owner, admin.id!)).link).toBeTruthy();
+  });
+
   it("suspending a user ends their sessions", async () => {
     const [cal] = await db.select().from(s.users).where(eq(s.users.email, "cal@example.test"));
     const { token } = await createSession(db, cal.id, { mfaPending: false });
@@ -62,5 +71,15 @@ describe("account security", () => {
     await confirmMfa(db, me, totp(secret));
     const res = await login(db, { email: "mona@example.test", password: "new-manager-pass-99", ip: "9.9.9.9", userAgent: null });
     expect(res.mfaPending).toBe(true);
+  });
+
+  it("GF-04: MFA guesses are limited per user, not reset by a fresh password login", async () => {
+    for (let i = 0; i < 10; i++) {
+      // Each guess on a brand-new session, as an attacker who knows the password would do.
+      const { sessionId } = await createSession(db, manager.userId, { mfaPending: true });
+      await expect(completeMfa(db, { sessionId, userId: manager.userId, code: "000000", ip: null })).rejects.toThrow(/not valid/);
+    }
+    const { sessionId } = await createSession(db, manager.userId, { mfaPending: true });
+    await expect(completeMfa(db, { sessionId, userId: manager.userId, code: "000000", ip: null })).rejects.toThrow(/Too many incorrect codes/);
   });
 });

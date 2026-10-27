@@ -46,11 +46,14 @@ export async function login(db: Db, input: { email: string; password: string; ip
 
 export async function completeMfa(db: Db, input: { sessionId: string; userId: string; code: string; ip: string | null }) {
   await enforceRateLimit(db, `mfa:${input.sessionId}`, 6, 10 * 60);
+  // Per-user too: a new password login gives a new session, so a session-only limit can be reset at will.
+  await enforceRateLimit(db, `mfa:user:${input.userId}`, 10, 15 * 60, "Too many incorrect codes for this account. Try again in 15 minutes.");
   const [user] = await db.select().from(s.users).where(eq(s.users.id, input.userId)).limit(1);
   if (!user?.mfaSecret || !verifyTotp(decryptSecret(user.mfaSecret), input.code)) {
     await logAuthEvent(db, user?.businessId ?? null, "auth.mfa_failed", input.userId, user?.name ?? null, input.ip);
     throw invalid("That code is not valid. Check your authenticator app and try again.");
   }
+  await clearRateLimit(db, `mfa:user:${input.userId}`);
   await db.update(s.sessions).set({ mfaPending: false }).where(eq(s.sessions.id, input.sessionId));
   await logAuthEvent(db, user.businessId, "auth.login", user.id, user.name, input.ip, "After MFA");
 }

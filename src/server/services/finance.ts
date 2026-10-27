@@ -2,7 +2,7 @@ import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Db, DbOrTx } from "../db/create";
 import * as s from "../db/schema";
-import { actorUserId, assertCan, type Actor } from "../actor";
+import { actorUserId, assertCan, can, type Actor } from "../actor";
 import { audit } from "../audit";
 import { notFound } from "../errors";
 
@@ -30,7 +30,12 @@ export async function saveExpenseCategory(db: Db, actor: Actor, raw: z.input<typ
   return db.transaction(async (tx) => {
     let id = input.id;
     if (id) {
-      await tx.update(s.expenseCategories).set(input).where(eq(s.expenseCategories.id, id));
+      const updated = await tx
+        .update(s.expenseCategories)
+        .set(input)
+        .where(and(eq(s.expenseCategories.id, id), eq(s.expenseCategories.businessId, actor.businessId)))
+        .returning({ id: s.expenseCategories.id });
+      if (!updated.length) throw notFound("Expense category");
     } else {
       const [row] = await tx.insert(s.expenseCategories).values({ ...input, businessId: actor.businessId }).returning({ id: s.expenseCategories.id });
       id = row.id;
@@ -105,6 +110,12 @@ export async function saveExpense(db: Db, actor: Actor, raw: z.input<typeof Expe
   const input = ExpenseInput.parse(raw);
 
   return db.transaction(async (tx) => {
+    const [category] = await tx
+      .select({ id: s.expenseCategories.id })
+      .from(s.expenseCategories)
+      .where(and(eq(s.expenseCategories.id, input.categoryId), eq(s.expenseCategories.businessId, actor.businessId)));
+    if (!category) throw notFound("Expense category");
+
     const values = {
       categoryId: input.categoryId,
       expenseDate: input.expenseDate,
@@ -119,17 +130,27 @@ export async function saveExpense(db: Db, actor: Actor, raw: z.input<typeof Expe
       isReimbursable: input.isReimbursable,
     };
 
+    // Only approvers may self-approve; anyone else's new or edited expense goes back for approval.
+    const approval = can(actor, "expenses.approve")
+      ? ({ status: "approved", approvedBy: actorUserId(actor) } as const)
+      : ({ status: "submitted", approvedBy: null } as const);
+
     let id = input.id;
     if (id) {
-      await tx.update(s.expenses).set(values).where(eq(s.expenses.id, id));
+      const updated = await tx
+        .update(s.expenses)
+        .set({ ...values, ...approval })
+        .where(and(eq(s.expenses.id, id), eq(s.expenses.businessId, actor.businessId)))
+        .returning({ id: s.expenses.id });
+      if (!updated.length) throw notFound("Expense");
       await audit(tx, actor, { action: "expense.updated", entityType: "expense", entityId: id, summary: input.description });
     } else {
       const [row] = await tx
         .insert(s.expenses)
         .values({
           ...values,
+          ...approval,
           businessId: actor.businessId,
-          status: "approved",
           submittedBy: actorUserId(actor),
         })
         .returning({ id: s.expenses.id });

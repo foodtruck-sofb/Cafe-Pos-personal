@@ -4,8 +4,8 @@ import type { Db } from "../db/create";
 import * as s from "../db/schema";
 import { assertCan, type Actor } from "../actor";
 import { forbidden } from "../errors";
-import { revokeAllSessions } from "../auth/sessions";
-import { validatePassword } from "./auth";
+import { loadPermissions, revokeAllSessions } from "../auth/sessions";
+import { issueAuthToken, validatePassword } from "./auth";
 import { audit } from "../audit";
 import { hashPassword } from "../crypto";
 import { conflict, invalid, notFound } from "../errors";
@@ -65,6 +65,28 @@ async function assertCanGrantRoles(tx: Parameters<Parameters<Db["transaction"]>[
   const perms = await tx.selectDistinct({ p: s.rolePermissions.permission }).from(s.rolePermissions).where(inArray(s.rolePermissions.roleId, roleIds));
   const missing = perms.map((x) => x.p).filter((p) => !actor.permissions.has(p as Permission));
   if (missing.length) throw forbidden(`You can only assign roles whose permissions you already have (missing: ${missing.slice(0, 3).join(", ")}${missing.length > 3 ? "…" : ""}).`);
+}
+
+/**
+ * Single-use 24 h password reset link (for installs without email). A reset link is a takeover of
+ * that account, so a non-owner may only issue one for a user whose permissions they already hold.
+ */
+export async function issueResetLink(db: Db, actor: Actor, userId: string) {
+  assertCan(actor, "users.manage");
+  return db.transaction(async (tx) => {
+    const [u] = await tx.select().from(s.users).where(and(eq(s.users.id, userId), eq(s.users.businessId, actor.businessId)));
+    if (!u) throw notFound("User");
+    if (actor.kind === "user" && !actor.isOwner) {
+      if (u.isOwner) throw forbidden("Only the owner can reset the owner account.");
+      const target = await loadPermissions(tx, u.id, false);
+      if ([...target].some((p) => !actor.permissions.has(p))) {
+        throw forbidden("This user has permissions you don't. Ask the owner to issue their reset link.");
+      }
+    }
+    const { link } = await issueAuthToken(tx, u.id, "password_reset", 24 * 60);
+    await audit(tx, actor, { action: "auth.reset_link_issued", entityType: "user", entityId: u.id, summary: u.email });
+    return { link };
+  });
 }
 
 export async function saveUser(db: Db, actor: Actor, raw: z.input<typeof SaveUserInput>) {

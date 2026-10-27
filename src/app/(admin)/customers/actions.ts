@@ -6,7 +6,7 @@ import { action } from "@/server/actions/safe-action";
 import {
   adjustCustomerPoints,
   CustomerInput,
-  getCustomer,
+  getCustomerForActor,
   saveCustomer,
   unsubscribeCustomer,
   anonymizeCustomer,
@@ -33,8 +33,8 @@ export const adjustCustomerPointsAction = action(
 export async function getCustomerDetailsAction(customerId: string) {
   const { getActor } = await import("@/server/auth/context");
   const actor = await getActor();
-  if (!actor) return null;
-  return getCustomer(db, actor.businessId, customerId);
+  if (!actor || !z.uuid().safeParse(customerId).success) return null;
+  return getCustomerForActor(db, actor, customerId);
 }
 
 export const unsubscribeCustomerAction = action({ schema: z.object({ customerId: z.uuid() }), permission: "customers.manage", revalidate: ["/customers"] }, async (i, actor) => {

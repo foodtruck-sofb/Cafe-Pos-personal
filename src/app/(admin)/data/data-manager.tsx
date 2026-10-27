@@ -185,7 +185,7 @@ Bakers Pride Breads,Sunita Rao,+91 99887 76655,sales@bakerspride.com,29XYZAB7890
     <div className="space-y-6">
       {purgeSuccess ? (
         <Notice tone="green" title="Demo Data Cleared Successfully">
-          Purged {purgeSuccess.deletedOrders} test orders, cash sessions, stock movements, and test logs. All product catalog items and configurations remain intact.
+          Purged {purgeSuccess.deletedOrders} demo orders and demo expenses. Real orders, payments, cash sessions and stock history were kept.
         </Notice>
       ) : null}
 
@@ -455,19 +455,19 @@ Bakers Pride Breads,Sunita Rao,+91 99887 76655,sales@bakerspride.com,29XYZAB7890
       <Card className="border-rose-200">
         <CardHeader
           title="Danger Zone: Purge Test & Demo Transactions"
-          description="Prepare for live operations by permanently deleting simulated orders, fake cash drawer sessions, and test stock movements."
+          description="Prepare for live operations by permanently deleting orders and expenses marked as demo data."
         />
         <CardBody className="p-6">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="max-w-2xl text-sm text-slate-700">
               <p>
-                When you are ready to open your food truck for real customers, purge all simulated demo orders,
-                reconciliations, and test transactions.
+                When you are ready to open your food truck for real customers, purge the sample orders and expenses
+                created by the demo data seeder.
               </p>
               <p className="mt-1 text-xs text-slate-500">
-                <strong>What gets removed:</strong> Orders, payments, cash drawer audit logs, stock ledger entries, and test notifications.
+                <strong>What gets removed:</strong> Demo-flagged orders (with their payments, stock usage, coupon and loyalty entries) and demo expenses.
                 <br />
-                <strong>What remains intact:</strong> Your entire menu, ingredient recipes, prices, supplier contacts, and staff logins.
+                <strong>What remains intact:</strong> Every real order, payment, cash session, stock and purchasing record, plus your menu, recipes, prices, suppliers and staff logins.
               </p>
             </div>
             <Button

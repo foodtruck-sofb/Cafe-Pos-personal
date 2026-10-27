@@ -71,78 +71,42 @@ describe("Phase 2 Data Management: Demo Data Purge Service & Safeguards", () => 
     await expect(purgeDemoData(db, staffUser)).rejects.toThrow(/Unauthorized/);
   });
 
-  it("successfully purges demo transactions without SQL errors and preserves master catalog", async () => {
-    // 1. Seed disposable test data: open shift, create order, record payment
-    const [truck] = await db
-      .select()
-      .from(s.trucks)
-      .where(eq(s.trucks.businessId, owner.businessId))
-      .limit(1);
+  it("removes only demo orders and expenses, keeping real orders, payments and cash sessions", async () => {
+    const [truck] = await db.select().from(s.trucks).where(eq(s.trucks.businessId, owner.businessId)).limit(1);
+    await openCashSession(db, owner, { truckId: truck.id, openingFloatPaise: 100000 });
 
-    await openCashSession(db, owner, {
-      truckId: truck.id,
-      openingFloatPaise: 100000,
-    });
+    const sell = async (tag: string) => {
+      const order = await createOrder(
+        db,
+        owner,
+        { idempotencyKey: `purge-${tag}-${Date.now()}`, channelId: posChannelId, items: [{ variantId, quantity: 2 }], customer: { name: `Purge ${tag}` } },
+        { source: "pos" },
+      );
+      await recordPayment(db, owner, { orderId: order.id, method: "cash", amountPaise: order.totalPaise, idempotencyKey: `purge-pay-${tag}-${Date.now()}` });
+      return order;
+    };
+    const real = await sell("real");
+    const demo = await sell("demo");
+    await db.update(s.orders).set({ isDemo: true }).where(eq(s.orders.id, demo.id));
 
-    const order = await createOrder(
-      db,
-      owner,
-      {
-        idempotencyKey: `purge-test-order-${Date.now()}`,
-        channelId: posChannelId,
-        items: [{ variantId, quantity: 2 }],
-        customer: { name: "Test Purge Customer" },
-      },
-      { source: "pos" },
-    );
+    const [category] = await db.insert(s.expenseCategories).values({ businessId: owner.businessId, name: "Purge test" }).returning();
+    const expense = { businessId: owner.businessId, categoryId: category.id, expenseDate: "2026-01-01", amountPaise: 5000 };
+    const [realExpense] = await db.insert(s.expenses).values({ ...expense, description: "Real rent" }).returning();
+    await db.insert(s.expenses).values({ ...expense, description: "Demo gas", isDemo: true });
 
-    await recordPayment(db, owner, {
-      orderId: order.id,
-      method: "cash",
-      amountPaise: order.totalPaise,
-      idempotencyKey: `purge-test-pay-${Date.now()}`,
-    });
-
-    // Verify orders and cash sessions exist
-    const preOrders = await db
-      .select()
-      .from(s.orders)
-      .where(eq(s.orders.businessId, owner.businessId));
-    expect(preOrders.length).toBeGreaterThan(0);
-
-    const preSessions = await db
-      .select()
-      .from(s.cashSessions)
-      .where(eq(s.cashSessions.businessId, owner.businessId));
-    expect(preSessions.length).toBeGreaterThan(0);
-
-    // 2. Execute purgeDemoData as owner
     const result = await purgeDemoData(db, owner);
-    expect(result.deletedOrders).toBeGreaterThan(0);
+    expect(result).toEqual({ deletedOrders: 1, deletedPayments: 1, deletedExpenses: 1 });
 
-    // 3. Verify transactions are deleted
-    const postOrders = await db
-      .select()
-      .from(s.orders)
-      .where(eq(s.orders.businessId, owner.businessId));
-    expect(postOrders.length).toBe(0);
+    const orders = await db.select({ id: s.orders.id }).from(s.orders).where(eq(s.orders.businessId, owner.businessId));
+    expect(orders.map((o) => o.id)).toEqual([real.id]);
+    const payments = await db.select({ orderId: s.payments.orderId }).from(s.payments).where(eq(s.payments.businessId, owner.businessId));
+    expect(payments.map((p) => p.orderId)).toEqual([real.id]);
+    const expenses = await db.select({ id: s.expenses.id }).from(s.expenses).where(eq(s.expenses.businessId, owner.businessId));
+    expect(expenses.map((e) => e.id)).toEqual([realExpense.id]);
+    const sessions = await db.select().from(s.cashSessions).where(eq(s.cashSessions.businessId, owner.businessId));
+    expect(sessions.length).toBe(1);
 
-    const postPayments = await db
-      .select()
-      .from(s.payments)
-      .where(eq(s.payments.businessId, owner.businessId));
-    expect(postPayments.length).toBe(0);
-
-    const postSessions = await db
-      .select()
-      .from(s.cashSessions)
-      .where(eq(s.cashSessions.businessId, owner.businessId));
-    expect(postSessions.length).toBe(0);
-
-    const postMovements = await db.select().from(s.cashMovements);
-    expect(postMovements.length).toBe(0);
-
-    // 4. Verify catalog and business core are preserved
+    // Catalog and business core are preserved
     const business = await db
       .select()
       .from(s.businesses)

@@ -6,11 +6,12 @@ import { db } from "../db/client";
 import { AppError, forbidden } from "../errors";
 import type { UserActor } from "../actor";
 import type { Permission } from "./permissions";
+import { clientIp } from "./client-ip";
 import { SESSION_COOKIE, SESSION_ABSOLUTE_MS, validateSessionToken, type SessionUser } from "./sessions";
 
 export async function requestIp(): Promise<string | null> {
   const h = await headers();
-  return h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || null;
+  return clientIp((name) => h.get(name));
 }
 
 /** Per-request cached session lookup. */

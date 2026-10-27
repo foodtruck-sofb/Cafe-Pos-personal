@@ -149,6 +149,12 @@ export async function listCustomers(
   });
 }
 
+/** Customer profile (contact details, history) for a signed-in actor; requires customers.view. */
+export async function getCustomerForActor(db: DbOrTx, actor: Actor, customerId: string) {
+  assertCan(actor, "customers.view");
+  return getCustomer(db, actor.businessId, customerId);
+}
+
 export async function getCustomer(db: DbOrTx, businessId: string, customerId: string) {
   const [customer] = await db
     .select()

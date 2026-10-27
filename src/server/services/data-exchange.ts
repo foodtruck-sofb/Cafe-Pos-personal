@@ -595,157 +595,103 @@ export async function exportAllBusinessData(db: DbOrTx, businessId: string): Pro
  * PURGE DEMO DATA
  * ===================================================================== */
 
+/**
+ * Removes demo data only: orders flagged `isDemo` (with everything hanging off them) and demo expenses.
+ * Real orders, payments, cash sessions, stock history, purchasing and settlements are never touched.
+ * Stock levels, coupon usage and loyalty balances are recomputed so they stay consistent with what remains.
+ */
 export async function purgeDemoData(
   db: DbOrTx,
   actor: Actor,
-): Promise<{ deletedOrders: number; deletedPayments: number }> {
+): Promise<{ deletedOrders: number; deletedPayments: number; deletedExpenses: number }> {
   // Authorization safeguard: only business owners or users with settings.manage permission
   if (actor.kind !== "user" || (!actor.isOwner && !actor.permissions.has("settings.manage"))) {
     throw new Error("Unauthorized: Only business owners or authorized managers can purge demo data.");
   }
 
   const executePurge = async (tx: DbOrTx) => {
-    // 1. Count and find orders for this business
-    const ordersToDelete = await tx
+    const demoOrders = await tx
       .select({ id: s.orders.id })
       .from(s.orders)
-      .where(eq(s.orders.businessId, actor.businessId));
-
-    const orderCount = ordersToDelete.length;
-    const orderIds = ordersToDelete.map((o) => o.id);
+      .where(and(eq(s.orders.businessId, actor.businessId), eq(s.orders.isDemo, true)));
+    const orderIds = demoOrders.map((o) => o.id);
+    let deletedPayments = 0;
 
     if (orderIds.length > 0) {
-      // Find order item IDs
-      const items = await tx
-        .select({ id: s.orderItems.id })
-        .from(s.orderItems)
-        .where(inArray(s.orderItems.orderId, orderIds));
+      const items = await tx.select({ id: s.orderItems.id }).from(s.orderItems).where(inArray(s.orderItems.orderId, orderIds));
       const itemIds = items.map((i) => i.id);
+      if (itemIds.length > 0) await tx.delete(s.orderItemModifiers).where(inArray(s.orderItemModifiers.orderItemId, itemIds));
 
-      if (itemIds.length > 0) {
-        await tx.delete(s.orderItemModifiers).where(inArray(s.orderItemModifiers.orderItemId, itemIds));
+      // Stock consumed by demo orders: delete those movements, then rebuild the affected levels from the ledger.
+      const demoMoves = and(eq(s.stockMovements.businessId, actor.businessId), eq(s.stockMovements.sourceType, "order"), inArray(s.stockMovements.sourceId, orderIds));
+      const moves = await tx.select({ ingredientId: s.stockMovements.ingredientId, locationId: s.stockMovements.locationId }).from(s.stockMovements).where(demoMoves);
+      await tx.delete(s.stockMovements).where(demoMoves);
+      const touched = new Map(moves.map((m) => [`${m.ingredientId}:${m.locationId}`, m]));
+      for (const m of touched.values()) {
+        const [row] = await tx
+          .select({ q: sql<string>`coalesce(sum(${s.stockMovements.quantity}), 0)` })
+          .from(s.stockMovements)
+          .where(and(eq(s.stockMovements.ingredientId, m.ingredientId), eq(s.stockMovements.locationId, m.locationId)));
+        await tx
+          .update(s.stockLevels)
+          .set({ quantity: Number(row.q), updatedAt: new Date() })
+          .where(and(eq(s.stockLevels.ingredientId, m.ingredientId), eq(s.stockLevels.locationId, m.locationId)));
       }
 
-      // Delete dependent order tables
+      // Coupon usage and loyalty points earned or spent by demo orders.
+      const redemptions = await tx.select({ couponId: s.couponRedemptions.couponId }).from(s.couponRedemptions).where(inArray(s.couponRedemptions.orderId, orderIds));
+      await tx.delete(s.couponRedemptions).where(inArray(s.couponRedemptions.orderId, orderIds));
+      for (const r of redemptions) {
+        await tx.update(s.coupons).set({ timesUsed: sql`greatest(${s.coupons.timesUsed} - 1, 0)` }).where(eq(s.coupons.id, r.couponId));
+      }
+      const ledger = await tx
+        .select({ customerId: s.loyaltyLedger.customerId, points: s.loyaltyLedger.points })
+        .from(s.loyaltyLedger)
+        .where(inArray(s.loyaltyLedger.orderId, orderIds));
+      await tx.delete(s.loyaltyLedger).where(inArray(s.loyaltyLedger.orderId, orderIds));
+      const byCustomer = new Map<string, number>();
+      for (const l of ledger) byCustomer.set(l.customerId, (byCustomer.get(l.customerId) ?? 0) + l.points);
+      for (const [customerId, points] of byCustomer) {
+        await tx
+          .update(s.customers)
+          .set({ pointsBalance: sql`greatest(${s.customers.pointsBalance} - ${points}, 0)` })
+          .where(and(eq(s.customers.id, customerId), eq(s.customers.businessId, actor.businessId)));
+      }
+
       await tx.delete(s.orderTaxes).where(inArray(s.orderTaxes.orderId, orderIds));
       await tx.delete(s.orderCharges).where(inArray(s.orderCharges.orderId, orderIds));
       await tx.delete(s.orderFeeEstimates).where(inArray(s.orderFeeEstimates.orderId, orderIds));
       await tx.delete(s.orderStatusHistory).where(inArray(s.orderStatusHistory.orderId, orderIds));
       await tx.delete(s.refunds).where(inArray(s.refunds.orderId, orderIds));
       await tx.delete(s.orderItems).where(inArray(s.orderItems.orderId, orderIds));
-
-      // Nullify order references from settlement lines
-      await tx
-        .update(s.settlementLines)
-        .set({ orderId: null })
-        .where(inArray(s.settlementLines.orderId, orderIds));
-
-      // Delete payments and orders
-      await tx.delete(s.payments).where(eq(s.payments.businessId, actor.businessId));
-      await tx.delete(s.orders).where(eq(s.orders.businessId, actor.businessId));
-    } else {
-      await tx.delete(s.payments).where(eq(s.payments.businessId, actor.businessId));
+      await tx.update(s.settlementLines).set({ orderId: null }).where(inArray(s.settlementLines.orderId, orderIds));
+      await tx.update(s.feedback).set({ orderId: null }).where(inArray(s.feedback.orderId, orderIds));
+      await tx.update(s.eventBookings).set({ orderId: null }).where(inArray(s.eventBookings.orderId, orderIds));
+      const pays = await tx.delete(s.payments).where(inArray(s.payments.orderId, orderIds)).returning({ id: s.payments.id });
+      deletedPayments = pays.length;
+      await tx.delete(s.orders).where(and(eq(s.orders.businessId, actor.businessId), eq(s.orders.isDemo, true)));
     }
 
-    // 2. Cash Sessions and Cash Movements
-    const sessions = await tx
-      .select({ id: s.cashSessions.id })
-      .from(s.cashSessions)
-      .where(eq(s.cashSessions.businessId, actor.businessId));
-    const sessionIds = sessions.map((cs) => cs.id);
-    if (sessionIds.length > 0) {
-      await tx.delete(s.cashMovements).where(inArray(s.cashMovements.cashSessionId, sessionIds));
-    }
-    await tx.delete(s.cashSessions).where(eq(s.cashSessions.businessId, actor.businessId));
+    const demoExpenses = await tx
+      .delete(s.expenses)
+      .where(and(eq(s.expenses.businessId, actor.businessId), eq(s.expenses.isDemo, true)))
+      .returning({ id: s.expenses.id });
 
-    // 3. Stock Movements, Lots, Counts, and Levels
-    await tx.delete(s.stockMovements).where(eq(s.stockMovements.businessId, actor.businessId));
-    await tx.delete(s.stockLots).where(eq(s.stockLots.businessId, actor.businessId));
-
-    const counts = await tx
-      .select({ id: s.stockCounts.id })
-      .from(s.stockCounts)
-      .where(eq(s.stockCounts.businessId, actor.businessId));
-    const countIds = counts.map((c) => c.id);
-    if (countIds.length > 0) {
-      await tx.delete(s.stockCountLines).where(inArray(s.stockCountLines.countId, countIds));
-    }
-    await tx.delete(s.stockCounts).where(eq(s.stockCounts.businessId, actor.businessId));
-
-    // Reset stock levels for this business's ingredients
-    const ings = await tx
-      .select({ id: s.ingredients.id })
-      .from(s.ingredients)
-      .where(eq(s.ingredients.businessId, actor.businessId));
-    const ingIds = ings.map((i) => i.id);
-    if (ingIds.length > 0) {
-      await tx.delete(s.stockLevels).where(inArray(s.stockLevels.ingredientId, ingIds));
-    }
-
-    // 4. Purchasing Records: Goods Receipts, POs, Invoices, Payments, Returns
-    await tx.delete(s.purchaseReturns).where(eq(s.purchaseReturns.businessId, actor.businessId));
-    await tx.delete(s.supplierPayments).where(eq(s.supplierPayments.businessId, actor.businessId));
-    await tx.delete(s.purchaseInvoices).where(eq(s.purchaseInvoices.businessId, actor.businessId));
-
-    const receipts = await tx
-      .select({ id: s.goodsReceipts.id })
-      .from(s.goodsReceipts)
-      .where(eq(s.goodsReceipts.businessId, actor.businessId));
-    const receiptIds = receipts.map((r) => r.id);
-    if (receiptIds.length > 0) {
-      await tx.delete(s.goodsReceiptLines).where(inArray(s.goodsReceiptLines.receiptId, receiptIds));
-    }
-    await tx.delete(s.goodsReceipts).where(eq(s.goodsReceipts.businessId, actor.businessId));
-
-    const pos = await tx
-      .select({ id: s.purchaseOrders.id })
-      .from(s.purchaseOrders)
-      .where(eq(s.purchaseOrders.businessId, actor.businessId));
-    const poIds = pos.map((p) => p.id);
-    if (poIds.length > 0) {
-      await tx.delete(s.purchaseOrderLines).where(inArray(s.purchaseOrderLines.purchaseOrderId, poIds));
-    }
-    await tx.delete(s.purchaseOrders).where(eq(s.purchaseOrders.businessId, actor.businessId));
-
-    // 5. Expenses and Settlements
-    await tx.delete(s.expenses).where(eq(s.expenses.businessId, actor.businessId));
-
-    const allSettlements = await tx
-      .select({ id: s.settlements.id })
-      .from(s.settlements)
-      .where(eq(s.settlements.businessId, actor.businessId));
-    const settlementIds = allSettlements.map((st) => st.id);
-    if (settlementIds.length > 0) {
-      await tx.delete(s.settlementLines).where(inArray(s.settlementLines.settlementId, settlementIds));
-    }
-    await tx.delete(s.settlements).where(eq(s.settlements.businessId, actor.businessId));
-
-    // 6. Webhook events and logs
-    await tx.delete(s.webhookEvents).where(eq(s.webhookEvents.businessId, actor.businessId));
-    await tx.delete(s.integrationLogs).where(eq(s.integrationLogs.businessId, actor.businessId));
-
-    // 7. Reset demo price flag on product variants
-    const products = await tx
-      .select({ id: s.products.id })
-      .from(s.products)
-      .where(eq(s.products.businessId, actor.businessId));
+    // Demo menu prices: clear the flag (the prices themselves are left for the owner to review).
+    const products = await tx.select({ id: s.products.id }).from(s.products).where(eq(s.products.businessId, actor.businessId));
     const productIds = products.map((p) => p.id);
     if (productIds.length > 0) {
-      await tx
-        .update(s.productVariants)
-        .set({ priceIsDemo: false })
-        .where(inArray(s.productVariants.productId, productIds));
+      await tx.update(s.productVariants).set({ priceIsDemo: false }).where(inArray(s.productVariants.productId, productIds));
     }
 
-    // 8. Record audit log
     await audit(tx, actor, {
       action: "data.purge_demo",
       entityType: "business",
       entityId: actor.businessId,
-      summary: `Purged demo transactions (${orderCount} orders, cash sessions, stock movements, and test logs deleted)`,
+      summary: `Purged demo data: ${orderIds.length} demo orders, ${deletedPayments} payments, ${demoExpenses.length} demo expenses. Real records kept.`,
     });
 
-    return { deletedOrders: orderCount, deletedPayments: orderCount };
+    return { deletedOrders: orderIds.length, deletedPayments, deletedExpenses: demoExpenses.length };
   };
 
   if ("transaction" in db && typeof db.transaction === "function") {
