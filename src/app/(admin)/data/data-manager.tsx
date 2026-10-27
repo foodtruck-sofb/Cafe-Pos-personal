@@ -261,9 +261,9 @@ Bakers Pride Breads,Sunita Rao,+91 99887 76655,sales@bakerspride.com,29XYZAB7890
             </Button>
           }
         />
-        <CardBody className="p-6">
+        <CardBody>
           {/* Sub tabs */}
-          <div className="mb-6 flex space-x-2 border-b border-slate-200 pb-2">
+          <div className="mb-6 flex gap-2 overflow-x-auto border-b border-line pb-2 [scrollbar-width:none]">
             <button
               type="button"
               onClick={() => {
@@ -271,7 +271,7 @@ Bakers Pride Breads,Sunita Rao,+91 99887 76655,sales@bakerspride.com,29XYZAB7890
                 setImportResult(null);
                 setImportError(null);
               }}
-              className={`flex items-center gap-2 rounded-md px-4 py-2 text-sm font-semibold transition ${
+              className={`flex shrink-0 items-center gap-2 whitespace-nowrap rounded-md px-4 py-2 text-sm font-semibold transition ${
                 activeTab === "ingredients"
                   ? "bg-brand-50 text-brand-800"
                   : "text-slate-600 hover:bg-slate-100"
@@ -287,7 +287,7 @@ Bakers Pride Breads,Sunita Rao,+91 99887 76655,sales@bakerspride.com,29XYZAB7890
                 setImportResult(null);
                 setImportError(null);
               }}
-              className={`flex items-center gap-2 rounded-md px-4 py-2 text-sm font-semibold transition ${
+              className={`flex shrink-0 items-center gap-2 whitespace-nowrap rounded-md px-4 py-2 text-sm font-semibold transition ${
                 activeTab === "catalog"
                   ? "bg-brand-50 text-brand-800"
                   : "text-slate-600 hover:bg-slate-100"
@@ -303,7 +303,7 @@ Bakers Pride Breads,Sunita Rao,+91 99887 76655,sales@bakerspride.com,29XYZAB7890
                 setImportResult(null);
                 setImportError(null);
               }}
-              className={`flex items-center gap-2 rounded-md px-4 py-2 text-sm font-semibold transition ${
+              className={`flex shrink-0 items-center gap-2 whitespace-nowrap rounded-md px-4 py-2 text-sm font-semibold transition ${
                 activeTab === "suppliers"
                   ? "bg-brand-50 text-brand-800"
                   : "text-slate-600 hover:bg-slate-100"
@@ -443,7 +443,7 @@ Bakers Pride Breads,Sunita Rao,+91 99887 76655,sales@bakerspride.com,29XYZAB7890
             </Button>
           }
         />
-        <CardBody className="p-6">
+        <CardBody>
           <p className="text-sm text-slate-600">
             This export produces a self-contained JSON document containing your complete food truck structure:
             business profile, categories, dishes and modifier options, ingredient specs, suppliers, delivery channel configurations, and pricing matrices.
@@ -457,7 +457,7 @@ Bakers Pride Breads,Sunita Rao,+91 99887 76655,sales@bakerspride.com,29XYZAB7890
           title="Danger Zone: Purge Test & Demo Transactions"
           description="Prepare for live operations by permanently deleting orders and expenses marked as demo data."
         />
-        <CardBody className="p-6">
+        <CardBody>
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="max-w-2xl text-sm text-slate-700">
               <p>

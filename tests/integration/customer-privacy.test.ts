@@ -4,7 +4,7 @@ import * as s from "@/server/db/schema";
 import { freshDb, setupBusiness } from "../helpers/db";
 import { menuFixture } from "../helpers/fixtures";
 import { createOrder } from "@/server/services/orders/create";
-import { anonymizeCustomer, unsubscribeCustomer } from "@/server/services/customers";
+import { anonymizeCustomer, bulkUnsubscribeCustomers, unsubscribeCustomer, upsertCustomerByPhone } from "@/server/services/customers";
 
 describe("customer privacy", () => {
   it("unsubscribes and anonymises without losing sales records", async () => {
@@ -27,5 +27,19 @@ describe("customer privacy", () => {
     expect(order).toMatchObject({ customerName: null, customerPhone: null, totalPaise: o.totalPaise });
     const logs = await db.select().from(s.auditLogs).where(eq(s.auditLogs.action, "customer.anonymized"));
     expect(JSON.stringify(logs)).not.toContain("9876543210");
+  });
+
+  it("bulk-unsubscribes only opted-in customers of this business", async () => {
+    const db = await freshDb();
+    const { owner } = await setupBusiness(db);
+    const [other] = await db.insert(s.businesses).values({ name: "Other Cafe" }).returning();
+    const a = await upsertCustomerByPhone(db, owner.businessId, { phone: "9000000001", marketingConsent: true, consentSource: "pos" });
+    const b = await upsertCustomerByPhone(db, owner.businessId, { phone: "9000000002", marketingConsent: false, consentSource: "pos" });
+    const foreign = await upsertCustomerByPhone(db, other.id, { phone: "9000000003", marketingConsent: true, consentSource: "pos" });
+
+    expect(await bulkUnsubscribeCustomers(db, owner, [a, b, foreign])).toBe(1);
+    const rows = await db.select().from(s.customers);
+    expect(rows.find((r) => r.id === a)?.marketingConsent).toBe(false);
+    expect(rows.find((r) => r.id === foreign)?.marketingConsent).toBe(true);
   });
 });

@@ -9,6 +9,33 @@
         "dev"
       ],
       "port": 3000
+    },
+    {
+      "name": "dev-fresh",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": [
+        "/c",
+        "set PGLITE_DIR=.data/pglite-local&& npm run dev"
+      ],
+      "port": 3000
+    },
+    {
+      "name": "dev-kiosk-test",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": [
+        "/c",
+        "set PGLITE_DIR=.data/pglite-kiosk-test2&& npm run dev"
+      ],
+      "port": 3000
+    },
+    {
+      "name": "start-ui-polish",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": [
+        "/c",
+        "set PGLITE_DIR=.data/pglite-ui-polish&& npx next start -p 3011"
+      ],
+      "port": 3011
     }
   ]
 }

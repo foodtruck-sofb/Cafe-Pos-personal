@@ -13,6 +13,8 @@ import { FilterSelect, SearchBox } from "@/components/ui/client";
 import { LinkButton } from "@/components/ui/button";
 import { MenuTabs } from "./menu-tabs";
 import { AvailabilityToggle } from "./availability-toggle";
+import { MenuBulkBar } from "./menu-bulk-bar";
+import { TableCheck, TableCheckAll } from "@/components/ui/list-kit";
 
 export const metadata = { title: "Menu & Products" };
 
@@ -70,6 +72,7 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
         />
       </div>
       <Card className="ft-card-hover shadow-sm">
+        {manage ? <MenuBulkBar categories={cats} /> : null}
         <DataTable
           rows={rows}
           rowKey={(r) => r.id}
@@ -79,6 +82,7 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
           state={{ sort: lp.sort, dir: lp.dir }}
           empty={<EmptyState title="No products" description="Add your first product, or import a CSV under Import &amp; Export." />}
           columns={[
+            ...(manage ? [{ key: "select", header: <TableCheckAll group="menu" />, mobile: "hide" as const, interactive: true, cell: (r: (typeof rows)[number]) => <TableCheck group="menu" id={r.id} label={r.name} /> }] : []),
             {
               key: "name",
               header: "Product",

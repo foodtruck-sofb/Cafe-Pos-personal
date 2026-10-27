@@ -148,7 +148,7 @@ export function SettingsManager({
           description="Your trade name, legal entity name, FSSAI / GSTIN registration, and contact information."
         />
         <CardBody className="space-y-4">
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label className="block text-xs font-semibold text-ink uppercase mb-1">
                 Display Name (Brand / Truck Trade Name) *
@@ -175,7 +175,7 @@ export function SettingsManager({
             </div>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div>
               <label className="block text-xs font-semibold text-ink uppercase mb-1">
                 GSTIN / Tax ID / FSSAI License
@@ -273,7 +273,7 @@ export function SettingsManager({
           description="Color scheme, currency, and operational timezone."
         />
         <CardBody className="space-y-4">
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div>
               <label className="block text-xs font-semibold text-ink uppercase mb-1">
                 Primary Brand Accent Color
@@ -289,7 +289,7 @@ export function SettingsManager({
                   type="text"
                   value={brandColor}
                   onChange={(e) => setBrandColor(e.target.value)}
-                  className="flex-1 rounded-lg border border-line px-3 py-2 text-sm bg-surface font-mono font-bold"
+                  className="min-w-0 flex-1 rounded-lg border border-line px-3 py-2 text-sm bg-surface font-mono font-bold"
                 />
               </div>
             </div>
@@ -334,7 +334,7 @@ export function SettingsManager({
           description="Manage GST inclusion in menu prices and bill total rounding preferences."
         />
         <CardBody className="space-y-4">
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label className="block text-xs font-semibold text-ink uppercase mb-1">
                 Final Bill Rounding Rule
@@ -379,7 +379,7 @@ export function SettingsManager({
           description="Customize the printed ticket layout, header announcement, and footer legal text."
         />
         <CardBody className="space-y-4">
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label className="block text-xs font-semibold text-ink uppercase mb-1">
                 Order Ticket Prefix
@@ -404,7 +404,7 @@ export function SettingsManager({
             </div>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label className="block text-xs font-semibold text-ink uppercase mb-1">
                 Receipt Header Message
@@ -455,7 +455,7 @@ export function SettingsManager({
           description="Preparation SLAs, KDS color thresholds, and refund protection limits."
         />
         <CardBody className="space-y-4">
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div>
               <label className="block text-xs font-semibold text-ink uppercase mb-1">
                 Default Target Prep Time (Minutes)

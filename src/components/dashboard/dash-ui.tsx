@@ -98,7 +98,7 @@ export function Panel({
   delay?: number;
 }) {
   return (
-    <section className={cn("flex flex-col rounded-3xl bg-surface p-5 ring-1 ring-line ft-slide-up", className)} style={{ animationDelay: `${delay}ms` }}>
+    <section className={cn("flex min-w-0 flex-col rounded-3xl bg-surface p-5 ring-1 ring-line ft-slide-up", className)} style={{ animationDelay: `${delay}ms` }}>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-base font-bold tracking-tight text-ink">{title}</h2>
         {action}

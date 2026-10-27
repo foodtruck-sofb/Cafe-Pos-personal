@@ -89,11 +89,11 @@ export function HelpCenter() {
       </div>
 
       {/* Navigation Tabs */}
-      <div className="flex space-x-2 border-b border-slate-200 pb-2">
+      <div className="flex gap-2 overflow-x-auto border-b border-line pb-2 [scrollbar-width:none]">
         <button
           type="button"
           onClick={() => setActiveTab("shortcuts")}
-          className={`flex items-center gap-2 rounded-md px-4 py-2 text-sm font-semibold transition ${
+          className={`flex shrink-0 items-center gap-2 whitespace-nowrap rounded-md px-4 py-2 text-sm font-semibold transition ${
             activeTab === "shortcuts"
               ? "bg-brand-50 text-brand-800"
               : "text-slate-600 hover:bg-slate-100"
@@ -105,7 +105,7 @@ export function HelpCenter() {
         <button
           type="button"
           onClick={() => setActiveTab("sop")}
-          className={`flex items-center gap-2 rounded-md px-4 py-2 text-sm font-semibold transition ${
+          className={`flex shrink-0 items-center gap-2 whitespace-nowrap rounded-md px-4 py-2 text-sm font-semibold transition ${
             activeTab === "sop"
               ? "bg-brand-50 text-brand-800"
               : "text-slate-600 hover:bg-slate-100"
@@ -117,7 +117,7 @@ export function HelpCenter() {
         <button
           type="button"
           onClick={() => setActiveTab("integrations")}
-          className={`flex items-center gap-2 rounded-md px-4 py-2 text-sm font-semibold transition ${
+          className={`flex shrink-0 items-center gap-2 whitespace-nowrap rounded-md px-4 py-2 text-sm font-semibold transition ${
             activeTab === "integrations"
               ? "bg-brand-50 text-brand-800"
               : "text-slate-600 hover:bg-slate-100"
@@ -129,7 +129,7 @@ export function HelpCenter() {
         <button
           type="button"
           onClick={() => setActiveTab("troubleshooting")}
-          className={`flex items-center gap-2 rounded-md px-4 py-2 text-sm font-semibold transition ${
+          className={`flex shrink-0 items-center gap-2 whitespace-nowrap rounded-md px-4 py-2 text-sm font-semibold transition ${
             activeTab === "troubleshooting"
               ? "bg-brand-50 text-brand-800"
               : "text-slate-600 hover:bg-slate-100"

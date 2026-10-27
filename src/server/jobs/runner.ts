@@ -5,6 +5,7 @@ import { raiseNotification } from "../services/notifications";
 import { getSettings } from "../services/business";
 import { generateDueRecurringExpenses, runDailyAlerts } from "../services/recurring";
 import { businessDay } from "@/lib/time";
+import { syncDueSheetBackups } from "../services/integrations/google-sheets";
 
 export async function enqueueJob(
   db: Db,
@@ -139,7 +140,9 @@ async function runMaintenanceSweep(db: Db) {
     daily.push(await runDailyAlerts(db, b.id));
   }
 
-  return { businessesSwept: businesses.length, lowStockAlertsGenerated: lowStockAlerts, recurringExpensesCreated: recurringCreated, daily };
+  const sheetsBackup = await syncDueSheetBackups(db);
+
+  return { sheetsBackup, businessesSwept: businesses.length, lowStockAlertsGenerated: lowStockAlerts, recurringExpensesCreated: recurringCreated, daily };
 }
 
 async function scanLowStock(db: Db, businessId: string): Promise<number> {

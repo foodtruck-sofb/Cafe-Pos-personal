@@ -15,9 +15,11 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge, Card, CardBody, CardHeader } from "@/components/ui/layout";
 import { Dialog, useAction, useToast } from "@/components/ui/client";
+import { BulkBar, BulkButton, downloadCsv, ExportButton, ListPager, ListToolbar, SelectPageCheckbox, SelectRowCheckbox, useListView } from "@/components/ui/list-kit";
 import {
   clockInAction,
   clockOutAction,
+  bulkDecideAttendanceAction,
   decideAttendanceAction,
   saveShiftAction,
   saveStaffProfileAction,
@@ -165,6 +167,61 @@ export function StaffManager({
     },
   });
 
+  const roster = useListView(staff, {
+    getId: (m) => m.id,
+    searchText: (m) => [m.name, m.email, m.phone, m.jobTitle, ...m.roles].filter(Boolean).join(" "),
+    filters: {
+      status: (m, v) => m.status === v,
+      role: (m, v) => m.roles.includes(v),
+      pay: (m, v) => (v === "none" ? !m.payRatePaise : m.payType === v),
+    },
+    sorts: {
+      name: (a, b) => a.name.localeCompare(b.name),
+      rate: (a, b) => (a.payRatePaise ?? 0) - (b.payRatePaise ?? 0),
+      joined: (a, b) => (a.joinedOn ?? "").localeCompare(b.joinedOn ?? ""),
+    },
+    defaultSort: "name",
+    defaultDir: "asc",
+  });
+  const roleNames = [...new Set(staff.flatMap((m) => m.roles))].sort();
+  const exportStaff = (rows: StaffMember[]) =>
+    downloadCsv(
+      `staff-${new Date().toISOString().slice(0, 10)}.csv`,
+      ["Name", "Email", "Phone", "Job title", "Roles", "Status", "Pay type", "Pay rate (Rs)", "Joined", "Emergency contact"],
+      rows.map((m) => [m.name, m.email, m.phone, m.jobTitle, m.roles.join("; "), m.status, m.payType, m.payRatePaise ? (m.payRatePaise / 100).toFixed(2) : "", m.joinedOn, m.emergencyContact]),
+    );
+
+  const netHours = (a: AttendanceRow) => (a.clockOutAt ? (new Date(a.clockOutAt).getTime() - new Date(a.clockInAt).getTime()) / 3600000 - a.breakMinutes / 60 : 0);
+  const timecards = useListView(attendance, {
+    getId: (a) => a.id,
+    searchText: (a) => [a.userName, a.userEmail, a.notes].filter(Boolean).join(" "),
+    filters: {
+      status: (a, v) => (v === "open" ? !a.clockOutAt : a.status === v && !!a.clockOutAt),
+      person: (a, v) => a.userId === v,
+      month: (a, v) => new Date(a.clockInAt).toISOString().startsWith(v),
+    },
+    sorts: {
+      clockIn: (a, b) => +new Date(a.clockInAt) - +new Date(b.clockInAt),
+      hours: (a, b) => netHours(a) - netHours(b),
+      name: (a, b) => a.userName.localeCompare(b.userName),
+    },
+    defaultSort: "clockIn",
+  });
+  const cardMonths = [...new Set(attendance.map((a) => new Date(a.clockInAt).toISOString().slice(0, 7)))].sort().reverse();
+  const exportTimecards = (rows: AttendanceRow[]) =>
+    downloadCsv(
+      `timecards-${new Date().toISOString().slice(0, 10)}.csv`,
+      ["Name", "Email", "Clock in", "Clock out", "Break (min)", "Net hours", "Status", "Source", "Notes"],
+      rows.map((a) => [a.userName, a.userEmail, new Date(a.clockInAt).toISOString(), a.clockOutAt ? new Date(a.clockOutAt).toISOString() : "", a.breakMinutes, netHours(a).toFixed(2), a.clockOutAt ? a.status : "open", a.source, a.notes]),
+    );
+  const submittedCards = timecards.selectedRows.filter((a) => a.status === "submitted" && a.clockOutAt).map((a) => a.id);
+  const { run: runBulkDecide, pending: bulkDeciding } = useAction(bulkDecideAttendanceAction, {
+    onSuccess: (n) => {
+      timecards.clearSelection();
+      toast({ tone: "success", message: `${n ?? 0} timecard(s) updated.` });
+    },
+  });
+
   // Check if current logged-in user is currently clocked in
   const myActiveClockIn = useMemo(
     () => attendance.find((a) => a.userId === currentUserId && a.clockOutAt === null),
@@ -293,7 +350,7 @@ export function StaffManager({
       {/* KPI Overview */}
       <div className="grid gap-4 sm:grid-cols-4">
         <Card>
-          <CardBody className="p-4 flex items-center justify-between">
+          <CardBody className="flex items-center justify-between gap-3">
             <div>
               <p className="text-xs text-muted uppercase font-semibold">Active Staff</p>
               <p className="text-2xl font-bold text-ink mt-0.5">{activeStaffCount}</p>
@@ -304,7 +361,7 @@ export function StaffManager({
           </CardBody>
         </Card>
         <Card>
-          <CardBody className="p-4 flex items-center justify-between">
+          <CardBody className="flex items-center justify-between gap-3">
             <div>
               <p className="text-xs text-muted uppercase font-semibold">Clocked In Now</p>
               <p className="text-2xl font-bold text-ink mt-0.5">{activeClockIns}</p>
@@ -315,7 +372,7 @@ export function StaffManager({
           </CardBody>
         </Card>
         <Card>
-          <CardBody className="p-4 flex items-center justify-between">
+          <CardBody className="flex items-center justify-between gap-3">
             <div>
               <p className="text-xs text-muted uppercase font-semibold">Upcoming Shifts</p>
               <p className="text-2xl font-bold text-ink mt-0.5">{shifts.length}</p>
@@ -326,7 +383,7 @@ export function StaffManager({
           </CardBody>
         </Card>
         <Card>
-          <CardBody className="p-4 flex items-center justify-between">
+          <CardBody className="flex items-center justify-between gap-3">
             <div>
               <p className="text-xs text-muted uppercase font-semibold">Pending Approval</p>
               <p className="text-2xl font-bold text-ink mt-0.5">
@@ -341,10 +398,10 @@ export function StaffManager({
       </div>
 
       {/* Tabs */}
-      <div className="border-b border-line flex gap-6 text-sm font-medium">
+      <div className="flex gap-6 overflow-x-auto border-b border-line text-sm font-medium [scrollbar-width:none]">
         <button
           onClick={() => setActiveTab("roster")}
-          className={`pb-3 border-b-2 flex items-center gap-2 transition-colors ${
+          className={`pb-3 border-b-2 flex shrink-0 items-center gap-2 whitespace-nowrap transition-colors ${
             activeTab === "roster"
               ? "border-brand-600 text-brand-700 font-semibold"
               : "border-transparent text-muted hover:text-ink"
@@ -355,7 +412,7 @@ export function StaffManager({
         </button>
         <button
           onClick={() => setActiveTab("shifts")}
-          className={`pb-3 border-b-2 flex items-center gap-2 transition-colors ${
+          className={`pb-3 border-b-2 flex shrink-0 items-center gap-2 whitespace-nowrap transition-colors ${
             activeTab === "shifts"
               ? "border-brand-600 text-brand-700 font-semibold"
               : "border-transparent text-muted hover:text-ink"
@@ -366,7 +423,7 @@ export function StaffManager({
         </button>
         <button
           onClick={() => setActiveTab("attendance")}
-          className={`pb-3 border-b-2 flex items-center gap-2 transition-colors ${
+          className={`pb-3 border-b-2 flex shrink-0 items-center gap-2 whitespace-nowrap transition-colors ${
             activeTab === "attendance"
               ? "border-brand-600 text-brand-700 font-semibold"
               : "border-transparent text-muted hover:text-ink"
@@ -384,16 +441,42 @@ export function StaffManager({
             title="Staff Members & Compensation"
             description="Configured hourly/daily wage rates, overtime thresholds, and access permissions."
           />
+          <ListToolbar
+            view={roster}
+            placeholder="Search name, email, title, role…"
+            filters={[
+              { key: "status", label: "Status", options: [{ value: "active", label: "Active" }, { value: "invited", label: "Invited" }, { value: "suspended", label: "Suspended" }] },
+              { key: "role", label: "Role", options: roleNames.map((r) => ({ value: r, label: r })) },
+              { key: "pay", label: "Pay", options: [{ value: "hourly", label: "Hourly" }, { value: "daily", label: "Daily" }, { value: "monthly", label: "Monthly" }, { value: "none", label: "Wage not set" }] },
+            ]}
+            sorts={[
+              { key: "name", label: "Name" },
+              { key: "rate", label: "Pay rate" },
+              { key: "joined", label: "Joined" },
+            ]}
+          >
+            <ExportButton onClick={() => exportStaff(roster.filtered)} label={roster.activeFilterCount ? `Export ${roster.filtered.length}` : "Export all"} />
+          </ListToolbar>
+          <BulkBar view={roster}>
+            <BulkButton onClick={() => exportStaff(roster.selectedRows)}>Export selected</BulkButton>
+          </BulkBar>
           <CardBody className="p-0">
             <div className="divide-y divide-line">
-              {staff.map((s) => (
-                <div key={s.id} className="p-4 flex items-center justify-between hover:bg-surface-subtle transition-colors">
-                  <div className="flex items-center gap-3">
+              {roster.filtered.length === 0 ? <div className="p-8 text-center text-sm text-muted">No staff match these filters.</div> : null}
+              {roster.visible.length ? (
+                <label className="flex items-center gap-3 bg-surface-subtle px-4 py-2 text-xs font-semibold text-muted">
+                  <SelectPageCheckbox view={roster} /> Select this page
+                </label>
+              ) : null}
+              {roster.visible.map((s) => (
+                <div key={s.id} className="p-4 flex flex-wrap items-center justify-between gap-3 hover:bg-surface-subtle transition-colors">
+                  <div className="flex min-w-0 flex-1 items-center gap-3">
+                    <SelectRowCheckbox view={roster} id={s.id} label={s.name} />
                     <div className="w-10 h-10 rounded-full bg-brand-100 text-brand-800 font-bold flex items-center justify-center text-sm">
                       {s.name.slice(0, 2).toUpperCase()}
                     </div>
-                    <div>
-                      <div className="flex items-center gap-2">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
                         <span className="font-semibold text-ink">{s.name}</span>
                         {s.roles.map((r) => (
                           <Badge key={r} tone={r === "Owner" ? "amber" : "neutral"}>
@@ -435,6 +518,7 @@ export function StaffManager({
               ))}
             </div>
           </CardBody>
+          <ListPager view={roster} />
         </Card>
       )}
 
@@ -451,13 +535,13 @@ export function StaffManager({
             ) : (
               <div className="divide-y divide-line">
                 {shifts.map((sh) => (
-                  <div key={sh.id} className="p-4 flex items-center justify-between hover:bg-surface-subtle transition-colors">
-                    <div className="flex items-center gap-3">
+                  <div key={sh.id} className="p-4 flex flex-wrap items-center justify-between gap-3 hover:bg-surface-subtle transition-colors">
+                    <div className="flex min-w-0 flex-1 items-center gap-3">
                       <div className="p-2.5 rounded-lg bg-lime-50 text-lime-800 flex flex-col items-center">
                         <Clock className="h-4 w-4" />
                       </div>
-                      <div>
-                        <div className="flex items-center gap-2">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
                           <span className="font-semibold text-ink">{sh.userName}</span>
                           <span className="text-xs font-semibold px-2 py-0.5 rounded bg-surface border border-line">
                             {sh.role || "Crew"}
@@ -486,12 +570,50 @@ export function StaffManager({
             title="Timecard Ledger & Approvals"
             description="Clock-in/out timestamps, recorded break minutes, and manager verification for payroll."
           />
+          <ListToolbar
+            view={timecards}
+            placeholder="Search staff or notes…"
+            filters={[
+              { key: "status", label: "Status", options: [{ value: "submitted", label: "Awaiting approval" }, { value: "approved", label: "Approved" }, { value: "rejected", label: "Rejected" }, { value: "open", label: "Clocked in now" }] },
+              { key: "person", label: "Staff", options: staff.map((m) => ({ value: m.id, label: m.name })) },
+              { key: "month", label: "Month", options: cardMonths.map((m) => ({ value: m, label: m })) },
+            ]}
+            sorts={[
+              { key: "clockIn", label: "Clock-in" },
+              { key: "hours", label: "Hours" },
+              { key: "name", label: "Name" },
+            ]}
+          >
+            <ExportButton onClick={() => exportTimecards(timecards.filtered)} label={timecards.activeFilterCount ? `Export ${timecards.filtered.length}` : "Export all"} />
+          </ListToolbar>
+          <BulkBar view={timecards}>
+            <BulkButton onClick={() => exportTimecards(timecards.selectedRows)}>Export selected</BulkButton>
+            {canManage ? (
+              <>
+                <BulkButton disabled={bulkDeciding || !submittedCards.length} onClick={() => runBulkDecide({ attendanceIds: submittedCards, decision: "approved" })}>
+                  Approve {submittedCards.length || ""}
+                </BulkButton>
+                <BulkButton
+                  tone="danger"
+                  disabled={bulkDeciding || !submittedCards.length}
+                  onClick={() => {
+                    if (confirm(`Reject ${submittedCards.length} timecard(s)?`)) runBulkDecide({ attendanceIds: submittedCards, decision: "rejected" });
+                  }}
+                >
+                  Reject {submittedCards.length || ""}
+                </BulkButton>
+              </>
+            ) : null}
+          </BulkBar>
           <CardBody className="p-0">
-            {attendance.length === 0 ? (
-              <div className="p-8 text-center text-sm text-muted">No attendance sessions recorded yet.</div>
+            {timecards.filtered.length === 0 ? (
+              <div className="p-8 text-center text-sm text-muted">No timecards match these filters.</div>
             ) : (
               <div className="divide-y divide-line">
-                {attendance.map((att) => {
+                <label className="flex items-center gap-3 bg-surface-subtle px-4 py-2 text-xs font-semibold text-muted">
+                  <SelectPageCheckbox view={timecards} /> Select this page
+                </label>
+                {timecards.visible.map((att) => {
                   const hoursWorked = att.clockOutAt
                     ? (
                         (new Date(att.clockOutAt).getTime() - new Date(att.clockInAt).getTime()) /
@@ -501,8 +623,9 @@ export function StaffManager({
                     : null;
 
                   return (
-                    <div key={att.id} className="p-4 flex items-center justify-between hover:bg-surface-subtle transition-colors">
-                      <div className="flex items-center gap-3">
+                    <div key={att.id} className="p-4 flex flex-wrap items-center justify-between gap-3 hover:bg-surface-subtle transition-colors">
+                      <div className="flex min-w-0 flex-1 items-center gap-3">
+                        <SelectRowCheckbox view={timecards} id={att.id} label={att.userName} />
                         <div
                           className={`p-2.5 rounded-lg ${
                             att.clockOutAt ? "bg-surface-subtle text-muted" : "bg-lime-50 text-lime-800 animate-pulse"
@@ -510,8 +633,8 @@ export function StaffManager({
                         >
                           <UserCheck className="h-5 w-5" />
                         </div>
-                        <div>
-                          <div className="flex items-center gap-2">
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
                             <span className="font-semibold text-ink">{att.userName}</span>
                             <Badge
                               tone={
@@ -580,6 +703,7 @@ export function StaffManager({
               </div>
             )}
           </CardBody>
+          <ListPager view={timecards} />
         </Card>
       )}
 

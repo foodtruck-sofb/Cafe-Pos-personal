@@ -13,6 +13,8 @@ export type Column<T> = {
   className?: string;
   /** On phones rows become cards: "title" is the card heading, "hide" drops the cell. */
   mobile?: "title" | "show" | "hide";
+  /** Cell holds its own control (e.g. a select checkbox), so it is never wrapped in the row link. */
+  interactive?: boolean;
 };
 
 export type TableState = { sort?: string; dir?: "asc" | "desc"; page: number; pageSize: number; q?: string };
@@ -48,7 +50,9 @@ export function DataTable<T>({
   caption?: string;
 }) {
   if (rows.length === 0) return <>{empty ?? <p className="px-5 py-12 text-center text-sm text-muted">Nothing here yet.</p>}</>;
-  const align = (a?: Column<T>["align"]) => (a === "right" ? "text-right" : a === "center" ? "text-center" : "text-left");
+  // Right-aligned columns are numeric: tabular figures keep digits in vertical lockstep.
+  const align = (a?: Column<T>["align"]) => (a === "right" ? "text-right tabular" : a === "center" ? "text-center" : "text-left");
+  const linkColumn = columns.find((c) => !c.interactive);
 
   return (
     <>
@@ -67,7 +71,7 @@ export function DataTable<T>({
                     scope="col"
                     aria-sort={active ? (state?.dir === "asc" ? "ascending" : "descending") : undefined}
                     className={cn(
-                      "px-4 py-3 text-xs font-medium whitespace-nowrap text-muted",
+                      "h-10 px-4 py-2 align-middle text-xs font-medium whitespace-nowrap text-muted",
                       align(c.align),
                       c.className,
                     )}
@@ -75,7 +79,7 @@ export function DataTable<T>({
                     {c.sortKey && basePath ? (
                       <Link
                         href={listHref(basePath, params, { sort: c.sortKey, dir: nextDir, page: undefined })}
-                        className="inline-flex items-center gap-1.5 hover:text-brand-900 transition-colors"
+                        className={cn("inline-flex items-center gap-1.5 rounded-md hover:text-brand-900 transition-colors", c.align === "right" && "flex-row-reverse", active && "text-ink")}
                       >
                         {c.header}
                         {active ? (
@@ -97,9 +101,9 @@ export function DataTable<T>({
           <tbody className="divide-y divide-line/70">
             {rows.map((row) => (
               <tr key={rowKey(row)} className="group transition-colors duration-150 hover:bg-canvas/70">
-                {columns.map((c, i) => (
-                  <td key={c.key} className={cn("px-4 py-3.5 align-middle", align(c.align), c.className)}>
-                    {rowHref && i === 0 ? (
+                {columns.map((c) => (
+                  <td key={c.key} className={cn("px-4 py-3 align-middle", align(c.align), c.className)}>
+                    {rowHref && c === linkColumn ? (
                       <Link href={rowHref(row)} className="font-semibold text-ink group-hover:text-brand-800 transition-colors">
                         {c.cell(row)}
                       </Link>
@@ -148,6 +152,12 @@ export function DataTable<T>({
   );
 }
 
+const PAGE_SIZES = [10, 25, 50, 100] as const;
+const pageBtn = "grid size-8 place-items-center rounded-full ring-1 ring-line transition-colors";
+const pageBtnLive = `${pageBtn} text-muted hover:bg-[#151515] hover:text-white hover:ring-[#151515]`;
+// Disabled ends render in place so the page indicator never jumps sideways.
+const pageBtnOff = `${pageBtn} text-muted/40 cursor-not-allowed`;
+
 export function Pagination({
   basePath,
   params,
@@ -170,28 +180,41 @@ export function Pagination({
       <span className="tabular font-medium">
         Showing <span className="text-ink font-semibold">{from}–{to}</span> of <span className="text-ink font-semibold">{total}</span>
       </span>
+      <span className="flex items-center gap-1" aria-label="Rows per page">
+        <span className="mr-1">Rows</span>
+        {PAGE_SIZES.map((n) => (
+          <Link
+            key={n}
+            href={listHref(basePath, params, { size: n, page: undefined })}
+            aria-current={n === pageSize ? "true" : undefined}
+            className={cn("tabular rounded-full px-2 py-1 font-semibold", n === pageSize ? "bg-[#151515] text-white" : "hover:bg-surface-subtle hover:text-ink")}
+          >
+            {n}
+          </Link>
+        ))}
+      </span>
       <span className="flex items-center gap-1.5">
         {page > 1 ? (
-          <Link
-            aria-label="Previous page"
-            className="grid size-8 place-items-center rounded-full text-muted ring-1 ring-line transition-colors hover:bg-[#151515] hover:text-white hover:ring-[#151515]"
-            href={listHref(basePath, params, { page: page - 1 })}
-          >
+          <Link aria-label="Previous page" className={pageBtnLive} href={listHref(basePath, params, { page: page - 1 })}>
             <ChevronLeft className="size-4" />
           </Link>
-        ) : null}
-        <span className="tabular px-3 py-1 rounded-full bg-lime-200 font-semibold text-ink text-xs">
+        ) : (
+          <span aria-hidden className={pageBtnOff}>
+            <ChevronLeft className="size-4" />
+          </span>
+        )}
+        <span className="tabular inline-flex h-8 min-w-16 items-center justify-center rounded-full bg-lime-200 px-3 text-xs font-semibold text-ink">
           {page} / {pages}
         </span>
         {page < pages ? (
-          <Link
-            aria-label="Next page"
-            className="grid size-8 place-items-center rounded-full text-muted ring-1 ring-line transition-colors hover:bg-[#151515] hover:text-white hover:ring-[#151515]"
-            href={listHref(basePath, params, { page: page + 1 })}
-          >
+          <Link aria-label="Next page" className={pageBtnLive} href={listHref(basePath, params, { page: page + 1 })}>
             <ChevronRight className="size-4" />
           </Link>
-        ) : null}
+        ) : (
+          <span aria-hidden className={pageBtnOff}>
+            <ChevronRight className="size-4" />
+          </span>
+        )}
       </span>
     </nav>
   );
@@ -209,6 +232,8 @@ export function parseListParams(
   const q = (get("q") ?? "").trim().slice(0, 100);
   const params: Record<string, string | undefined> = {};
   for (const [k, v] of Object.entries(sp)) params[k] = Array.isArray(v) ? v[0] : v;
-  return { sort, dir: dir as "asc" | "desc", page, pageSize: opts.pageSize ?? 25, q, params, get };
+  const size = Number(get("size"));
+  const pageSize = (PAGE_SIZES as readonly number[]).includes(size) ? size : (opts.pageSize ?? 25);
+  return { sort, dir: dir as "asc" | "desc", page, pageSize, q, params, get };
 }
 

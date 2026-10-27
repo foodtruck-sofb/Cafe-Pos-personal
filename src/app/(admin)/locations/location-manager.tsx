@@ -15,6 +15,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge, Card, CardBody, CardHeader } from "@/components/ui/layout";
 import { Dialog, useAction, useToast } from "@/components/ui/client";
+import { downloadCsv, ExportButton, ListPager, ListToolbar, useListView } from "@/components/ui/list-kit";
 import {
   saveEventAction,
   saveLocationAction,
@@ -100,6 +101,41 @@ export function LocationManager({
 }) {
   const toast = useToast();
   const [activeTab, setActiveTab] = useState<"fleet" | "locations" | "routes" | "events">("fleet");
+  const stopView = useListView(schedules, {
+    getId: (s) => s.id,
+    searchText: (s) => [s.truckName, s.locationName, s.locationAddress, s.notes].filter(Boolean).join(" "),
+    filters: {
+      status: (s, v) => s.status === v,
+      truck: (s, v) => s.truckId === v,
+      location: (s, v) => s.locationId === v,
+      month: (s, v) => s.day.startsWith(v),
+    },
+    sorts: {
+      day: (a, b) => a.day.localeCompare(b.day) || a.opensAt.localeCompare(b.opensAt),
+      truck: (a, b) => a.truckName.localeCompare(b.truckName),
+    },
+    defaultSort: "day",
+  });
+  const stopMonths = [...new Set(schedules.map((s) => s.day.slice(0, 7)))].sort().reverse();
+  const eventView = useListView(events, {
+    getId: (e) => e.id,
+    searchText: (e) => [e.name, e.locationName, e.organizerName, e.organizerPhone, e.organizerEmail, e.notes].filter(Boolean).join(" "),
+    filters: {
+      status: (e, v) => e.status === v,
+      kind: (e, v) => e.kind === v,
+      balance: (e, v) => {
+        const b = e.booking;
+        const due = b ? b.contractValuePaise - b.depositPaidPaise - b.balancePaidPaise : 0;
+        return v === "due" ? due > 0 : due <= 0;
+      },
+    },
+    sorts: {
+      starts: (a, b) => +new Date(a.startsAt) - +new Date(b.startsAt),
+      value: (a, b) => (a.booking?.contractValuePaise ?? 0) - (b.booking?.contractValuePaise ?? 0),
+      name: (a, b) => a.name.localeCompare(b.name),
+    },
+    defaultSort: "starts",
+  });
 
   // Modals
   const [truckModalOpen, setTruckModalOpen] = useState(false);
@@ -342,7 +378,7 @@ export function LocationManager({
       {/* KPI Overview */}
       <div className="grid gap-4 sm:grid-cols-4">
         <Card>
-          <CardBody className="p-4 flex items-center justify-between">
+          <CardBody className="flex items-center justify-between gap-3">
             <div>
               <p className="text-xs text-muted uppercase font-semibold">Active Trucks</p>
               <p className="text-2xl font-bold text-ink mt-0.5">{activeTruckCount} / {trucks.length}</p>
@@ -353,7 +389,7 @@ export function LocationManager({
           </CardBody>
         </Card>
         <Card>
-          <CardBody className="p-4 flex items-center justify-between">
+          <CardBody className="flex items-center justify-between gap-3">
             <div>
               <p className="text-xs text-muted uppercase font-semibold">Saved Locations</p>
               <p className="text-2xl font-bold text-ink mt-0.5">{activeLocCount}</p>
@@ -364,7 +400,7 @@ export function LocationManager({
           </CardBody>
         </Card>
         <Card>
-          <CardBody className="p-4 flex items-center justify-between">
+          <CardBody className="flex items-center justify-between gap-3">
             <div>
               <p className="text-xs text-muted uppercase font-semibold">Scheduled Stops</p>
               <p className="text-2xl font-bold text-ink mt-0.5">{schedules.length}</p>
@@ -375,7 +411,7 @@ export function LocationManager({
           </CardBody>
         </Card>
         <Card>
-          <CardBody className="p-4 flex items-center justify-between">
+          <CardBody className="flex items-center justify-between gap-3">
             <div>
               <p className="text-xs text-muted uppercase font-semibold">Events & Catering</p>
               <p className="text-2xl font-bold text-ink mt-0.5">{events.length}</p>
@@ -388,10 +424,10 @@ export function LocationManager({
       </div>
 
       {/* Navigation Tabs */}
-      <div className="border-b border-line flex gap-6 text-sm font-medium">
+      <div className="flex gap-6 overflow-x-auto border-b border-line text-sm font-medium [scrollbar-width:none]">
         <button
           onClick={() => setActiveTab("fleet")}
-          className={`pb-3 border-b-2 flex items-center gap-2 transition-colors ${
+          className={`pb-3 border-b-2 flex shrink-0 items-center gap-2 whitespace-nowrap transition-colors ${
             activeTab === "fleet"
               ? "border-brand-600 text-brand-700 font-semibold"
               : "border-transparent text-muted hover:text-ink"
@@ -402,7 +438,7 @@ export function LocationManager({
         </button>
         <button
           onClick={() => setActiveTab("locations")}
-          className={`pb-3 border-b-2 flex items-center gap-2 transition-colors ${
+          className={`pb-3 border-b-2 flex shrink-0 items-center gap-2 whitespace-nowrap transition-colors ${
             activeTab === "locations"
               ? "border-brand-600 text-brand-700 font-semibold"
               : "border-transparent text-muted hover:text-ink"
@@ -413,7 +449,7 @@ export function LocationManager({
         </button>
         <button
           onClick={() => setActiveTab("routes")}
-          className={`pb-3 border-b-2 flex items-center gap-2 transition-colors ${
+          className={`pb-3 border-b-2 flex shrink-0 items-center gap-2 whitespace-nowrap transition-colors ${
             activeTab === "routes"
               ? "border-brand-600 text-brand-700 font-semibold"
               : "border-transparent text-muted hover:text-ink"
@@ -424,7 +460,7 @@ export function LocationManager({
         </button>
         <button
           onClick={() => setActiveTab("events")}
-          className={`pb-3 border-b-2 flex items-center gap-2 transition-colors ${
+          className={`pb-3 border-b-2 flex shrink-0 items-center gap-2 whitespace-nowrap transition-colors ${
             activeTab === "events"
               ? "border-brand-600 text-brand-700 font-semibold"
               : "border-transparent text-muted hover:text-ink"
@@ -448,13 +484,13 @@ export function LocationManager({
             ) : (
               <div className="divide-y divide-line">
                 {trucks.map((t) => (
-                  <div key={t.id} className="p-4 flex items-center justify-between hover:bg-surface-subtle transition-colors">
-                    <div className="flex items-center gap-3">
+                  <div key={t.id} className="p-4 flex flex-wrap items-center justify-between gap-3 hover:bg-surface-subtle transition-colors">
+                    <div className="flex min-w-0 flex-1 items-center gap-3">
                       <div className="p-2 rounded-lg bg-lime-50 text-lime-800">
                         <TruckIcon className="h-5 w-5" />
                       </div>
-                      <div>
-                        <div className="flex items-center gap-2">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
                           <span className="font-semibold text-ink">{t.name}</span>
                           <Badge tone={t.isActive ? "green" : "neutral"}>
                             {t.isActive ? "Active" : "Inactive"}
@@ -493,13 +529,13 @@ export function LocationManager({
             ) : (
               <div className="divide-y divide-line">
                 {locations.map((l) => (
-                  <div key={l.id} className="p-4 flex items-center justify-between hover:bg-surface-subtle transition-colors">
-                    <div className="flex items-center gap-3">
+                  <div key={l.id} className="p-4 flex flex-wrap items-center justify-between gap-3 hover:bg-surface-subtle transition-colors">
+                    <div className="flex min-w-0 flex-1 items-center gap-3">
                       <div className="p-2 rounded-lg bg-blue-50 text-blue-800">
                         <MapPin className="h-5 w-5" />
                       </div>
-                      <div>
-                        <div className="flex items-center gap-2">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
                           <span className="font-semibold text-ink">{l.name}</span>
                           <Badge tone={l.isActive ? "green" : "neutral"}>
                             {l.isActive ? "Active Spot" : "Inactive"}
@@ -541,20 +577,44 @@ export function LocationManager({
             title="Scheduled Route Stops"
             description="Daily deployment plan: where each truck will be stationed and trading hours."
           />
+          <ListToolbar
+            view={stopView}
+            placeholder="Search truck, location, notes…"
+            filters={[
+              { key: "status", label: "Status", options: [{ value: "planned", label: "Planned" }, { value: "confirmed", label: "Confirmed" }, { value: "completed", label: "Completed" }, { value: "cancelled", label: "Cancelled" }] },
+              { key: "truck", label: "Truck", options: trucks.map((t) => ({ value: t.id, label: t.name })) },
+              { key: "location", label: "Location", options: locations.map((l) => ({ value: l.id, label: l.name })) },
+              { key: "month", label: "Month", options: stopMonths.map((m) => ({ value: m, label: m })) },
+            ]}
+            sorts={[
+              { key: "day", label: "Day" },
+              { key: "truck", label: "Truck" },
+            ]}
+          >
+            <ExportButton
+              onClick={() =>
+                downloadCsv(
+                  `route-stops-${new Date().toISOString().slice(0, 10)}.csv`,
+                  ["Day", "Opens", "Closes", "Truck", "Location", "Address", "Status", "Travel km", "Notes"],
+                  stopView.filtered.map((s) => [s.day, s.opensAt, s.closesAt, s.truckName, s.locationName, s.locationAddress, s.status, s.travelKm, s.notes]),
+                )
+              }
+            />
+          </ListToolbar>
           <CardBody className="p-0">
-            {schedules.length === 0 ? (
-              <div className="p-8 text-center text-sm text-muted">No scheduled stops planned.</div>
+            {stopView.filtered.length === 0 ? (
+              <div className="p-8 text-center text-sm text-muted">{schedules.length ? "No stops match these filters." : "No scheduled stops planned."}</div>
             ) : (
               <div className="divide-y divide-line">
-                {schedules.map((s) => (
-                  <div key={s.id} className="p-4 flex items-center justify-between hover:bg-surface-subtle transition-colors">
-                    <div className="flex items-center gap-4">
+                {stopView.visible.map((s) => (
+                  <div key={s.id} className="p-4 flex flex-wrap items-center justify-between gap-3 hover:bg-surface-subtle transition-colors">
+                    <div className="flex min-w-0 flex-1 items-center gap-4">
                       <div className="p-2.5 rounded-lg bg-lime-50 text-lime-800 flex flex-col items-center">
                         <Calendar className="h-4 w-4" />
                         <span className="text-[10px] font-mono mt-0.5">{s.day}</span>
                       </div>
-                      <div>
-                        <div className="flex items-center gap-2">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
                           <span className="font-semibold text-ink">{s.truckName}</span>
                           <span className="text-muted">→</span>
                           <span className="font-semibold text-brand-700">{s.locationName}</span>
@@ -572,7 +632,7 @@ export function LocationManager({
                             {s.status.toUpperCase()}
                           </Badge>
                         </div>
-                        <p className="text-xs text-muted flex items-center gap-2 mt-0.5">
+                        <p className="text-xs text-muted flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5">
                           <Clock className="h-3.5 w-3.5" />
                           <span>{s.opensAt} - {s.closesAt}</span>
                           {s.travelKm && <span>• Travel: {s.travelKm} km</span>}
@@ -585,6 +645,7 @@ export function LocationManager({
               </div>
             )}
           </CardBody>
+          <ListPager view={stopView} />
         </Card>
       )}
 
@@ -595,12 +656,36 @@ export function LocationManager({
             title="Events & Catering Bookings"
             description="Corporate lunches, private wedding catering, festivals, and deposit balance tracking."
           />
+          <ListToolbar
+            view={eventView}
+            placeholder="Search event, organiser, phone…"
+            filters={[
+              { key: "status", label: "Status", options: [{ value: "inquiry", label: "Inquiry" }, { value: "quoted", label: "Quoted" }, { value: "confirmed", label: "Confirmed" }, { value: "completed", label: "Completed" }, { value: "cancelled", label: "Cancelled" }] },
+              { key: "kind", label: "Type", options: [{ value: "public_event", label: "Public event" }, { value: "private_catering", label: "Private catering" }, { value: "festival", label: "Festival" }, { value: "market", label: "Market" }] },
+              { key: "balance", label: "Balance", options: [{ value: "due", label: "Balance due" }, { value: "settled", label: "Settled / no booking" }] },
+            ]}
+            sorts={[
+              { key: "starts", label: "Date" },
+              { key: "value", label: "Contract value" },
+              { key: "name", label: "Name" },
+            ]}
+          >
+            <ExportButton
+              onClick={() =>
+                downloadCsv(
+                  `events-${new Date().toISOString().slice(0, 10)}.csv`,
+                  ["Event", "Type", "Status", "Starts", "Ends", "Location", "Organiser", "Phone", "Email", "Guests", "Contract (Rs)", "Paid (Rs)"],
+                  eventView.filtered.map((e) => [e.name, e.kind, e.status, new Date(e.startsAt).toISOString(), new Date(e.endsAt).toISOString(), e.locationName, e.organizerName, e.organizerPhone, e.organizerEmail, e.expectedGuests, e.booking ? (e.booking.contractValuePaise / 100).toFixed(2) : "", e.booking ? ((e.booking.depositPaidPaise + e.booking.balancePaidPaise) / 100).toFixed(2) : ""]),
+                )
+              }
+            />
+          </ListToolbar>
           <CardBody className="p-0">
-            {events.length === 0 ? (
-              <div className="p-8 text-center text-sm text-muted">No events or catering bookings found.</div>
+            {eventView.filtered.length === 0 ? (
+              <div className="p-8 text-center text-sm text-muted">{events.length ? "No events match these filters." : "No events or catering bookings found."}</div>
             ) : (
               <div className="divide-y divide-line">
-                {events.map((e) => {
+                {eventView.visible.map((e) => {
                   const b = e.booking;
                   const contractRs = b ? b.contractValuePaise / 100 : 0;
                   const paidRs = b ? (b.depositPaidPaise + b.balancePaidPaise) / 100 : 0;
@@ -658,6 +743,7 @@ export function LocationManager({
               </div>
             )}
           </CardBody>
+          <ListPager view={eventView} />
         </Card>
       )}
 

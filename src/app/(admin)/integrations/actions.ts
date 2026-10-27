@@ -11,6 +11,7 @@ import {
   SaveMappingInput,
   verifyConnection,
 } from "@/server/services/integrations/service";
+import { syncSheetsBackup } from "@/server/services/integrations/google-sheets";
 
 export const saveConnectionAction = action(
   {
@@ -53,5 +54,16 @@ export const saveMappingAction = action(
   },
   async (input, actor) => {
     return saveProductMapping(db, actor, input);
+  },
+);
+
+export const syncSheetsNowAction = action(
+  {
+    schema: z.object({}),
+    permission: "integrations.manage",
+    revalidate: ["/integrations"],
+  },
+  async (_input, actor) => {
+    return syncSheetsBackup(db, actor.businessId);
   },
 );

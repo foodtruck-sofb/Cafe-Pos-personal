@@ -5,7 +5,8 @@ import { Check, FolderPlus, Percent, Plus, Receipt, Tag, TrendingDown, Wallet, X
 import { Button } from "@/components/ui/button";
 import { Badge, Card, CardBody, CardHeader, StatCard } from "@/components/ui/layout";
 import { ConfirmButton, Dialog, useAction, useToast } from "@/components/ui/client";
-import { decideExpenseAction, markReimbursedAction, saveExpenseAction, saveExpenseCategoryAction } from "./actions";
+import { BulkBar, BulkButton, downloadCsv, ExportButton, ListPager, ListToolbar, SelectPageCheckbox, SelectRowCheckbox, useListView } from "@/components/ui/list-kit";
+import { bulkDecideExpensesAction, decideExpenseAction, markReimbursedAction, saveExpenseAction, saveExpenseCategoryAction } from "./actions";
 
 export type ExpenseRow = {
   id: string;
@@ -53,9 +54,6 @@ export function ExpenseManager({
   canApprove: boolean;
 }) {
   const toast = useToast();
-  const [search, setSearch] = useState("");
-  const [categoryFilter, setCategoryFilter] = useState("all");
-  const [statusFilter, setStatusFilter] = useState("all");
 
   // New Expense Dialog
   const [expenseDialogOpen, setExpenseDialogOpen] = useState(false);
@@ -123,19 +121,38 @@ export function ExpenseManager({
     });
   };
 
-  const filtered = useMemo(() => {
-    return expenses.filter((e) => {
-      const q = search.toLowerCase();
-      const matchSearch =
-        !search ||
-        e.description.toLowerCase().includes(q) ||
-        (e.vendor && e.vendor.toLowerCase().includes(q)) ||
-        e.categoryName.toLowerCase().includes(q);
-      const matchCat = categoryFilter === "all" || e.categoryId === categoryFilter;
-      const matchStatus = statusFilter === "all" || e.status === statusFilter;
-      return matchSearch && matchCat && matchStatus;
-    });
-  }, [expenses, search, categoryFilter, statusFilter]);
+  const view = useListView(expenses, {
+    getId: (e) => e.id,
+    searchText: (e) => [e.description, e.vendor, e.categoryName, e.locationName, e.submittedByName].filter(Boolean).join(" "),
+    filters: {
+      category: (e, v) => e.categoryId === v,
+      status: (e, v) => e.status === v,
+      location: (e, v) => (v === "none" ? !e.locationId : e.locationId === v),
+      payment: (e, v) => (v === "reimburse" ? e.isReimbursable && !e.reimbursedAt : e.paymentStatus === v),
+      month: (e, v) => e.expenseDate.startsWith(v),
+    },
+    sorts: {
+      date: (a, b) => a.expenseDate.localeCompare(b.expenseDate),
+      amount: (a, b) => a.amountPaise - b.amountPaise,
+      vendor: (a, b) => (a.vendor ?? "").localeCompare(b.vendor ?? ""),
+      category: (a, b) => a.categoryName.localeCompare(b.categoryName),
+    },
+    defaultSort: "date",
+  });
+  const months = [...new Set(expenses.map((e) => e.expenseDate.slice(0, 7)))].sort().reverse();
+  const exportExpenses = (rows: ExpenseRow[]) =>
+    downloadCsv(
+      `expenses-${new Date().toISOString().slice(0, 10)}.csv`,
+      ["Date", "Description", "Vendor", "Category", "Type", "Location", "Amount (Rs)", "GST (Rs)", "Payment method", "Payment", "Status", "Reimbursable", "Reimbursed", "Submitted by"],
+      rows.map((e) => [e.expenseDate, e.description, e.vendor, e.categoryName, e.categoryClassification, e.locationName, (e.amountPaise / 100).toFixed(2), (e.taxPaise / 100).toFixed(2), e.paymentMethod, e.paymentStatus, e.status, e.isReimbursable ? "Yes" : "No", e.reimbursedAt ? "Yes" : "No", e.submittedByName]),
+    );
+  const pendingSelected = view.selectedRows.filter((e) => e.status === "submitted").map((e) => e.id);
+  const { run: bulkDecide, pending: bulkDeciding } = useAction(bulkDecideExpensesAction, {
+    onSuccess: (n) => {
+      view.clearSelection();
+      toast({ tone: "success", message: `${n ?? 0} expense(s) updated.` });
+    },
+  });
 
   // Financial summary
   const summary = useMemo(() => {
@@ -285,41 +302,46 @@ export function ExpenseManager({
           }
         />
         <CardBody className="p-0">
-          <div className="flex flex-wrap items-center justify-between gap-3 p-4 border-b border-line bg-canvas/30">
-            <input
-              type="text"
-              placeholder="Search expenses by vendor or description..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full max-w-xs rounded-lg border border-line bg-surface px-3 py-1.5 text-sm focus:border-brand-500 focus:outline-none"
-            />
-            <div className="flex flex-wrap items-center gap-2">
-              <select
-                value={categoryFilter}
-                onChange={(e) => setCategoryFilter(e.target.value)}
-                className="rounded-lg border border-line bg-surface px-3 py-1.5 text-sm focus:outline-none"
-              >
-                <option value="all">All Categories</option>
-                {categories.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-              <select
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                className="rounded-lg border border-line bg-surface px-3 py-1.5 text-sm focus:outline-none"
-              >
-                <option value="all">All Statuses</option>
-                <option value="approved">Approved</option>
-                <option value="submitted">Submitted (Pending)</option>
-                <option value="rejected">Rejected</option>
-              </select>
-            </div>
-          </div>
+          <ListToolbar
+            view={view}
+            placeholder="Search description, vendor, category…"
+            filters={[
+              { key: "status", label: "Status", options: [{ value: "submitted", label: "Pending approval" }, { value: "approved", label: "Approved" }, { value: "rejected", label: "Rejected" }] },
+              { key: "category", label: "Category", options: categories.map((c) => ({ value: c.id, label: c.name })) },
+              { key: "month", label: "Month", options: months.map((m) => ({ value: m, label: m })) },
+              { key: "location", label: "Location", options: [...locations.map((l) => ({ value: l.id, label: l.name })), { value: "none", label: "No location" }] },
+              { key: "payment", label: "Payment", options: [{ value: "paid", label: "Paid" }, { value: "unpaid", label: "Unpaid" }, { value: "reimburse", label: "Awaiting reimbursement" }] },
+            ]}
+            sorts={[
+              { key: "date", label: "Date" },
+              { key: "amount", label: "Amount" },
+              { key: "vendor", label: "Vendor" },
+              { key: "category", label: "Category" },
+            ]}
+          >
+            <ExportButton onClick={() => exportExpenses(view.filtered)} label={view.activeFilterCount ? `Export ${view.filtered.length}` : "Export all"} />
+          </ListToolbar>
+          <BulkBar view={view}>
+            <BulkButton onClick={() => exportExpenses(view.selectedRows)}>Export selected</BulkButton>
+            {canApprove ? (
+              <>
+                <BulkButton disabled={bulkDeciding || !pendingSelected.length} onClick={() => bulkDecide({ expenseIds: pendingSelected, approve: true })}>
+                  Approve {pendingSelected.length || ""}
+                </BulkButton>
+                <BulkButton
+                  tone="danger"
+                  disabled={bulkDeciding || !pendingSelected.length}
+                  onClick={() => {
+                    if (confirm(`Reject ${pendingSelected.length} pending expense(s)?`)) bulkDecide({ expenseIds: pendingSelected, approve: false });
+                  }}
+                >
+                  Reject {pendingSelected.length || ""}
+                </BulkButton>
+              </>
+            ) : null}
+          </BulkBar>
 
-          {filtered.length === 0 ? (
+          {view.filtered.length === 0 ? (
             <div className="p-12 text-center text-muted">
               <TrendingDown className="size-10 mx-auto mb-3 opacity-30 text-brand-700" />
               <p className="font-medium text-ink">No expenses recorded for this selection</p>
@@ -336,6 +358,9 @@ export function ExpenseManager({
               <table className="w-full text-left text-sm">
                 <thead className="border-b border-line bg-canvas/60 text-xs font-semibold uppercase text-muted">
                   <tr>
+                    <th className="w-10 pl-5 py-3">
+                      <SelectPageCheckbox view={view} />
+                    </th>
                     <th className="px-5 py-3">Date</th>
                     <th className="px-5 py-3">Description & Vendor</th>
                     <th className="px-5 py-3">Category</th>
@@ -346,8 +371,11 @@ export function ExpenseManager({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
-                  {filtered.map((exp) => (
-                    <tr key={exp.id} className="hover:bg-canvas/50 transition-colors">
+                  {view.visible.map((exp) => (
+                    <tr key={exp.id} className={`hover:bg-canvas/50 transition-colors ${view.isSelected(exp.id) ? "bg-lime-50/60" : ""}`}>
+                      <td className="pl-5 py-3.5">
+                        <SelectRowCheckbox view={view} id={exp.id} label={exp.description} />
+                      </td>
                       <td className="px-5 py-3.5 whitespace-nowrap text-xs text-muted">
                         <div className="font-medium text-ink">
                           {new Date(exp.expenseDate).toLocaleDateString("en-IN", {
@@ -466,6 +494,7 @@ export function ExpenseManager({
             </div>
           )}
         </CardBody>
+        <ListPager view={view} />
       </Card>
 
       {/* Record Expense Dialog */}

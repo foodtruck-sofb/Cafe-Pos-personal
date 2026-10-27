@@ -8,6 +8,13 @@
       "when": 1792044122876,
       "tag": "0000_init",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1792405102198,
+      "tag": "0001_kiosk_studio",
+      "breakpoints": true
     }
   ]
 }

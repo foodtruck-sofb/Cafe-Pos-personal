@@ -1,4 +1,4 @@
-import { and, count, desc, eq, sql } from "drizzle-orm";
+import { and, count, desc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Db, DbOrTx } from "../db/create";
 import * as s from "../db/schema";
@@ -188,4 +188,17 @@ export async function listRedemptions(db: DbOrTx, businessId: string, couponId?:
     )
     .orderBy(desc(s.couponRedemptions.createdAt))
     .limit(100);
+}
+
+export async function bulkSetCouponsActive(db: Db, actor: Actor, couponIds: string[], isActive: boolean) {
+  assertCan(actor, "promotions.manage");
+  return db.transaction(async (tx) => {
+    const rows = await tx
+      .update(s.coupons)
+      .set({ isActive })
+      .where(and(eq(s.coupons.businessId, actor.businessId), inArray(s.coupons.id, couponIds)))
+      .returning({ code: s.coupons.code });
+    await audit(tx, actor, { action: isActive ? "coupon.bulk_enabled" : "coupon.bulk_disabled", entityType: "coupon", summary: `${rows.length} coupon(s): ${rows.map((r) => r.code).join(", ").slice(0, 400)}` });
+    return rows.length;
+  });
 }

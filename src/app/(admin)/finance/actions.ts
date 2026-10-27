@@ -34,6 +34,15 @@ export const decideExpenseAction = action(
   async (i, actor) => decideExpense(db, actor, i.expenseId, i.approve),
 );
 
+export const bulkDecideExpensesAction = action(
+  { schema: z.object({ expenseIds: z.array(z.uuid()).min(1).max(500), approve: z.boolean() }), permission: "expenses.approve" },
+  async (i, actor) => {
+    // ponytail: one transaction per expense, reusing the single-expense rules; fine at a few hundred.
+    for (const id of i.expenseIds) await decideExpense(db, actor, id, i.approve);
+    return i.expenseIds.length;
+  },
+);
+
 export const saveExpenseCategoryAction = action(
   { schema: ExpenseCategoryInput, permission: "expenses.manage" },
   async (i, actor) => saveExpenseCategory(db, actor, i),

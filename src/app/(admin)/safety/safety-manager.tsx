@@ -14,6 +14,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge, Card, CardBody, CardHeader } from "@/components/ui/layout";
 import { Dialog, useAction, useToast } from "@/components/ui/client";
+import { downloadCsv, ExportButton, ListPager, ListToolbar, useListView } from "@/components/ui/list-kit";
 import {
   completeRunAction,
   getRunDetailsAction,
@@ -100,6 +101,29 @@ export function SafetyManager({
 }) {
   const toast = useToast();
   const [activeTab, setActiveTab] = useState<"runs" | "templates">("runs");
+  const runView = useListView(runs, {
+    getId: (r) => r.id,
+    searchText: (r) => [r.templateName, r.templateCategory, r.truckName, r.startedByName, r.notes].filter(Boolean).join(" "),
+    filters: {
+      status: (r, v) => r.status === v,
+      issues: (r, v) => (v === "yes" ? r.exceptionCount > 0 : r.exceptionCount === 0),
+      template: (r, v) => r.templateId === v,
+      truck: (r, v) => r.truckId === v,
+      month: (r, v) => r.day.startsWith(v),
+    },
+    sorts: {
+      day: (a, b) => a.day.localeCompare(b.day) || +new Date(a.createdAt) - +new Date(b.createdAt),
+      issues: (a, b) => a.exceptionCount - b.exceptionCount,
+    },
+    defaultSort: "day",
+  });
+  const runMonths = [...new Set(runs.map((r) => r.day.slice(0, 7)))].sort().reverse();
+  const exportRuns = (rows: RunRow[]) =>
+    downloadCsv(
+      `safety-runs-${new Date().toISOString().slice(0, 10)}.csv`,
+      ["Day", "Checklist", "Category", "Truck", "Status", "Exceptions", "Started by", "Completed at", "Notes"],
+      rows.map((r) => [r.day, r.templateName, r.templateCategory, r.truckName, r.status, r.exceptionCount, r.startedByName, r.completedAt ? new Date(r.completedAt).toISOString() : "", r.notes]),
+    );
 
   // Start Run Modal
   const [startModalOpen, setStartModalOpen] = useState(false);
@@ -275,7 +299,7 @@ export function SafetyManager({
       {/* KPI Overview */}
       <div className="grid gap-4 sm:grid-cols-4">
         <Card>
-          <CardBody className="p-4 flex items-center justify-between">
+          <CardBody className="flex items-center justify-between gap-3">
             <div>
               <p className="text-xs text-muted uppercase font-semibold">Total Completed Runs</p>
               <p className="text-2xl font-bold text-ink mt-0.5">{completedRunsCount}</p>
@@ -286,7 +310,7 @@ export function SafetyManager({
           </CardBody>
         </Card>
         <Card>
-          <CardBody className="p-4 flex items-center justify-between">
+          <CardBody className="flex items-center justify-between gap-3">
             <div>
               <p className="text-xs text-muted uppercase font-semibold">Exceptions Flagged</p>
               <p className="text-2xl font-bold text-red-600 mt-0.5">{totalExceptionsFlagged}</p>
@@ -297,7 +321,7 @@ export function SafetyManager({
           </CardBody>
         </Card>
         <Card>
-          <CardBody className="p-4 flex items-center justify-between">
+          <CardBody className="flex items-center justify-between gap-3">
             <div>
               <p className="text-xs text-muted uppercase font-semibold">Active Templates</p>
               <p className="text-2xl font-bold text-ink mt-0.5">{templates.length}</p>
@@ -308,7 +332,7 @@ export function SafetyManager({
           </CardBody>
         </Card>
         <Card>
-          <CardBody className="p-4 flex items-center justify-between">
+          <CardBody className="flex items-center justify-between gap-3">
             <div>
               <p className="text-xs text-muted uppercase font-semibold">Compliance Rate</p>
               <p className="text-2xl font-bold text-lime-700 mt-0.5">
@@ -325,10 +349,10 @@ export function SafetyManager({
       </div>
 
       {/* Tabs */}
-      <div className="border-b border-line flex gap-6 text-sm font-medium">
+      <div className="flex gap-6 overflow-x-auto border-b border-line text-sm font-medium [scrollbar-width:none]">
         <button
           onClick={() => setActiveTab("runs")}
-          className={`pb-3 border-b-2 flex items-center gap-2 transition-colors ${
+          className={`pb-3 border-b-2 flex shrink-0 items-center gap-2 whitespace-nowrap transition-colors ${
             activeTab === "runs"
               ? "border-brand-600 text-brand-700 font-semibold"
               : "border-transparent text-muted hover:text-ink"
@@ -339,7 +363,7 @@ export function SafetyManager({
         </button>
         <button
           onClick={() => setActiveTab("templates")}
-          className={`pb-3 border-b-2 flex items-center gap-2 transition-colors ${
+          className={`pb-3 border-b-2 flex shrink-0 items-center gap-2 whitespace-nowrap transition-colors ${
             activeTab === "templates"
               ? "border-brand-600 text-brand-700 font-semibold"
               : "border-transparent text-muted hover:text-ink"
@@ -357,16 +381,33 @@ export function SafetyManager({
             title="Daily Inspection Logs & Temperature Runs"
             description="HACCP compliance logs, temperature readings, and sign-offs."
           />
+          <ListToolbar
+            view={runView}
+            placeholder="Search checklist, truck, staff…"
+            filters={[
+              { key: "status", label: "Status", options: [{ value: "in_progress", label: "In progress" }, { value: "completed", label: "Completed" }] },
+              { key: "issues", label: "Exceptions", options: [{ value: "yes", label: "Has exceptions" }, { value: "no", label: "All clear" }] },
+              { key: "template", label: "Checklist", options: templates.map((t) => ({ value: t.id, label: t.name })) },
+              { key: "truck", label: "Truck", options: trucks.map((t) => ({ value: t.id, label: t.name })) },
+              { key: "month", label: "Month", options: runMonths.map((m) => ({ value: m, label: m })) },
+            ]}
+            sorts={[
+              { key: "day", label: "Day" },
+              { key: "issues", label: "Exceptions" },
+            ]}
+          >
+            <ExportButton onClick={() => exportRuns(runView.filtered)} label={runView.activeFilterCount ? `Export ${runView.filtered.length}` : "Export all"} />
+          </ListToolbar>
           <CardBody className="p-0">
-            {runs.length === 0 ? (
+            {runView.filtered.length === 0 ? (
               <div className="p-8 text-center text-sm text-muted">
-                No safety inspection runs recorded yet. Click &ldquo;Start Safety Checklist&rdquo; to begin.
+                {runs.length ? "No runs match these filters." : <>No safety inspection runs recorded yet. Click &ldquo;Start Safety Checklist&rdquo; to begin.</>}
               </div>
             ) : (
               <div className="divide-y divide-line">
-                {runs.map((r) => (
-                  <div key={r.id} className="p-4 flex items-center justify-between hover:bg-surface-subtle transition-colors">
-                    <div className="flex items-center gap-3">
+                {runView.visible.map((r) => (
+                  <div key={r.id} className="p-4 flex flex-wrap items-center justify-between gap-3 hover:bg-surface-subtle transition-colors">
+                    <div className="flex min-w-0 flex-1 items-center gap-3">
                       <div
                         className={`p-2.5 rounded-lg ${
                           r.exceptionCount > 0
@@ -410,6 +451,7 @@ export function SafetyManager({
               </div>
             )}
           </CardBody>
+          <ListPager view={runView} />
         </Card>
       )}
 

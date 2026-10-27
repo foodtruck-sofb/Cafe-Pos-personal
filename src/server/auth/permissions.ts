@@ -37,6 +37,8 @@ export const PERMISSIONS = {
   "checklists.operate": "Complete checklists",
   "checklists.manage": "Configure checklist templates",
   "devices.manage": "Manage devices, kiosks, printers and QR codes",
+  "kiosk.content": "Edit kiosk content, media and campaign drafts (Kiosk Studio)",
+  "kiosk.publish": "Publish, roll back and pause kiosk content; kiosk maintenance mode",
   "integrations.manage": "Manage delivery platform and payment integrations",
   "settings.manage": "Change business settings",
   "users.manage": "Manage users, roles and permissions",

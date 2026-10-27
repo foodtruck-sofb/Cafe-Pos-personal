@@ -4,6 +4,8 @@ import { z } from "zod";
 import { db } from "@/server/db/client";
 import { action } from "@/server/actions/safe-action";
 import {
+  BulkProductInput,
+  bulkUpdateProducts,
   CategoryInput,
   ModifierGroupInput,
   ProductInput,
@@ -32,6 +34,8 @@ export const restoreProductAction = action({ schema: z.object({ productId: z.uui
   await restoreProduct(db, actor, i.productId);
   return null;
 });
+
+export const bulkProductsAction = action({ schema: BulkProductInput, permission: "menu.view", revalidate: ["/menu"] }, async (i, actor) => bulkUpdateProducts(db, actor, i));
 
 export const saveCategoryAction = action({ schema: CategoryInput, permission: "menu.manage" }, async (i, actor) => saveCategory(db, actor, i));
 

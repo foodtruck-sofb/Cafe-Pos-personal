@@ -62,7 +62,7 @@ export function Badge({
     <span
       {...props}
       className={cn(
-        "inline-flex items-center justify-center gap-1 rounded-full border whitespace-nowrap ft-press transition-colors",
+        "inline-flex shrink-0 items-center justify-center gap-1 rounded-full border whitespace-nowrap transition-colors",
         sizes[size],
         tones[activeTone],
         className,

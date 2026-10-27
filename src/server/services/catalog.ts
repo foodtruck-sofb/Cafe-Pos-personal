@@ -250,6 +250,42 @@ export async function setProductAvailability(db: Db, actor: Actor, productId: st
   });
 }
 
+export const BulkProductInput = z.object({
+  productIds: z.array(z.uuid()).min(1).max(200),
+  op: z.enum(["available", "unavailable", "category", "remove", "restore"]),
+  categoryId: z.uuid().optional(),
+});
+
+/** Applies one change to many products, reusing the single-product rules (scoping, archive-vs-delete, audit). */
+export async function bulkUpdateProducts(db: Db, actor: Actor, raw: z.input<typeof BulkProductInput>) {
+  const i = BulkProductInput.parse(raw);
+  if (i.op === "category") {
+    assertCan(actor, "menu.manage");
+    if (!i.categoryId) throw invalid("Pick a category");
+    return db.transaction(async (tx) => {
+      const [cat] = await tx.select().from(s.categories).where(and(eq(s.categories.id, i.categoryId!), eq(s.categories.businessId, actor.businessId)));
+      if (!cat) throw notFound("Category");
+      const rows = await tx
+        .update(s.products)
+        .set({ categoryId: cat.id, updatedAt: new Date() })
+        .where(and(inArray(s.products.id, i.productIds), eq(s.products.businessId, actor.businessId)))
+        .returning({ id: s.products.id });
+      await audit(tx, actor, { action: "product.bulk_category", entityType: "product", summary: `${rows.length} product(s) moved to ${cat.name}` });
+      return { updated: rows.length, archived: 0 };
+    });
+  }
+  let updated = 0;
+  let archived = 0;
+  // ponytail: one transaction per product; fine at menu sizes (≤200 per call).
+  for (const id of i.productIds) {
+    if (i.op === "available" || i.op === "unavailable") await setProductAvailability(db, actor, id, i.op === "available");
+    else if (i.op === "restore") await restoreProduct(db, actor, id);
+    else if ((await removeProduct(db, actor, id)).result === "archived") archived++;
+    updated++;
+  }
+  return { updated, archived };
+}
+
 /**
  * Deletion rule: a product that was ever sold, or has recipes/stock links, can only be archived
  * (historical orders keep their snapshot). A never-used product is deleted.

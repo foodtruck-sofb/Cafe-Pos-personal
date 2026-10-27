@@ -227,7 +227,11 @@ export function DeviceManager({
                 <Field label="Pickup instructions" className="sm:col-span-2">
                   {(p) => <Textarea {...p} rows={2} value={editing.pickupInstructions ?? ""} onChange={(e) => setEditing({ ...editing, pickupInstructions: e.target.value })} placeholder="Pay at the counter, then watch the screen for your number." />}
                 </Field>
-                <Notice tone="blue">Kiosk payments: pay at counter. Online card/UPI at the kiosk needs a payment provider connected under Delivery Integrations.</Notice>
+                <div className="sm:col-span-2">
+                  <Notice tone="blue">
+                    Kiosk payments: pay at counter. Online card/UPI at the kiosk needs a payment provider connected under Delivery Integrations. Order types (takeaway / dine-in) are set in Kiosk Studio → Theme &amp; behaviour.
+                  </Notice>
+                </div>
               </>
             ) : null}
             {editing.type === "kds" ? (

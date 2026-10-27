@@ -1,35 +1,41 @@
 import { redirect } from "next/navigation";
 import { db } from "@/server/db/client";
-import { getDevice, getDeviceOrUser } from "@/server/auth/device-context";
-import { getChannelByCode, getSettings } from "@/server/services/business";
+import { resolveKioskContext } from "@/server/kiosk-context";
+import { getSettings } from "@/server/services/business";
 import { loadChannelMenu, publicMenu } from "@/server/services/menu";
 import { getDirectUpiConfig } from "@/server/services/integrations/service";
-import { KioskClient } from "./kiosk-client";
+import { kioskRuntime } from "@/server/services/kiosk/config";
+import { KioskApp } from "@/components/kiosk/app/kiosk-app";
 
 export const metadata = { title: "Order here" };
 
-/** Customer kiosk. A paired, active kiosk device or a manager/owner preview can open it. */
-export default async function KioskPage() {
-  const dev = await getDevice();
-  const actor = dev?.device.type === "kiosk" ? dev.actor : await getDeviceOrUser("kiosk", "devices.manage");
-  if (!actor) redirect("/kiosk/pair");
-  const d = dev?.device;
-  const [settings, directUpi] = await Promise.all([
-    getSettings(db, actor.businessId),
-    getDirectUpiConfig(db, actor.businessId),
+/**
+ * Customer kiosk. A paired, active kiosk device sees published Kiosk Studio content; a signed-in manager or
+ * Kiosk Studio editor gets a preview (`?preview=draft` shows the unpublished draft and never places orders).
+ */
+export default async function KioskPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const sp = await searchParams;
+  const param = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : null);
+  const ctx = await resolveKioskContext({ wantDraft: param("preview") === "draft" });
+  if (!ctx) redirect("/kiosk/pair");
+  const d = ctx.device;
+  const [settings, directUpi, menu, runtime] = await Promise.all([
+    getSettings(db, ctx.businessId),
+    getDirectUpiConfig(db, ctx.businessId),
+    loadChannelMenu(db, ctx.businessId, ctx.channelId, { locationId: ctx.locationId }).then(publicMenu),
+    kioskRuntime(db, ctx.businessId, ctx.channelId, { draft: ctx.draft }),
   ]);
-  const channel = await getChannelByCode(db, actor.businessId, "kiosk");
-  const channelId = d?.channelId ?? channel.id;
-  const menu = publicMenu(await loadChannelMenu(db, actor.businessId, channelId, { locationId: d?.locationId ?? null }));
   return (
-    <KioskClient
+    <KioskApp
       menu={menu}
+      runtime={runtime}
       businessName={settings.displayName}
-      welcomeMessage={d?.welcomeMessage ?? `Welcome to ${settings.displayName}`}
-      pickupInstructions={d?.pickupInstructions ?? "Pay at counter · Collect at window"}
-      idleTimeoutSeconds={d?.idleTimeoutSeconds ?? 90}
-      sendsToKitchenBeforePayment={settings.kioskSendToKitchenBeforePayment}
+      pickupInstructions={d?.pickupInstructions ?? null}
+      payAtCounter={d ? d.paymentMethods.includes("pay_at_counter") : true}
       directUpi={directUpi}
+      preview={!d}
+      previewScreen={d ? null : param("screen")}
+      previewLanguage={param("lang")}
     />
   );
 }

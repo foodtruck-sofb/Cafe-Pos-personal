@@ -24,7 +24,7 @@ export function CardHeader({ title, description, actions }: { title: ReactNode; 
         <h2 className="text-base font-bold tracking-tight text-ink">{title}</h2>
         {description ? <p className="mt-0.5 text-xs text-muted leading-relaxed">{description}</p> : null}
       </div>
-      {actions ? <div className="flex flex-wrap items-center gap-2 shrink-0">{actions}</div> : null}
+      {actions ? <div className="flex max-w-full flex-wrap items-center gap-2">{actions}</div> : null}
     </div>
   );
 }
@@ -68,14 +68,14 @@ export function PageHeader({
           </ol>
         </nav>
       ) : null}
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="min-w-0">
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-ink font-[family-name:var(--font-display)]">
+      <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
+        <div className="min-w-0 max-w-full">
+          <h1 className="text-2xl sm:text-3xl leading-tight font-bold tracking-tight text-ink break-words font-[family-name:var(--font-display)]">
             {title}
           </h1>
           {description ? <p className="mt-1 max-w-3xl text-sm text-muted leading-relaxed">{description}</p> : null}
         </div>
-        {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+        {actions ? <div className="flex max-w-full flex-wrap items-center gap-2">{actions}</div> : null}
       </div>
     </header>
   );
@@ -210,7 +210,7 @@ export function StatCard({
       <div className="flex flex-wrap items-baseline justify-between gap-1.5 sm:gap-2">
         <p
           className={cn(
-            "tabular font-display text-xl sm:text-2xl lg:text-3xl font-extrabold tracking-tight text-ink truncate",
+            "tabular min-w-0 max-w-full font-display text-xl sm:text-2xl lg:text-3xl font-extrabold tracking-tight text-ink truncate",
             tone === "bad" && "text-rose-600",
             tone === "warn" && "text-amber-600",
             tone === "good" && "text-lime-700",

@@ -1,12 +1,11 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import {
   Check,
   Edit2,
   Lock,
   Plus,
-  Search,
   Shield,
   ShieldCheck,
   UserCheck,
@@ -17,7 +16,8 @@ import { Button } from "@/components/ui/button";
 import { Badge, Card, CardBody, CardHeader } from "@/components/ui/layout";
 import { Dialog, useAction, useToast } from "@/components/ui/client";
 import { PERMISSIONS, type Permission } from "@/server/auth/permissions";
-import { saveRoleAction, saveUserAction } from "./actions";
+import { BulkBar, BulkButton, downloadCsv, ExportButton, ListPager, ListToolbar, SelectPageCheckbox, SelectRowCheckbox, useListView } from "@/components/ui/list-kit";
+import { bulkUserStatusAction, saveRoleAction, saveUserAction } from "./actions";
 import { ResetLinkButton } from "./reset-link-button";
 
 export type UserRow = {
@@ -79,7 +79,6 @@ export function UsersManager({
 }) {
   const toast = useToast();
   const [activeTab, setActiveTab] = useState<"users" | "roles">("users");
-  const [searchUser, setSearchUser] = useState("");
 
   // User Modal
   const [userModalOpen, setUserModalOpen] = useState(false);
@@ -208,17 +207,37 @@ export function UsersManager({
     }
   };
 
-  const filteredUsers = useMemo(() => {
-    if (!searchUser.trim()) return users;
-    const q = searchUser.toLowerCase();
-    return users.filter(
-      (u) =>
-        u.name.toLowerCase().includes(q) ||
-        u.email.toLowerCase().includes(q) ||
-        u.phone?.toLowerCase().includes(q) ||
-        u.roles.some((r) => r.name.toLowerCase().includes(q)),
+  const userView = useListView(users, {
+    getId: (u) => u.id,
+    searchText: (u) => [u.name, u.email, u.phone, ...u.roles.map((r) => r.name)].filter(Boolean).join(" "),
+    filters: {
+      status: (u, v) => u.status === v,
+      role: (u, v) => u.roles.some((r) => r.id === v),
+      mfa: (u, v) => (v === "on" ? u.mfaEnabled : !u.mfaEnabled),
+      login: (u, v) => (v === "never" ? !u.lastLoginAt : !!u.lastLoginAt),
+    },
+    sorts: {
+      name: (a, b) => a.name.localeCompare(b.name),
+      lastLogin: (a, b) => (a.lastLoginAt ? +new Date(a.lastLoginAt) : 0) - (b.lastLoginAt ? +new Date(b.lastLoginAt) : 0),
+      created: (a, b) => +new Date(a.createdAt) - +new Date(b.createdAt),
+    },
+    defaultSort: "name",
+    defaultDir: "asc",
+  });
+  const exportUsers = (rows: UserRow[]) =>
+    downloadCsv(
+      `users-${new Date().toISOString().slice(0, 10)}.csv`,
+      ["Name", "Email", "Phone", "Status", "Owner", "MFA", "Roles", "Last login", "Created"],
+      rows.map((u) => [u.name, u.email, u.phone, u.status, u.isOwner ? "Yes" : "No", u.mfaEnabled ? "On" : "Off", u.roles.map((r) => r.name).join("; "), u.lastLoginAt ? new Date(u.lastLoginAt).toISOString() : "", new Date(u.createdAt).toISOString()]),
     );
-  }, [users, searchUser]);
+  // The owner account is never bulk-changed; the server skips it (and your own account) too.
+  const bulkTargets = userView.selectedRows.filter((u) => !u.isOwner).map((u) => u.id);
+  const { run: runBulkStatus, pending: bulkStatusPending } = useAction(bulkUserStatusAction, {
+    onSuccess: (r) => {
+      userView.clearSelection();
+      toast({ tone: "success", message: `${r?.updated ?? 0} user(s) updated${r?.skipped ? `, ${r.skipped} skipped (owner, yourself or unchanged)` : ""}.` });
+    },
+  });
 
   return (
     <div className="space-y-6">
@@ -250,7 +269,7 @@ export function UsersManager({
       {/* KPI Overview */}
       <div className="grid gap-4 sm:grid-cols-4">
         <Card>
-          <CardBody className="p-4 flex items-center justify-between">
+          <CardBody className="flex items-center justify-between gap-3">
             <div>
               <p className="text-xs text-muted uppercase font-semibold">Total Users</p>
               <p className="text-2xl font-bold text-ink mt-0.5">{users.length}</p>
@@ -261,7 +280,7 @@ export function UsersManager({
           </CardBody>
         </Card>
         <Card>
-          <CardBody className="p-4 flex items-center justify-between">
+          <CardBody className="flex items-center justify-between gap-3">
             <div>
               <p className="text-xs text-muted uppercase font-semibold">Active Accounts</p>
               <p className="text-2xl font-bold text-brand-700 mt-0.5">
@@ -274,7 +293,7 @@ export function UsersManager({
           </CardBody>
         </Card>
         <Card>
-          <CardBody className="p-4 flex items-center justify-between">
+          <CardBody className="flex items-center justify-between gap-3">
             <div>
               <p className="text-xs text-muted uppercase font-semibold">Configured Roles</p>
               <p className="text-2xl font-bold text-ink mt-0.5">{roles.length}</p>
@@ -285,7 +304,7 @@ export function UsersManager({
           </CardBody>
         </Card>
         <Card>
-          <CardBody className="p-4 flex items-center justify-between">
+          <CardBody className="flex items-center justify-between gap-3">
             <div>
               <p className="text-xs text-muted uppercase font-semibold">MFA Enrolled</p>
               <p className="text-2xl font-bold text-amber-700 mt-0.5">
@@ -300,10 +319,10 @@ export function UsersManager({
       </div>
 
       {/* Tabs */}
-      <div className="border-b border-line flex gap-6 text-sm font-medium">
+      <div className="flex gap-6 overflow-x-auto border-b border-line text-sm font-medium [scrollbar-width:none]">
         <button
           onClick={() => setActiveTab("users")}
-          className={`pb-3 border-b-2 flex items-center gap-2 transition-colors ${
+          className={`pb-3 border-b-2 flex shrink-0 items-center gap-2 whitespace-nowrap transition-colors ${
             activeTab === "users"
               ? "border-brand-600 text-brand-700 font-semibold"
               : "border-transparent text-muted hover:text-ink"
@@ -314,7 +333,7 @@ export function UsersManager({
         </button>
         <button
           onClick={() => setActiveTab("roles")}
-          className={`pb-3 border-b-2 flex items-center gap-2 transition-colors ${
+          className={`pb-3 border-b-2 flex shrink-0 items-center gap-2 whitespace-nowrap transition-colors ${
             activeTab === "roles"
               ? "border-brand-600 text-brand-700 font-semibold"
               : "border-transparent text-muted hover:text-ink"
@@ -331,32 +350,60 @@ export function UsersManager({
           <CardHeader
             title="User Directory"
             description="Manage login access, assigned roles, and MFA security status."
-            actions={
-              <div className="relative w-full sm:w-72">
-                <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted" />
-                <input
-                  type="text"
-                  placeholder="Search name, email, role..."
-                  value={searchUser}
-                  onChange={(e) => setSearchUser(e.target.value)}
-                  className="w-full pl-9 pr-3 py-1.5 text-xs rounded-lg border border-line bg-surface focus:border-brand-500 focus:outline-none"
-                />
-              </div>
-            }
           />
+          <ListToolbar
+            view={userView}
+            placeholder="Search name, email, role…"
+            filters={[
+              { key: "status", label: "Status", options: [{ value: "active", label: "Active" }, { value: "invited", label: "Invited" }, { value: "suspended", label: "Suspended" }] },
+              { key: "role", label: "Role", options: roles.map((r) => ({ value: r.id, label: r.name })) },
+              { key: "mfa", label: "MFA", options: [{ value: "on", label: "MFA on" }, { value: "off", label: "MFA off" }] },
+              { key: "login", label: "Login", options: [{ value: "never", label: "Never logged in" }, { value: "yes", label: "Has logged in" }] },
+            ]}
+            sorts={[
+              { key: "name", label: "Name" },
+              { key: "lastLogin", label: "Last login" },
+              { key: "created", label: "Created" },
+            ]}
+          >
+            <ExportButton onClick={() => exportUsers(userView.filtered)} label={userView.activeFilterCount ? `Export ${userView.filtered.length}` : "Export all"} />
+          </ListToolbar>
+          <BulkBar view={userView}>
+            <BulkButton onClick={() => exportUsers(userView.selectedRows)}>Export selected</BulkButton>
+            {canManage ? (
+              <>
+                <BulkButton disabled={bulkStatusPending || !bulkTargets.length} onClick={() => runBulkStatus({ userIds: bulkTargets, status: "active" })}>
+                  Activate
+                </BulkButton>
+                <BulkButton
+                  tone="danger"
+                  disabled={bulkStatusPending || !bulkTargets.length}
+                  onClick={() => {
+                    if (confirm(`Suspend ${bulkTargets.length} user(s)? They are signed out everywhere and cannot log in until reactivated.`)) runBulkStatus({ userIds: bulkTargets, status: "suspended" });
+                  }}
+                >
+                  Suspend
+                </BulkButton>
+              </>
+            ) : null}
+          </BulkBar>
           <CardBody className="p-0">
-            {filteredUsers.length === 0 ? (
-              <div className="p-8 text-center text-sm text-muted">No users found.</div>
+            {userView.filtered.length === 0 ? (
+              <div className="p-8 text-center text-sm text-muted">No users match these filters.</div>
             ) : (
               <div className="divide-y divide-line">
-                {filteredUsers.map((u) => (
-                  <div key={u.id} className="p-4 flex items-center justify-between hover:bg-surface-subtle transition-colors">
-                    <div className="flex items-center gap-3">
+                <label className="flex items-center gap-3 bg-surface-subtle px-4 py-2 text-xs font-semibold text-muted">
+                  <SelectPageCheckbox view={userView} /> Select this page
+                </label>
+                {userView.visible.map((u) => (
+                  <div key={u.id} className="p-4 flex flex-wrap items-center justify-between gap-3 hover:bg-surface-subtle transition-colors">
+                    <div className="flex min-w-0 flex-1 items-center gap-3">
+                      <SelectRowCheckbox view={userView} id={u.id} label={u.name} />
                       <div className="w-10 h-10 rounded-full bg-lime-100 text-lime-800 font-bold flex items-center justify-center text-sm">
                         {u.name.slice(0, 2).toUpperCase()}
                       </div>
-                      <div>
-                        <div className="flex items-center gap-2">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
                           <span className="font-semibold text-ink">{u.name}</span>
                           {u.isOwner && <Badge tone="amber">Owner</Badge>}
                           <Badge tone={u.status === "active" ? "green" : u.status === "invited" ? "blue" : "red"}>
@@ -364,7 +411,7 @@ export function UsersManager({
                           </Badge>
                           {u.mfaEnabled && <Badge tone="green">MFA ON</Badge>}
                         </div>
-                        <p className="text-xs text-muted flex items-center gap-2 mt-0.5">
+                        <p className="text-xs text-muted flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5">
                           <span>✉️ {u.email}</span>
                           {u.phone && <span>📞 {u.phone}</span>}
                           {u.lastLoginAt && (
@@ -374,7 +421,7 @@ export function UsersManager({
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-3">
+                    <div className="flex flex-wrap items-center gap-3">
                       <div className="flex flex-wrap gap-1 max-w-xs justify-end">
                         {u.roles.map((r) => (
                           <Badge key={r.id} tone="neutral">{r.name}</Badge>
@@ -396,6 +443,7 @@ export function UsersManager({
               </div>
             )}
           </CardBody>
+          <ListPager view={userView} />
         </Card>
       )}
 

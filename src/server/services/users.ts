@@ -89,6 +89,24 @@ export async function issueResetLink(db: Db, actor: Actor, userId: string) {
   });
 }
 
+/**
+ * Bulk activate/suspend. Mirrors saveUser: the owner account and the caller's own account are
+ * skipped, and suspending ends that user's sessions.
+ */
+export async function bulkSetUserStatus(db: Db, actor: Actor, userIds: string[], status: "active" | "suspended") {
+  assertCan(actor, "users.manage");
+  return db.transaction(async (tx) => {
+    const rows = await tx.select().from(s.users).where(and(eq(s.users.businessId, actor.businessId), inArray(s.users.id, userIds)));
+    const selfId = actor.kind === "user" ? actor.userId : null;
+    const targets = rows.filter((u) => !u.isOwner && u.id !== selfId && u.status !== status);
+    if (!targets.length) return { updated: 0, skipped: userIds.length };
+    await tx.update(s.users).set({ status }).where(inArray(s.users.id, targets.map((u) => u.id)));
+    if (status !== "active") for (const u of targets) await revokeAllSessions(tx, u.id);
+    await audit(tx, actor, { action: `user.bulk_${status}`, entityType: "user", summary: `${targets.length} user(s) ${status}: ${targets.map((u) => u.email).join(", ").slice(0, 400)}` });
+    return { updated: targets.length, skipped: userIds.length - targets.length };
+  });
+}
+
 export async function saveUser(db: Db, actor: Actor, raw: z.input<typeof SaveUserInput>) {
   assertCan(actor, "users.manage");
   const input = SaveUserInput.parse(raw);

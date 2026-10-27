@@ -5,6 +5,7 @@ import { AlertTriangle, DollarSign, FileSpreadsheet, Percent, Plus, RefreshCw, S
 import { Button } from "@/components/ui/button";
 import { Badge, Card, CardBody, CardHeader, StatCard } from "@/components/ui/layout";
 import { Dialog, useAction, useToast } from "@/components/ui/client";
+import { downloadCsv, ExportButton, ListPager, ListToolbar, useListView } from "@/components/ui/list-kit";
 import { createSettlementAction, reconcileSettlementAction } from "./actions";
 
 export type SettlementRow = {
@@ -42,8 +43,6 @@ export function SettlementManager({
   canManage: boolean;
 }) {
   const toast = useToast();
-  const [search, setSearch] = useState("");
-  const [providerFilter, setProviderFilter] = useState("all");
 
   // Create settlement dialog state
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -115,14 +114,29 @@ export function SettlementManager({
     });
   };
 
-  const filtered = useMemo(() => {
-    return settlements.filter((s) => {
-      const q = search.toLowerCase();
-      const matchSearch = !search || s.reference.toLowerCase().includes(q) || s.provider.toLowerCase().includes(q);
-      const matchProvider = providerFilter === "all" || s.provider.toLowerCase() === providerFilter.toLowerCase();
-      return matchSearch && matchProvider;
-    });
-  }, [settlements, search, providerFilter]);
+  const view = useListView(settlements, {
+    getId: (s) => s.id,
+    searchText: (s) => [s.reference, s.provider, s.channelName].filter(Boolean).join(" "),
+    filters: {
+      provider: (s, v) => s.provider.toLowerCase() === v,
+      status: (s, v) => s.status === v,
+      month: (s, v) => s.periodStart.startsWith(v),
+    },
+    sorts: {
+      period: (a, b) => a.periodStart.localeCompare(b.periodStart),
+      net: (a, b) => a.netPayoutPaise - b.netPayoutPaise,
+      commission: (a, b) => a.commissionPaise - b.commissionPaise,
+    },
+    defaultSort: "period",
+  });
+  const providers = [...new Set(settlements.map((s) => s.provider.toLowerCase()))].sort();
+  const months = [...new Set(settlements.map((s) => s.periodStart.slice(0, 7)))].sort().reverse();
+  const exportSettlements = (rows: SettlementRow[]) =>
+    downloadCsv(
+      `settlements-${new Date().toISOString().slice(0, 10)}.csv`,
+      ["Provider", "Reference", "Channel", "Period start", "Period end", "Payout date", "Gross (Rs)", "Commission (Rs)", "Tax on fees (Rs)", "Other deductions (Rs)", "Net payout (Rs)", "Expected net (Rs)", "Status"],
+      rows.map((s) => [s.provider, s.reference, s.channelName, s.periodStart, s.periodEnd, s.payoutDate, (s.grossSalesPaise / 100).toFixed(2), (s.commissionPaise / 100).toFixed(2), (s.taxOnFeesPaise / 100).toFixed(2), (s.otherDeductionsPaise / 100).toFixed(2), (s.netPayoutPaise / 100).toFixed(2), s.expectedNetPaise === null ? "" : (s.expectedNetPaise / 100).toFixed(2), s.status]),
+    );
 
   // Aggregates
   const totals = useMemo(() => {
@@ -239,30 +253,24 @@ export function SettlementManager({
           }
         />
         <CardBody className="p-0">
-          <div className="flex flex-wrap items-center justify-between gap-3 p-4 border-b border-line bg-canvas/30">
-            <input
-              type="text"
-              placeholder="Search by reference ID or provider..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full max-w-xs rounded-lg border border-line bg-surface px-3 py-1.5 text-sm focus:border-brand-500 focus:outline-none"
-            />
-            <div className="flex items-center gap-2">
-              <select
-                value={providerFilter}
-                onChange={(e) => setProviderFilter(e.target.value)}
-                className="rounded-lg border border-line bg-surface px-3 py-1.5 text-sm focus:outline-none"
-              >
-                <option value="all">All Providers</option>
-                <option value="swiggy">Swiggy</option>
-                <option value="zomato">Zomato</option>
-                <option value="razorpay">Razorpay</option>
-                <option value="paytm">Paytm</option>
-              </select>
-            </div>
-          </div>
+          <ListToolbar
+            view={view}
+            placeholder="Search reference, provider…"
+            filters={[
+              { key: "provider", label: "Provider", options: providers.map((p) => ({ value: p, label: p[0].toUpperCase() + p.slice(1) })) },
+              { key: "status", label: "Status", options: [{ value: "imported", label: "Imported" }, { value: "reconciled", label: "Reconciled" }, { value: "discrepancy", label: "Discrepancy" }] },
+              { key: "month", label: "Month", options: months.map((m) => ({ value: m, label: m })) },
+            ]}
+            sorts={[
+              { key: "period", label: "Period" },
+              { key: "net", label: "Net payout" },
+              { key: "commission", label: "Commission" },
+            ]}
+          >
+            <ExportButton onClick={() => exportSettlements(view.filtered)} label={view.activeFilterCount ? `Export ${view.filtered.length}` : "Export all"} />
+          </ListToolbar>
 
-          {filtered.length === 0 ? (
+          {view.filtered.length === 0 ? (
             <div className="p-12 text-center text-muted">
               <FileSpreadsheet className="size-10 mx-auto mb-3 opacity-30 text-brand-700" />
               <p className="font-medium text-ink">No settlement records imported</p>
@@ -290,7 +298,7 @@ export function SettlementManager({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
-                  {filtered.map((st) => (
+                  {view.visible.map((st) => (
                     <tr key={st.id} className="hover:bg-canvas/50 transition-colors">
                       <td className="px-5 py-3.5 font-medium text-ink">
                         <div className="flex items-center gap-2">
@@ -354,6 +362,7 @@ export function SettlementManager({
             </div>
           )}
         </CardBody>
+        <ListPager view={view} />
       </Card>
 
       {/* Import Settlement Dialog */}

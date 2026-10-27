@@ -302,12 +302,12 @@ export function MarginSimulator({
               />
               <span className="text-muted">%</span>
             </div>
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-muted">Funded by:</span>
+            <div className="flex min-w-0 max-w-full items-center gap-2">
+              <span className="shrink-0 text-xs text-muted">Funded by:</span>
               <select
                 value={discountFundedBy}
                 onChange={(e) => setDiscountFundedBy(e.target.value as "business" | "platform")}
-                className="rounded-md border border-line px-2 py-1 text-xs bg-surface"
+                className="min-w-0 max-w-full truncate rounded-md border border-line px-2 py-1 text-xs bg-surface"
               >
                 <option value="business">Business (Merchant pays)</option>
                 <option value="platform">Platform (Zomato/Swiggy subsidised)</option>

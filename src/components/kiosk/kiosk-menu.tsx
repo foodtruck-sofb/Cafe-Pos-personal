@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type Ref } from "react";
+import { useRef, useState, type ReactNode, type Ref } from "react";
 import { ArrowLeft, ChevronRight, Minus, Plus, ShoppingBag, UtensilsCrossed } from "lucide-react";
 import type { ChannelMenu, MenuProduct } from "@/server/services/menu";
 import type { CartLine } from "@/components/pos/product-dialog";
@@ -17,6 +17,8 @@ type Props = {
   cart: CartLine[];
   removingKeys: Set<string>;
   totalPaise: number | null;
+  /** Rail label for totalPaise, e.g. "Subtotal" when taxes are added at checkout. */
+  totalLabel?: string;
   fmt: (paise: number) => string;
   startCategoryId: string | null;
   chefRef: Ref<ChefHandle>;
@@ -26,11 +28,19 @@ type Props = {
   changeQty: (key: string, delta: number) => void;
   removeItem: (key: string) => void;
   onReview: () => void;
+  /** Kiosk Studio copy. */
+  copy?: { headline: string; subheadline: string; soldOut: string; showDescriptions: boolean };
+  /** Kiosk Studio category extras: image, badge, short description. */
+  categoryMeta?: Record<string, { imageUrl?: string | null; badge?: string; description?: string }>;
+  /** Menu banner (live "menu" campaigns). */
+  banner?: ReactNode;
+  showChef?: boolean;
 };
 
 /** Kiosk ordering: category tiles that collapse into a strip, product grid, and a live "My order" rail. Presentation only. */
 export function KioskMenu(props: Props) {
-  const { menu, cart, totalPaise, fmt, chefRef, onReview } = props;
+  const { menu, cart, totalPaise, fmt, chefRef, onReview, showChef = true } = props;
+  const copy = props.copy ?? { headline: "Hey,", subheadline: "what are you craving?", soldOut: "Sold out", showDescriptions: true };
   const [categoryId, setCategoryId] = useState<string | null>(props.startCategoryId);
   const [sheet, setSheet] = useState<MenuProduct | null>(null);
   const [pulse, setPulse] = useState(0);
@@ -87,18 +97,21 @@ export function KioskMenu(props: Props) {
         ) : (
           <div className="mb-6 flex items-end justify-between gap-4">
             <h1 className={cn("text-5xl leading-[1.05] font-black tracking-tight text-ink sm:text-6xl font-[family-name:var(--font-display)]", styles.titleIn)}>
-              Hey,
-              <span className="block font-semibold text-ink-secondary">what are you craving?</span>
+              {copy.headline}
+              {copy.subheadline ? <span className="block text-3xl font-semibold text-ink-secondary sm:text-4xl">{copy.subheadline}</span> : null}
             </h1>
-            <KioskChef size={128} greeting="Tap a category!" className="hidden shrink-0 sm:inline-flex md:hidden" />
+            {showChef ? <KioskChef size={128} greeting="Tap a category!" className="hidden shrink-0 sm:inline-flex md:hidden" /> : null}
           </div>
         )}
+
+        {!category && props.banner ? <div className="mb-6">{props.banner}</div> : null}
 
         {/* Category tiles: big on the home view, a compact strip once a category is open */}
         <ul className={cn("gap-3 sm:gap-4", category ? "-mx-5 flex overflow-x-auto px-5 pb-2 sm:mx-0 sm:grid sm:grid-cols-4 sm:overflow-visible sm:px-0 lg:grid-cols-6" : "grid grid-cols-2 sm:grid-cols-3")}>
           {menu.categories.map((c, i) => {
             const active = c.id === categoryId;
-            const img = c.products.find((p) => p.imageUrl)?.imageUrl;
+            const meta = props.categoryMeta?.[c.id];
+            const img = meta?.imageUrl ?? c.products.find((p) => p.imageUrl)?.imageUrl;
             return (
               <li key={c.id} className={cn(styles.rise, category && "w-24 shrink-0 sm:w-auto")} style={{ animationDelay: `${i * 50}ms` }}>
                 <button
@@ -106,7 +119,7 @@ export function KioskMenu(props: Props) {
                   aria-pressed={active}
                   onClick={() => setCategoryId(c.id)}
                   className={cn(
-                    "flex w-full flex-col items-center justify-center rounded-3xl text-center shadow-sm",
+                    "relative flex w-full flex-col items-center justify-center rounded-3xl text-center shadow-sm",
                     styles.tile,
                     active && styles.tileActive,
                     category ? "h-24 gap-1 px-2" : "h-44 gap-3 px-3 sm:h-52",
@@ -122,7 +135,8 @@ export function KioskMenu(props: Props) {
                     )}
                   </span>
                   <span className={cn("font-extrabold leading-tight line-clamp-2", category ? "text-xs" : "text-lg sm:text-xl")}>{c.name}</span>
-                  {!category ? <span className={cn("text-xs font-semibold", active ? "text-white/70" : "text-muted")}>{c.products.length} items</span> : null}
+                  {!category ? <span className={cn("line-clamp-1 text-xs font-semibold", active ? "text-white/70" : "text-muted")}>{meta?.description || `${c.products.length} items`}</span> : null}
+                  {meta?.badge && !category ? <span className="absolute top-3 right-3 rounded-full bg-accent-400 px-2.5 py-1 text-[11px] font-black text-brand-950">{meta.badge}</span> : null}
                 </button>
               </li>
             );
@@ -155,6 +169,7 @@ export function KioskMenu(props: Props) {
                         )}
                       </span>
                       <span className="mt-3 text-lg font-bold leading-snug text-ink line-clamp-2">{p.displayName}</span>
+                      {copy.showDescriptions && p.description ? <span className="mt-0.5 text-xs leading-snug text-muted line-clamp-2">{p.description}</span> : null}
                       <span className="mt-1 text-lg font-extrabold text-accent-500 tabular">
                         {fmt(price)}
                         {options ? <span className="ml-1 text-xs font-semibold text-muted">+</span> : null}
@@ -164,7 +179,7 @@ export function KioskMenu(props: Props) {
                           <Plus className="size-5" />
                         </span>
                       ) : (
-                        <span className="absolute top-3 right-3 rounded-full bg-red-600 px-3 py-1 text-xs font-bold text-white">{p.unavailableReason || "Sold out"}</span>
+                        <span className="absolute top-3 right-3 rounded-full bg-red-600 px-3 py-1 text-xs font-bold text-white">{p.unavailableReason || copy.soldOut}</span>
                       )}
                     </button>
                   </li>
@@ -186,7 +201,7 @@ export function KioskMenu(props: Props) {
             </p>
             <p className="mt-2 text-sm font-semibold text-muted">Take out · {count} item{count === 1 ? "" : "s"}</p>
           </div>
-          <KioskChef ref={chefRef} size={76} />
+          {showChef ? <KioskChef ref={chefRef} size={76} /> : null}
         </div>
         <ul className="mt-4 min-h-0 flex-1 space-y-1 overflow-y-auto px-3">
           {cart.length === 0 ? (
@@ -240,7 +255,7 @@ export function KioskMenu(props: Props) {
         </ul>
         <div className="border-t border-line p-5">
           <div className="flex items-end justify-between">
-            <span className="text-sm font-semibold text-muted">Total</span>
+            <span className="text-sm font-semibold text-muted">{props.totalLabel ?? "Total"}</span>
             <span key={pulse} className={cn("text-3xl font-black text-ink tabular", pulse ? styles.railPulse : undefined)}>
               {totalPaise != null ? fmt(totalPaise) : fmt(0)}
             </span>

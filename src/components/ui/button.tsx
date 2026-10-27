@@ -11,7 +11,7 @@ const variants: Record<Variant, string> = {
   secondary:
     "bg-surface text-ink border border-line hover:bg-lime-50 hover:border-lime-300 hover:text-brand-900 shadow-[0_1px_2px_rgba(0,0,0,0.03)] active:bg-brand-100/50 disabled:bg-canvas disabled:border-line disabled:text-muted disabled:shadow-none",
   ghost:
-    "text-ink-secondary hover:bg-brand-50/60 hover:text-brand-900 active:bg-brand-100/50 disabled:text-muted disabled:bg-transparent disabled:shadow-none",
+    "text-ink-secondary hover:bg-brand-50/60 hover:text-brand-900 active:bg-brand-100/50 disabled:text-muted disabled:bg-transparent disabled:opacity-60 disabled:shadow-none",
   danger:
     "bg-rose-600 text-white border border-rose-700/80 hover:bg-rose-700 shadow-[0_1px_2px_rgba(0,0,0,0.12),inset_0_1px_0_rgba(255,255,255,0.2)] active:bg-rose-800 disabled:bg-rose-300 disabled:border-transparent disabled:text-rose-100 disabled:shadow-none",
   accent:
@@ -27,7 +27,9 @@ const sizes: Record<Size, string> = {
 
 export function buttonClass(variant: Variant = "primary", size: Size = "md", className?: string) {
   return cn(
-    "inline-flex items-center justify-center font-medium transition-all select-none cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 ft-press ft-transition tracking-tight",
+    // Variants own their disabled colours; no blanket opacity so disabled primary stays legible.
+    // The size gap is the only icon-to-label spacing: stray mr-*/ml-* on direct child icons are zeroed.
+    "relative inline-flex items-center justify-center font-medium transition-all select-none cursor-pointer disabled:cursor-not-allowed ft-press ft-transition tracking-tight [&_svg]:shrink-0 [&>svg]:m-0",
     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-brand-600",
     variants[variant],
     sizes[size],
@@ -51,13 +53,14 @@ export function Button({
       aria-busy={loading || undefined}
       className={buttonClass(variant, size, className)}
     >
+      {/* Label stays in the layout (just hidden) so the button keeps its width while loading. */}
+      <span className={cn("contents", loading && "invisible")}>{children}</span>
       {loading ? (
-        <span className="flex items-center gap-1.5">
-          <Spinner className="size-3.5 shrink-0" />
-          <span className="opacity-0 transition-opacity duration-150">Loading</span>
+        <span className="absolute inset-0 grid place-items-center">
+          <Spinner className="size-4" />
+          <span className="sr-only">Loading</span>
         </span>
       ) : null}
-      {!loading ? children : null}
     </button>
   );
 }

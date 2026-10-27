@@ -8,16 +8,17 @@ import {
   History,
   MessageSquare,
   Plus,
-  Search,
   Star,
   Users,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge, Card, CardBody, CardHeader } from "@/components/ui/layout";
 import { ConfirmButton, Dialog, useAction, useToast } from "@/components/ui/client";
+import { BulkBar, BulkButton, downloadCsv, ExportButton, ListPager, ListToolbar, SelectPageCheckbox, SelectRowCheckbox, useListView } from "@/components/ui/list-kit";
 import {
   adjustCustomerPointsAction,
   anonymizeCustomerAction,
+  bulkUnsubscribeAction,
   getCustomerDetailsAction,
   saveCustomerAction,
   unsubscribeCustomerAction,
@@ -73,14 +74,20 @@ export function CustomerManager({
   customers,
   feedback,
   canManage,
+  locale,
+  timeZone,
 }: {
   customers: CustomerRow[];
   feedback: FeedbackRow[];
   canManage: boolean;
+  locale: string;
+  timeZone: string;
 }) {
   const toast = useToast();
+  // Explicit locale and zone so server and browser render identical text.
+  const fmtDate = (d: Date | string) => new Date(d).toLocaleDateString(locale, { timeZone });
+  const fmtDateTime = (d: Date | string) => new Date(d).toLocaleString(locale, { timeZone });
   const [activeTab, setActiveTab] = useState<"directory" | "feedback">("directory");
-  const [search, setSearch] = useState("");
 
   // Customer Modal
   const [customerModalOpen, setCustomerModalOpen] = useState(false);
@@ -122,17 +129,43 @@ export function CustomerManager({
     },
   });
 
-  const filteredCustomers = useMemo(() => {
-    if (!search.trim()) return customers;
-    const q = search.toLowerCase();
-    return customers.filter(
-      (c) =>
-        c.name?.toLowerCase().includes(q) ||
-        c.phone?.includes(q) ||
-        c.email?.toLowerCase().includes(q) ||
-        c.referralCode?.toLowerCase().includes(q),
+  const DAY = 86_400_000;
+  const [now] = useState(() => Date.now());
+  const daysSince = (d: Date | null) => (d ? (now - new Date(d).getTime()) / DAY : Infinity);
+  const view = useListView(customers, {
+    getId: (c) => c.id,
+    searchText: (c) => [c.name, c.phone, c.email, c.referralCode, c.notes].filter(Boolean).join(" "),
+    filters: {
+      consent: (c, v) => (v === "yes" ? c.marketingConsent : !c.marketingConsent),
+      activity: (c, v) =>
+        v === "active30" ? daysSince(c.lastOrderAt) <= 30 : v === "lapsed30" ? c.orderCount > 0 && daysSince(c.lastOrderAt) > 30 : v === "lapsed90" ? c.orderCount > 0 && daysSince(c.lastOrderAt) > 90 : c.orderCount === 0,
+      value: (c, v) => (v === "repeat" ? c.orderCount >= 2 : v === "vip" ? c.totalSpendPaise >= 500_000 : c.pointsBalance > 0),
+      contact: (c, v) => (v === "phone" ? !!c.phone : v === "email" ? !!c.email : !c.phone && !c.email),
+    },
+    sorts: {
+      created: (a, b) => +new Date(a.createdAt) - +new Date(b.createdAt),
+      lastVisit: (a, b) => (a.lastOrderAt ? +new Date(a.lastOrderAt) : 0) - (b.lastOrderAt ? +new Date(b.lastOrderAt) : 0),
+      spend: (a, b) => a.totalSpendPaise - b.totalSpendPaise,
+      orders: (a, b) => a.orderCount - b.orderCount,
+      points: (a, b) => a.pointsBalance - b.pointsBalance,
+      name: (a, b) => (a.name ?? "").localeCompare(b.name ?? ""),
+    },
+    defaultSort: "created",
+  });
+
+  const exportCustomers = (rows: CustomerRow[]) =>
+    downloadCsv(
+      `customers-${new Date().toISOString().slice(0, 10)}.csv`,
+      ["Name", "Phone", "Email", "Marketing opt-in", "Orders", "Total spend (₹)", "Points", "Last visit", "Customer since", "Referral code"],
+      rows.map((c) => [c.name, c.phone, c.email, c.marketingConsent ? "Yes" : "No", c.orderCount, (c.totalSpendPaise / 100).toFixed(2), c.pointsBalance, c.lastOrderAt ? new Date(c.lastOrderAt).toISOString().slice(0, 10) : "", new Date(c.createdAt).toISOString().slice(0, 10), c.referralCode]),
     );
-  }, [customers, search]);
+
+  const { run: runBulkUnsubscribe, pending: bulkUnsubscribing } = useAction(bulkUnsubscribeAction, {
+    onSuccess: (n) => {
+      view.clearSelection();
+      toast({ tone: "success", message: `${n ?? 0} customer(s) unsubscribed from offers.` });
+    },
+  });
 
   const openNewCustomer = () => {
     setEditingCustomer(null);
@@ -229,7 +262,7 @@ export function CustomerManager({
       {/* KPI Overview */}
       <div className="grid gap-4 sm:grid-cols-4">
         <Card>
-          <CardBody className="p-4 flex items-center justify-between">
+          <CardBody className="flex items-center justify-between gap-3">
             <div>
               <p className="text-xs text-muted uppercase font-semibold">Total Customers</p>
               <p className="text-2xl font-bold text-ink mt-0.5">{customers.length}</p>
@@ -240,7 +273,7 @@ export function CustomerManager({
           </CardBody>
         </Card>
         <Card>
-          <CardBody className="p-4 flex items-center justify-between">
+          <CardBody className="flex items-center justify-between gap-3">
             <div>
               <p className="text-xs text-muted uppercase font-semibold">Marketing Opt-In</p>
               <p className="text-2xl font-bold text-ink mt-0.5">
@@ -253,11 +286,11 @@ export function CustomerManager({
           </CardBody>
         </Card>
         <Card>
-          <CardBody className="p-4 flex items-center justify-between">
+          <CardBody className="flex items-center justify-between gap-3">
             <div>
               <p className="text-xs text-muted uppercase font-semibold">Total Points In Circulation</p>
               <p className="text-2xl font-bold text-ink mt-0.5">
-                {customers.reduce((acc, c) => acc + c.pointsBalance, 0).toLocaleString()}
+                {customers.reduce((acc, c) => acc + c.pointsBalance, 0).toLocaleString(locale)}
               </p>
             </div>
             <div className="p-2.5 rounded-lg bg-amber-50 text-amber-700">
@@ -266,7 +299,7 @@ export function CustomerManager({
           </CardBody>
         </Card>
         <Card>
-          <CardBody className="p-4 flex items-center justify-between">
+          <CardBody className="flex items-center justify-between gap-3">
             <div>
               <p className="text-xs text-muted uppercase font-semibold">Avg Customer Rating</p>
               <p className="text-2xl font-bold text-ink mt-0.5 flex items-center gap-1">
@@ -282,10 +315,10 @@ export function CustomerManager({
       </div>
 
       {/* Tabs */}
-      <div className="border-b border-line flex gap-6 text-sm font-medium">
+      <div className="flex gap-6 overflow-x-auto border-b border-line text-sm font-medium [scrollbar-width:none]">
         <button
           onClick={() => setActiveTab("directory")}
-          className={`pb-3 border-b-2 flex items-center gap-2 transition-colors ${
+          className={`pb-3 border-b-2 flex shrink-0 items-center gap-2 whitespace-nowrap transition-colors ${
             activeTab === "directory"
               ? "border-brand-600 text-brand-700 font-semibold"
               : "border-transparent text-muted hover:text-ink"
@@ -296,7 +329,7 @@ export function CustomerManager({
         </button>
         <button
           onClick={() => setActiveTab("feedback")}
-          className={`pb-3 border-b-2 flex items-center gap-2 transition-colors ${
+          className={`pb-3 border-b-2 flex shrink-0 items-center gap-2 whitespace-nowrap transition-colors ${
             activeTab === "feedback"
               ? "border-brand-600 text-brand-700 font-semibold"
               : "border-transparent text-muted hover:text-ink"
@@ -312,33 +345,60 @@ export function CustomerManager({
         <Card>
           <CardHeader
             title="Customer Database"
-            description="Browse customer visit history, spend, and loyalty balances."
-            actions={
-              <div className="relative w-full sm:w-72">
-                <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted" />
-                <input
-                  type="text"
-                  placeholder="Search name, phone, email..."
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  className="w-full pl-9 pr-3 py-1.5 text-xs rounded-lg border border-line bg-surface focus:border-brand-500 focus:outline-none"
-                />
-              </div>
-            }
+            description="Filter by opt-in, activity and value to build offer lists. Export or act on many customers at once."
           />
+          <ListToolbar
+            view={view}
+            placeholder="Search name, phone, email, notes…"
+            filters={[
+              { key: "consent", label: "Offers opt-in", options: [{ value: "yes", label: "Opted in" }, { value: "no", label: "Not opted in" }] },
+              { key: "activity", label: "Activity", options: [{ value: "active30", label: "Visited in last 30 days" }, { value: "lapsed30", label: "No visit in 30+ days" }, { value: "lapsed90", label: "No visit in 90+ days" }, { value: "never", label: "Never ordered" }] },
+              { key: "value", label: "Value", options: [{ value: "repeat", label: "Repeat (2+ orders)" }, { value: "vip", label: "Spent ₹5,000+" }, { value: "points", label: "Has loyalty points" }] },
+              { key: "contact", label: "Contact", options: [{ value: "phone", label: "Has phone" }, { value: "email", label: "Has email" }, { value: "none", label: "No contact" }] },
+            ]}
+            sorts={[
+              { key: "created", label: "Newest" },
+              { key: "lastVisit", label: "Last visit" },
+              { key: "spend", label: "Spend" },
+              { key: "orders", label: "Orders" },
+              { key: "points", label: "Points" },
+              { key: "name", label: "Name" },
+            ]}
+          >
+            <ExportButton onClick={() => exportCustomers(view.filtered)} label={view.activeFilterCount ? `Export ${view.filtered.length}` : "Export all"} />
+          </ListToolbar>
+          <BulkBar view={view}>
+            <BulkButton onClick={() => exportCustomers(view.selectedRows)}>Export selected</BulkButton>
+            {canManage ? (
+              <BulkButton
+                tone="danger"
+                disabled={bulkUnsubscribing || !view.selectedRows.some((c) => c.marketingConsent)}
+                onClick={() => {
+                  const ids = view.selectedRows.filter((c) => c.marketingConsent).map((c) => c.id);
+                  if (confirm(`Stop sending offers to ${ids.length} customer(s)?`)) runBulkUnsubscribe({ customerIds: ids });
+                }}
+              >
+                Unsubscribe from offers
+              </BulkButton>
+            ) : null}
+          </BulkBar>
           <CardBody className="p-0">
-            {filteredCustomers.length === 0 ? (
-              <div className="p-8 text-center text-sm text-muted">No customers found.</div>
+            {view.filtered.length === 0 ? (
+              <div className="p-8 text-center text-sm text-muted">No customers match these filters.</div>
             ) : (
               <div className="divide-y divide-line">
-                {filteredCustomers.map((c) => (
-                  <div key={c.id} className="p-4 flex items-center justify-between hover:bg-surface-subtle transition-colors">
-                    <div className="flex items-center gap-3">
+                <label className="flex items-center gap-3 bg-surface-subtle px-4 py-2 text-xs font-semibold text-muted">
+                  <SelectPageCheckbox view={view} /> Select this page
+                </label>
+                {view.visible.map((c) => (
+                  <div key={c.id} className={`p-4 flex flex-wrap items-center justify-between gap-3 hover:bg-surface-subtle transition-colors ${view.isSelected(c.id) ? "bg-lime-50/60" : ""}`}>
+                    <div className="flex min-w-0 flex-1 items-center gap-3">
+                      <SelectRowCheckbox view={view} id={c.id} label={c.name || c.phone || "customer"} />
                       <div className="w-10 h-10 rounded-full bg-lime-100 text-lime-800 font-bold flex items-center justify-center text-sm">
                         {(c.name || c.phone || "CU").slice(0, 2).toUpperCase()}
                       </div>
-                      <div>
-                        <div className="flex items-center gap-2">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
                           <span className="font-semibold text-ink">{c.name || "Anonymous Guest"}</span>
                           {c.marketingConsent && (
                             <Badge tone="green">Opted-In</Badge>
@@ -347,10 +407,10 @@ export function CustomerManager({
                             <Badge tone="blue">Ref: {c.referralCode}</Badge>
                           )}
                         </div>
-                        <p className="text-xs text-muted flex items-center gap-2 mt-0.5">
+                        <p className="text-xs text-muted flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5">
                           {c.phone && <span>📞 {c.phone}</span>}
                           {c.email && <span>✉️ {c.email}</span>}
-                          {c.lastOrderAt && <span>• Last visit: {new Date(c.lastOrderAt).toLocaleDateString()}</span>}
+                          {c.lastOrderAt && <span>• Last visit: {fmtDate(c.lastOrderAt)}</span>}
                         </p>
                       </div>
                     </div>
@@ -358,7 +418,7 @@ export function CustomerManager({
                     <div className="flex items-center gap-4">
                       <div className="text-right">
                         <p className="text-sm font-bold text-ink">
-                          ₹{(c.totalSpendPaise / 100).toLocaleString()}
+                          ₹{(c.totalSpendPaise / 100).toLocaleString(locale)}
                         </p>
                         <p className="text-xs text-amber-700 font-semibold flex items-center justify-end gap-1">
                           <Award className="h-3.5 w-3.5 inline" />
@@ -402,6 +462,7 @@ export function CustomerManager({
               </div>
             )}
           </CardBody>
+          <ListPager view={view} />
         </Card>
       )}
 
@@ -440,7 +501,7 @@ export function CustomerManager({
                         <Badge tone="blue">{f.source.toUpperCase()}</Badge>
                       </div>
                       <span className="text-xs text-muted">
-                        {new Date(f.createdAt).toLocaleString()}
+                        {fmtDateTime(f.createdAt)}
                       </span>
                     </div>
                     {f.comment && (
@@ -565,7 +626,7 @@ export function CustomerManager({
                 <div>
                   <p className="text-[11px] text-muted uppercase font-semibold">Total Spent</p>
                   <p className="text-base font-bold text-ink">
-                    ₹{(activeCustomerDetail.totalSpendPaise / 100).toLocaleString()}
+                    ₹{(activeCustomerDetail.totalSpendPaise / 100).toLocaleString(locale)}
                   </p>
                 </div>
                 <div>
@@ -590,7 +651,7 @@ export function CustomerManager({
                         <div>
                           <span className="font-semibold text-ink capitalize">{tx.reason}</span>
                           <span className="text-muted ml-2">
-                            {new Date(tx.createdAt).toLocaleDateString()}
+                            {fmtDate(tx.createdAt)}
                           </span>
                         </div>
                         <span
@@ -621,7 +682,7 @@ export function CustomerManager({
                         </div>
                         <div className="text-right">
                           <span className="font-bold text-ink">₹{(o.totalPaise / 100).toFixed(0)}</span>
-                          <span className="text-muted ml-2">{new Date(o.createdAt).toLocaleDateString()}</span>
+                          <span className="text-muted ml-2">{fmtDate(o.createdAt)}</span>
                         </div>
                       </div>
                     ))}

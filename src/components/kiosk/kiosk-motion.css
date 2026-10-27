@@ -154,3 +154,80 @@
 }
 
 }
+
+/* ---------- Kiosk app (Kiosk Studio driven) ---------- */
+@layer components {
+@keyframes km-float-slow-kf {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, -18px, 0); }
+}
+.km-float-slow { animation: km-float-slow-kf 9s ease-in-out infinite; }
+
+@keyframes km-kenburns-kf {
+  from { transform: scale(1.04) translate3d(0, 0, 0); }
+  to { transform: scale(1.14) translate3d(-1.5%, -1%, 0); }
+}
+.km-kenburns { animation: km-kenburns-kf 14s ease-out both; }
+
+@keyframes km-cta-pulse-kf {
+  0% { box-shadow: 0 0 0 0 rgba(190, 242, 100, 0.55); }
+  70% { box-shadow: 0 0 0 22px rgba(190, 242, 100, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(190, 242, 100, 0); }
+}
+.km-cta-pulse::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  animation: km-cta-pulse-kf 2.4s ease-out 1.2s infinite;
+  pointer-events: none;
+}
+
+@keyframes km-slide-fade-kf { from { opacity: 0; } to { opacity: 1; } }
+@keyframes km-slide-slide-kf { from { opacity: 0; transform: translate3d(6%, 0, 0); } to { opacity: 1; transform: none; } }
+@keyframes km-slide-zoom-kf { from { opacity: 0; transform: scale(1.08); } to { opacity: 1; transform: none; } }
+.km-slide-fade { animation: km-slide-fade-kf 900ms ease-out both; }
+.km-slide-slide { animation: km-slide-slide-kf 800ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.km-slide-zoom { animation: km-slide-zoom-kf 1000ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+
+@keyframes km-progress-kf { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.km-progress { animation: km-progress-kf linear both; }
+
+/* Screen transitions between kiosk steps */
+@keyframes km-screen-slide-kf { from { opacity: 0; transform: translate3d(40px, 0, 0); } to { opacity: 1; transform: none; } }
+@keyframes km-screen-fade-kf { from { opacity: 0; } to { opacity: 1; } }
+@keyframes km-screen-zoom-kf { from { opacity: 0; transform: scale(0.97); } to { opacity: 1; transform: none; } }
+.km-screen-slide { animation: km-screen-slide-kf 420ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.km-screen-fade { animation: km-screen-fade-kf 320ms ease-out both; }
+.km-screen-zoom { animation: km-screen-zoom-kf 420ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+
+@keyframes km-success-kf {
+  0% { transform: scale(0.4); opacity: 0; }
+  60% { transform: scale(1.08); opacity: 1; }
+  100% { transform: scale(1); }
+}
+.km-success { animation: km-success-kf 700ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+
+@keyframes km-shake-kf {
+  10%, 90% { transform: translate3d(-2px, 0, 0); }
+  20%, 80% { transform: translate3d(4px, 0, 0); }
+  30%, 50%, 70% { transform: translate3d(-6px, 0, 0); }
+  40%, 60% { transform: translate3d(6px, 0, 0); }
+}
+.km-shake { animation: km-shake-kf 600ms ease-in-out both; }
+
+/* Studio "animation" setting. */
+[data-kmotion="subtle"] .km-float-slow,
+[data-kmotion="subtle"] .km-chef-float,
+[data-kmotion="subtle"] .km-chef-shadow,
+[data-kmotion="subtle"] .km-cta-pulse::after,
+[data-kmotion="subtle"] .km-kenburns { animation: none !important; }
+[data-kmotion="off"] *,
+[data-kmotion="off"] *::after { animation: none !important; transition-duration: 0s !important; }
+[data-klarge="1"] { zoom: 1.12; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .km-float-slow, .km-kenburns, .km-cta-pulse::after, .km-slide-fade, .km-slide-slide, .km-slide-zoom,
+  .km-screen-slide, .km-screen-fade, .km-screen-zoom, .km-success, .km-shake { animation: none !important; }
+}

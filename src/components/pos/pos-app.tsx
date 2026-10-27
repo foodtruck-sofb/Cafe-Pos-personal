@@ -68,10 +68,12 @@ export function PosApp({
   const [mobileCartOpen, setMobileCartOpen] = useState(false);
   const [selected, setSelected] = useState<MenuProduct | null>(null);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
+  /** Pay was pressed with no customer: ask for name & phone first, then open checkout. */
+  const [payAfterCustomer, setPayAfterCustomer] = useState(false);
   const [checkoutKey, setCheckoutKey] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [orderKey, setOrderKey] = useState(() => newKey("order"));
-  const [customer, setCustomer] = useState<{ id?: string; name?: string; phone?: string; points?: number } | null>(null);
+  const [customer, setCustomer] = useState<{ id?: string; name?: string; phone?: string; points?: number; marketingConsent?: boolean } | null>(null);
   const [notes, setNotes] = useState("");
   const [externalId, setExternalId] = useState("");
   const [coupon, setCoupon] = useState("");
@@ -148,12 +150,15 @@ export function PosApp({
       }
       if (e.key === "F2" && cart.length) {
         e.preventDefault();
-        setCheckoutOpen(true);
+        if (!customer && !isMarketplace) {
+          setPayAfterCustomer(true);
+          setPanel("customer");
+        } else setCheckoutOpen(true);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [cart.length]);
+  }, [cart.length, customer, isMarketplace]);
 
   /* ---------- menu ---------- */
   const switchChannel = async (id: string) => {
@@ -224,6 +229,13 @@ export function PosApp({
     });
   }, [cart, menu, couponDiscount]);
 
+  const startPay = () => {
+    if (!customer && !isMarketplace) {
+      setPayAfterCustomer(true);
+      setPanel("customer");
+    } else setCheckoutOpen(true);
+  };
+
   const resetOrder = () => {
     setCart([]);
     setRemovingKeys(new Set());
@@ -249,7 +261,13 @@ export function PosApp({
       ...(offline ? { clientUnitPricePaise: l.unitPricePaise } : {}),
     })),
     couponCode: couponDiscount !== null && coupon ? coupon : undefined,
-    customer: customer?.id ? { id: customer.id } : customer?.phone ? { phone: customer.phone, name: customer.name } : customer?.name ? { name: customer.name } : undefined,
+    customer: customer?.id
+      ? { id: customer.id }
+      : customer?.phone
+        ? { phone: customer.phone, name: customer.name, marketingConsent: customer.marketingConsent ?? false }
+        : customer?.name
+          ? { name: customer.name }
+          : undefined,
     notes: notes || undefined,
     externalOrderId: isMarketplace && externalId ? externalId : undefined,
     fulfillment: isMarketplace ? "delivery" : "takeaway",
@@ -541,7 +559,7 @@ export function PosApp({
                     size="lg"
                     onClick={() => {
                       setMobileCartOpen(false);
-                      setCheckoutOpen(true);
+                      startPay();
                     }}
                     disabled={!cart.length || (isMarketplace && !externalId.trim())}
                     className="pos-pay border-[#151515]! bg-[#151515]! text-base font-bold text-white shadow-lg shadow-black/25 hover:bg-black!"
@@ -675,7 +693,18 @@ export function PosApp({
 
       <SidePanels
         panel={panel}
-        onClose={() => setPanel(null)}
+        onClose={() => {
+          setPanel(null);
+          setPayAfterCustomer(false);
+        }}
+        askingBeforePay={payAfterCustomer}
+        onCustomerDone={() => {
+          setPanel(null);
+          if (payAfterCustomer) {
+            setPayAfterCustomer(false);
+            setCheckoutOpen(true);
+          }
+        }}
         fmt={fmt}
         queue={queue}
         onSync={syncQueue}
@@ -725,14 +754,18 @@ function SidePanels({
   customer,
   setCustomer,
   onResume,
+  askingBeforePay,
+  onCustomerDone,
 }: {
+  askingBeforePay: boolean;
+  onCustomerDone: () => void;
   panel: null | "held" | "recent" | "customer" | "queue";
   onClose: () => void;
   fmt: (p: number) => string;
   queue: QueuedCheckout<CheckoutPayload>[];
   onSync: () => Promise<void>;
-  customer: { id?: string; name?: string; phone?: string; points?: number } | null;
-  setCustomer: (c: { id?: string; name?: string; phone?: string; points?: number } | null) => void;
+  customer: { id?: string; name?: string; phone?: string; points?: number; marketingConsent?: boolean } | null;
+  setCustomer: (c: { id?: string; name?: string; phone?: string; points?: number; marketingConsent?: boolean } | null) => void;
   onResume: (d: Held) => void;
 }) {
   const toast = useToast();
@@ -742,6 +775,21 @@ function SidePanels({
   const [matches, setMatches] = useState<{ id: string; name: string | null; phone: string | null; points: number }[]>([]);
   const [newName, setNewName] = useState(customer?.name ?? "");
   const [newPhone, setNewPhone] = useState(customer?.phone ?? "");
+  const [consent, setConsent] = useState(customer?.marketingConsent ?? false);
+  const phoneOk = !newPhone.trim() || /^\+?[0-9 ]{10,16}$/.test(newPhone.trim());
+
+  // Start each customer prompt from the current order's customer, not the previous order's typing.
+  useEffect(() => {
+    if (panel !== "customer") return;
+    const t = setTimeout(() => {
+      setNewName(customer?.name ?? "");
+      setNewPhone(customer?.phone ?? "");
+      setConsent(customer?.marketingConsent ?? false);
+      setLookup("");
+    }, 0);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [panel]);
 
   useEffect(() => {
     if (panel === "held") heldOrdersAction({}).then((r) => r.ok && setHeld(r.data)).catch(() => toast({ tone: "error", message: "Offline." }));
@@ -838,13 +886,19 @@ function SidePanels({
       <Dialog
         open={panel === "customer"}
         onClose={onClose}
-        title="Customer"
-        description="Optional. Phone is used for loyalty and receipts only with consent."
+        title={askingBeforePay ? "Customer details" : "Customer"}
+        description={askingBeforePay ? "Ask for the customer's name and phone number. Skip if they'd rather not share." : "Phone is used for loyalty, receipts and, with consent, offers."}
         footer={
           <>
-            <Button variant="ghost" onClick={() => { setCustomer(null); onClose(); }}>Guest</Button>
-            <Button onClick={() => { setCustomer({ name: newName.trim() || undefined, phone: newPhone.trim() || undefined }); onClose(); }} disabled={!newName.trim() && !newPhone.trim()}>
-              Use these details
+            <Button variant="ghost" onClick={() => { setCustomer(null); onCustomerDone(); }}>{askingBeforePay ? "Skip" : "Guest"}</Button>
+            <Button
+              onClick={() => {
+                setCustomer({ name: newName.trim() || undefined, phone: newPhone.trim() || undefined, marketingConsent: consent && !!newPhone.trim() });
+                onCustomerDone();
+              }}
+              disabled={(!newName.trim() && !newPhone.trim()) || !phoneOk}
+            >
+              {askingBeforePay ? "Continue to pay" : "Use these details"}
             </Button>
           </>
         }
@@ -857,7 +911,7 @@ function SidePanels({
                 <li key={m.id}>
                   <button className="flex w-full items-center justify-between px-3 py-2.5 text-left text-sm ft-press transition hover:bg-canvas" onClick={() => {
                     setCustomer({ id: m.id, name: m.name ?? undefined, phone: m.phone ?? undefined, points: m.points });
-                    onClose();
+                    onCustomerDone();
                   }}>
                     <span>{m.name ?? "—"}</span>
                     <span className="text-muted">{m.phone} · {m.points} pts</span>
@@ -868,7 +922,12 @@ function SidePanels({
           ) : null}
           <p className="pt-2 text-xs font-semibold tracking-wide text-muted uppercase">Or new customer</p>
           <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Name" aria-label="Customer name" className="h-11 w-full rounded-lg border border-line px-3 text-sm" />
-          <input value={newPhone} onChange={(e) => setNewPhone(e.target.value)} placeholder="Phone" inputMode="tel" aria-label="Customer phone" className="h-11 w-full rounded-lg border border-line px-3 text-sm" />
+          <input value={newPhone} onChange={(e) => setNewPhone(e.target.value)} placeholder="Phone (10 digits)" inputMode="tel" aria-label="Customer phone" aria-invalid={!phoneOk} className="h-11 w-full rounded-lg border border-line px-3 text-sm aria-invalid:border-red-500" />
+          {!phoneOk ? <p className="text-xs font-medium text-red-600">Enter a 10-digit phone number.</p> : null}
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} disabled={!newPhone.trim()} className="mt-0.5 size-4 rounded border-line" />
+            <span>Customer agrees to receive offers by SMS / WhatsApp</span>
+          </label>
         </div>
       </Dialog>
 

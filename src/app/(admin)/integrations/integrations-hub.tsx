@@ -5,6 +5,7 @@ import {
   ArrowRight,
   Clock,
   Code2,
+  Copy,
   Eye,
   EyeOff,
   Layers,
@@ -24,14 +25,17 @@ import {
   disconnectConnectionAction,
   saveConnectionAction,
   saveMappingAction,
+  syncSheetsNowAction,
   verifyConnectionAction,
 } from "./actions";
+import { GOOGLE_SHEETS_APPS_SCRIPT } from "@/lib/google-sheets-script";
 
 export type ProviderCard = {
   adapter: {
     id: string;
     name: string;
-    kind: "marketplace" | "payments";
+    kind: "marketplace" | "payments" | "backup";
+    syncEveryMinutes: number | null;
     implementedCapabilities: string[];
     requirements: string[];
     credentialFields: { key: string; label: string; secret: boolean; help?: string }[];
@@ -116,7 +120,11 @@ export function IntegrationsHub({
   channels,
   variants,
   canManage,
+  locale,
+  timeZone,
 }: {
+  locale: string;
+  timeZone: string;
   providers: ProviderCard[];
   mappings: ProductMappingRow[];
   webhooks: WebhookEventRow[];
@@ -126,6 +134,9 @@ export function IntegrationsHub({
   canManage: boolean;
 }) {
   const toast = useToast();
+  // Business locale and time zone, so server and browser render the same text.
+  const fmtTime = (d: Date | string | number, timeOnly = false) =>
+    new Date(d).toLocaleString(locale, timeOnly ? { timeZone, timeStyle: "medium" } : { timeZone, dateStyle: "medium", timeStyle: "short" });
   const [activeTab, setActiveTab] = useState<"connections" | "mappings" | "webhooks" | "logs">("connections");
   const [searchMapping, setSearchMapping] = useState("");
 
@@ -169,6 +180,21 @@ export function IntegrationsHub({
       }
     },
   });
+
+  const { run: runSheetsSync, pending: syncingSheets } = useAction(syncSheetsNowAction, {
+    onSuccess: (res) => {
+      toast({ tone: res?.ok ? "success" : "error", message: res?.ok ? `Google Sheets updated. ${res.detail}` : `Sheets backup failed: ${res?.detail}` });
+    },
+  });
+
+  const copyAppsScript = async () => {
+    try {
+      await navigator.clipboard.writeText(GOOGLE_SHEETS_APPS_SCRIPT);
+      toast({ tone: "success", message: "Apps Script copied. Paste it into Extensions → Apps Script in your sheet." });
+    } catch {
+      toast({ tone: "error", message: "Couldn't copy automatically. Select the script text in the dialog instead." });
+    }
+  };
 
   const { run: runDisconnect, pending: disconnecting } = useAction(disconnectConnectionAction, {
     onSuccess: () => {
@@ -280,7 +306,7 @@ export function IntegrationsHub({
       {/* KPI Overview */}
       <div className="grid gap-4 sm:grid-cols-4">
         <Card>
-          <CardBody className="p-4 flex items-center justify-between">
+          <CardBody className="flex items-center justify-between gap-3">
             <div>
               <p className="text-xs text-muted uppercase font-semibold">Available Adapters</p>
               <p className="text-2xl font-bold text-ink mt-0.5">{providers.length}</p>
@@ -291,7 +317,7 @@ export function IntegrationsHub({
           </CardBody>
         </Card>
         <Card>
-          <CardBody className="p-4 flex items-center justify-between">
+          <CardBody className="flex items-center justify-between gap-3">
             <div>
               <p className="text-xs text-muted uppercase font-semibold">Active Connections</p>
               <p className="text-2xl font-bold text-brand-700 mt-0.5">
@@ -304,7 +330,7 @@ export function IntegrationsHub({
           </CardBody>
         </Card>
         <Card>
-          <CardBody className="p-4 flex items-center justify-between">
+          <CardBody className="flex items-center justify-between gap-3">
             <div>
               <p className="text-xs text-muted uppercase font-semibold">Catalog SKU Mappings</p>
               <p className="text-2xl font-bold text-ink mt-0.5">
@@ -317,7 +343,7 @@ export function IntegrationsHub({
           </CardBody>
         </Card>
         <Card>
-          <CardBody className="p-4 flex items-center justify-between">
+          <CardBody className="flex items-center justify-between gap-3">
             <div>
               <p className="text-xs text-muted uppercase font-semibold">Inbound Webhooks</p>
               <p className="text-2xl font-bold text-ink mt-0.5">{webhooks.length}</p>
@@ -330,10 +356,10 @@ export function IntegrationsHub({
       </div>
 
       {/* Navigation Tabs */}
-      <div className="border-b border-line flex gap-6 text-sm font-medium">
+      <div className="flex gap-6 overflow-x-auto border-b border-line text-sm font-medium [scrollbar-width:none]">
         <button
           onClick={() => setActiveTab("connections")}
-          className={`pb-3 border-b-2 flex items-center gap-2 transition-colors ${
+          className={`pb-3 border-b-2 flex shrink-0 items-center gap-2 whitespace-nowrap transition-colors ${
             activeTab === "connections"
               ? "border-brand-600 text-brand-700 font-semibold"
               : "border-transparent text-muted hover:text-ink"
@@ -344,7 +370,7 @@ export function IntegrationsHub({
         </button>
         <button
           onClick={() => setActiveTab("mappings")}
-          className={`pb-3 border-b-2 flex items-center gap-2 transition-colors ${
+          className={`pb-3 border-b-2 flex shrink-0 items-center gap-2 whitespace-nowrap transition-colors ${
             activeTab === "mappings"
               ? "border-brand-600 text-brand-700 font-semibold"
               : "border-transparent text-muted hover:text-ink"
@@ -355,7 +381,7 @@ export function IntegrationsHub({
         </button>
         <button
           onClick={() => setActiveTab("webhooks")}
-          className={`pb-3 border-b-2 flex items-center gap-2 transition-colors ${
+          className={`pb-3 border-b-2 flex shrink-0 items-center gap-2 whitespace-nowrap transition-colors ${
             activeTab === "webhooks"
               ? "border-brand-600 text-brand-700 font-semibold"
               : "border-transparent text-muted hover:text-ink"
@@ -366,7 +392,7 @@ export function IntegrationsHub({
         </button>
         <button
           onClick={() => setActiveTab("logs")}
-          className={`pb-3 border-b-2 flex items-center gap-2 transition-colors ${
+          className={`pb-3 border-b-2 flex shrink-0 items-center gap-2 whitespace-nowrap transition-colors ${
             activeTab === "logs"
               ? "border-brand-600 text-brand-700 font-semibold"
               : "border-transparent text-muted hover:text-ink"
@@ -406,6 +432,8 @@ export function IntegrationsHub({
                     description={
                       p.adapter.kind === "marketplace"
                         ? "Online Food Delivery Platform"
+                        : p.adapter.kind === "backup"
+                        ? "Spreadsheet backup · one tab per module"
                         : p.adapter.id === "direct_upi"
                         ? "Personal / Bank UPI VPA · 0% Gateway MDR"
                         : "Online Payment Gateway"
@@ -448,10 +476,27 @@ export function IntegrationsHub({
                             <span className="font-mono text-ink">{conn.externalOutletId}</span>
                           </div>
                         )}
+                        {p.adapter.kind === "backup" && (
+                          <div className="flex justify-between">
+                            <span className="text-muted">Last Backup:</span>
+                            <span className="text-ink">{conn.lastSyncAt ? fmtTime(conn.lastSyncAt) : "Not yet"}</span>
+                          </div>
+                        )}
+                        {p.adapter.kind === "backup" && p.adapter.syncEveryMinutes && conn.status !== "disconnected" && (
+                          <div className="flex justify-between">
+                            <span className="text-muted">Next Backup:</span>
+                            <span className="text-ink">
+                              {conn.lastSyncAt
+                                ? fmtTime(new Date(conn.lastSyncAt).getTime() + p.adapter.syncEveryMinutes * 60_000)
+                                : "Within 5 minutes"}{" "}
+                              <span className="text-muted">(every {p.adapter.syncEveryMinutes === 60 ? "hour" : `${p.adapter.syncEveryMinutes} min`})</span>
+                            </span>
+                          </div>
+                        )}
                         {conn.lastVerifiedAt && (
                           <div className="flex justify-between">
                             <span className="text-muted">Last Verified:</span>
-                            <span className="text-ink">{new Date(conn.lastVerifiedAt).toLocaleString()}</span>
+                            <span className="text-ink">{fmtTime(conn.lastVerifiedAt)}</span>
                           </div>
                         )}
                         {conn.lastError && (
@@ -476,7 +521,19 @@ export function IntegrationsHub({
 
                 <div className="p-4 border-t border-line bg-surface-subtle flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    {conn && (
+                    {p.adapter.kind === "backup" && canManage && (
+                      <Button size="sm" variant="secondary" onClick={() => void copyAppsScript()}>
+                        <Copy className="h-3.5 w-3.5 mr-1" />
+                        Copy Apps Script
+                      </Button>
+                    )}
+                    {p.adapter.kind === "backup" && conn && conn.status !== "disconnected" && canManage && (
+                      <Button size="sm" variant="secondary" onClick={() => runSheetsSync({})} disabled={syncingSheets}>
+                        <RefreshCw className={`h-3.5 w-3.5 mr-1 ${syncingSheets ? "animate-spin" : ""}`} />
+                        {syncingSheets ? "Syncing..." : "Sync now"}
+                      </Button>
+                    )}
+                    {conn && p.adapter.kind !== "backup" && (
                       <Button
                         size="sm"
                         variant="secondary"
@@ -541,13 +598,13 @@ export function IntegrationsHub({
             ) : (
               <div className="divide-y divide-line">
                 {filteredMappings.map((m) => (
-                  <div key={m.id} className="p-4 flex items-center justify-between hover:bg-surface-subtle transition-colors">
-                    <div className="flex items-center gap-3">
+                  <div key={m.id} className="p-4 flex flex-wrap items-center justify-between gap-3 hover:bg-surface-subtle transition-colors">
+                    <div className="flex min-w-0 flex-1 items-center gap-3">
                       <div className="p-2.5 rounded-lg bg-brand-50 text-brand-700 font-bold uppercase text-xs">
                         {m.provider}
                       </div>
-                      <div>
-                        <div className="flex items-center gap-2">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
                           <span className="font-semibold text-ink">
                             {m.externalName || `Item #${m.externalItemId}`}
                           </span>
@@ -597,13 +654,13 @@ export function IntegrationsHub({
             ) : (
               <div className="divide-y divide-line">
                 {webhooks.map((w) => (
-                  <div key={w.id} className="p-4 flex items-center justify-between hover:bg-surface-subtle transition-colors">
-                    <div className="flex items-center gap-3">
+                  <div key={w.id} className="p-4 flex flex-wrap items-center justify-between gap-3 hover:bg-surface-subtle transition-colors">
+                    <div className="flex min-w-0 flex-1 items-center gap-3">
                       <div className="p-2 rounded-lg bg-surface border border-line font-mono font-bold text-xs uppercase text-ink">
                         {w.provider}
                       </div>
-                      <div>
-                        <div className="flex items-center gap-2">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
                           <span className="font-mono font-bold text-xs text-ink">{w.eventId}</span>
                           <Badge tone="blue">{w.eventType || "EVENT"}</Badge>
                           <Badge tone={w.signatureValid ? "green" : "red"}>
@@ -614,7 +671,7 @@ export function IntegrationsHub({
                           </Badge>
                         </div>
                         <p className="text-xs text-muted mt-0.5">
-                          Received at: {new Date(w.receivedAt).toLocaleString()}
+                          Received at: {fmtTime(w.receivedAt)}
                         </p>
                       </div>
                     </div>
@@ -643,8 +700,8 @@ export function IntegrationsHub({
             ) : (
               <div className="divide-y divide-line">
                 {logs.map((l) => (
-                  <div key={l.id} className="p-4 flex items-center justify-between hover:bg-surface-subtle transition-colors">
-                    <div className="flex items-center gap-3">
+                  <div key={l.id} className="p-4 flex flex-wrap items-center justify-between gap-3 hover:bg-surface-subtle transition-colors">
+                    <div className="flex min-w-0 flex-1 items-center gap-3">
                       <div
                         className={`w-2.5 h-2.5 rounded-full ${
                           l.outcome === "success"
@@ -654,8 +711,8 @@ export function IntegrationsHub({
                             : "bg-gray-400"
                         }`}
                       />
-                      <div>
-                        <div className="flex items-center gap-2">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
                           <span className="font-bold text-ink uppercase text-xs">{l.provider}</span>
                           <span className="font-mono text-xs font-semibold text-muted">[{l.operation}]</span>
                           <Badge tone={l.outcome === "success" ? "green" : l.outcome === "failure" ? "red" : "neutral"}>
@@ -670,7 +727,7 @@ export function IntegrationsHub({
                     </div>
 
                     <span className="text-xs text-muted">
-                      {new Date(l.createdAt).toLocaleTimeString()}
+                      {fmtTime(l.createdAt, true)}
                     </span>
                   </div>
                 ))}
@@ -734,6 +791,18 @@ export function IntegrationsHub({
                 </div>
               ))}
             </div>
+
+            {selectedProvider.adapter.kind === "backup" && (
+              <div className="space-y-2 pt-2 border-t border-line">
+                <div className="flex items-center justify-between">
+                  <h4 className="text-xs font-bold text-ink uppercase">Apps Script for your sheet</h4>
+                  <button type="button" onClick={() => void copyAppsScript()} className="text-xs text-brand-700 font-semibold hover:underline flex items-center gap-1">
+                    <Copy className="h-3.5 w-3.5" /> Copy
+                  </button>
+                </div>
+                <pre className="max-h-48 overflow-auto rounded-lg bg-surface-subtle border border-line p-3 text-[11px] leading-relaxed font-mono text-ink whitespace-pre-wrap">{GOOGLE_SHEETS_APPS_SCRIPT}</pre>
+              </div>
+            )}
 
             {/* Channel and Outlet for marketplace aggregators */}
             {selectedProvider.adapter.kind === "marketplace" && (
@@ -899,7 +968,7 @@ export function IntegrationsHub({
                 {selectedWebhook.signatureValid ? "Valid Signature" : "Invalid Signature"}
               </Badge>
               <span className="text-muted ml-auto">
-                {new Date(selectedWebhook.receivedAt).toLocaleString()}
+                {fmtTime(selectedWebhook.receivedAt)}
               </span>
             </div>
 

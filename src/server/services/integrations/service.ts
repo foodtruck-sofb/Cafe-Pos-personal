@@ -76,6 +76,7 @@ export async function listConnections(db: Db, businessId: string) {
         id: adapter.id,
         name: adapter.name,
         kind: adapter.kind,
+        syncEveryMinutes: adapter.syncEveryMinutes ?? null,
         implementedCapabilities: adapter.implementedCapabilities,
         requirements: adapter.requirements,
         credentialFields: adapter.credentialFields,
@@ -105,7 +106,7 @@ export async function saveConnection(
   let verifiedCaps: string[] = [];
   let lastVerified: Date | null = null;
 
-  if (input.provider === "direct_upi") {
+  if (input.provider === "direct_upi" || input.provider === "google_sheets") {
     const outcome = await adapter.verifyConnection(input.credentials);
     if (!outcome.ok) {
       throw invalid(outcome.detail);

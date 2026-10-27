@@ -13,6 +13,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge, Card, CardBody, CardHeader, Notice } from "@/components/ui/layout";
 import type { BackupRunRecord } from "@/server/services/backup";
+import { downloadCsv, ExportButton, ListPager, ListToolbar, useListView } from "@/components/ui/list-kit";
 import { runBackupAction } from "./actions";
 
 export function BackupManager({
@@ -29,6 +30,15 @@ export function BackupManager({
   const [isRunning, setIsRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+
+  const runView = useListView(runs, {
+    getId: (r) => r.id,
+    searchText: (r) => `${r.kind} ${r.status}`,
+    filters: { kind: (r, v) => r.kind === v, status: (r, v) => r.status === v },
+    sorts: { created: (a, b) => +new Date(a.createdAt) - +new Date(b.createdAt), size: (a, b) => (a.bytes ?? 0) - (b.bytes ?? 0) },
+    defaultSort: "created",
+    pageSize: 10,
+  });
 
   const lastRun = runs[0];
   const lastRunDate = lastRun ? new Date(lastRun.createdAt) : null;
@@ -174,7 +184,7 @@ export function BackupManager({
                 Exports all menu items, price matrices, ingredients, recipes, suppliers, and tax settings in human-readable JSON. Automatically downloads a copy to your computer.
               </p>
             </div>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Button
                 onClick={() => handleRunBackup("json_export")}
                 disabled={isRunning}
@@ -201,6 +211,28 @@ export function BackupManager({
           title="Backup Run History"
           description="Log of recent database checkpoints and configuration exports."
         />
+        <ListToolbar
+          view={runView}
+          placeholder="Search…"
+          filters={[
+            { key: "kind", label: "Kind", options: [{ value: "json_export", label: "JSON snapshot" }, { value: "database_dump", label: "DB checkpoint" }] },
+            { key: "status", label: "Status", options: [{ value: "succeeded", label: "Success" }, { value: "failed", label: "Failed" }] },
+          ]}
+          sorts={[
+            { key: "created", label: "Date" },
+            { key: "size", label: "Size" },
+          ]}
+        >
+          <ExportButton
+            onClick={() =>
+              downloadCsv(
+                `backup-history-${new Date().toISOString().slice(0, 10)}.csv`,
+                ["Time", "Kind", "Status", "Bytes"],
+                runView.filtered.map((r) => [new Date(r.createdAt).toISOString(), r.kind, r.status, r.bytes]),
+              )
+            }
+          />
+        </ListToolbar>
         <CardBody className="p-0">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm text-slate-700">
@@ -214,14 +246,14 @@ export function BackupManager({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {runs.length === 0 ? (
+                {runView.filtered.length === 0 ? (
                   <tr>
                     <td colSpan={5} className="px-6 py-8 text-center text-slate-400">
                       No backups recorded yet. Click &quot;Export JSON Snapshot&quot; above to create your first backup.
                     </td>
                   </tr>
                 ) : (
-                  runs.map((r) => (
+                  runView.visible.map((r) => (
                     <tr key={r.id} className="hover:bg-slate-50/50">
                       <td className="whitespace-nowrap px-6 py-4 font-mono text-xs text-slate-900">
                         {new Date(r.createdAt).toLocaleString("en-IN", {
@@ -284,6 +316,7 @@ export function BackupManager({
             </table>
           </div>
         </CardBody>
+        <ListPager view={runView} />
       </Card>
 
       {/* Food Truck Hardware Disaster Recovery Guide */}

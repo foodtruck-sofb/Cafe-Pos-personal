@@ -44,6 +44,15 @@ export const clockOutAction = action(
   async (i, actor) => clockOut(db, actor, i.attendanceId, i.breakMinutes, i.notes ?? undefined),
 );
 
+export const bulkDecideAttendanceAction = action(
+  { schema: z.object({ attendanceIds: z.array(z.uuid()).min(1).max(500), decision: z.enum(["approved", "rejected"]) }), permission: "staff.manage", revalidate: ["/staff"] },
+  async (i, actor) => {
+    // ponytail: one transaction per timecard, reusing the single-timecard rules.
+    for (const id of i.attendanceIds) await decideAttendance(db, actor, id, i.decision);
+    return i.attendanceIds.length;
+  },
+);
+
 export const decideAttendanceAction = action(
   {
     schema: z.object({

@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   Bell,
+  Carrot,
   ChevronDown,
   ChevronRight,
   LogOut,
@@ -15,6 +16,9 @@ import {
   Search,
   ShoppingCart,
   Sun,
+  Truck,
+  Users,
+  UtensilsCrossed,
   ChefHat,
   Sparkles,
   UserRound,
@@ -24,6 +28,7 @@ import {
 } from "lucide-react";
 import { NAV, type NavItem } from "@/lib/nav";
 import { cn } from "@/lib/cn";
+import { Spinner } from "@/components/ui/button";
 
 type ShellProps = {
   children: ReactNode;
@@ -92,6 +97,8 @@ export function AppShell({ children, user, permissions, businessName, unreadNoti
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setPaletteOpen((o) => !o);
+      } else if (e.key === "Escape") {
+        setDrawer(false);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -229,7 +236,7 @@ export function AppShell({ children, user, permissions, businessName, unreadNoti
       {/* Desktop Persistent Sidebar */}
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-white/5 bg-[#141414] transition-all duration-300 ease-out lg:flex",
+          "fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-white/5 bg-[#141414] transition-all duration-300 ease-out lg:flex [&_:focus-visible]:outline-lime-300",
           collapsed ? "w-18" : "w-64",
         )}
       >
@@ -259,12 +266,13 @@ export function AppShell({ children, user, permissions, businessName, unreadNoti
       {drawer ? (
         <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label="Navigation drawer">
           <div className="absolute inset-0 bg-black/50 backdrop-blur-sm transition-opacity" onClick={() => setDrawer(false)} />
-          <aside className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-[#141414] shadow-2xl pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)]">
+          <aside className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-[#141414] shadow-2xl [&_:focus-visible]:outline-lime-300 pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)]">
             <div className="flex items-center justify-between pr-3">
               {brand(false)}
               <button
+                type="button"
                 aria-label="Close menu"
-                className="rounded-lg p-2 text-white/80 hover:bg-white/10 hover:text-white"
+                className="grid size-10 place-items-center rounded-lg text-white/80 hover:bg-white/10 hover:text-white"
                 onClick={() => setDrawer(false)}
               >
                 <X className="size-5" />
@@ -277,10 +285,11 @@ export function AppShell({ children, user, permissions, businessName, unreadNoti
       ) : null}
 
       {/* Global Sticky Top Navigation */}
-      <header className="sticky top-0 z-20 flex h-16 items-center gap-2 sm:gap-3 border-b border-line bg-surface/90 backdrop-blur-md shadow-sm">
+      <header className="sticky top-0 z-20 flex h-16 items-center gap-2 border-b border-line bg-surface/90 px-3.5 shadow-sm backdrop-blur-md sm:gap-3 sm:px-6 lg:px-8">
         <button
+          type="button"
           aria-label="Open navigation menu"
-          className="-ml-1 rounded-lg p-2 text-muted hover:bg-canvas hover:text-ink lg:hidden shrink-0"
+          className="-ml-1.5 grid size-10 shrink-0 place-items-center rounded-xl text-muted hover:bg-canvas hover:text-ink lg:hidden"
           onClick={() => setDrawer(true)}
         >
           <Menu className="size-5" />
@@ -313,15 +322,18 @@ export function AppShell({ children, user, permissions, businessName, unreadNoti
 
         {/* Global Search / Command Palette Bar */}
         <button
+          type="button"
           onClick={() => setPaletteOpen(true)}
-          className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-full border border-line bg-canvas px-4 text-xs sm:text-sm text-muted transition-colors hover:border-lime-400 hover:bg-white sm:max-w-md md:ml-auto"
+          aria-haspopup="dialog"
+          aria-keyshortcuts="Control+K Meta+K"
+          className="flex h-10 min-w-0 flex-1 items-center gap-2.5 rounded-full border border-line bg-canvas px-4 text-xs text-muted transition-colors hover:border-lime-400 hover:bg-surface sm:max-w-md sm:text-sm md:ml-auto"
         >
           <Search className="size-4 shrink-0 text-muted" aria-hidden />
           <span className="truncate">
             <span className="inline min-[480px]:hidden">Search…</span>
             <span className="hidden min-[480px]:inline">Search orders, items, staff…</span>
           </span>
-          <kbd className="ml-auto hidden rounded-md border border-line bg-surface px-1.5 py-0.5 text-[10px] font-semibold text-muted sm:inline shadow-2xs">
+          <kbd className="ml-auto hidden h-5 shrink-0 items-center rounded-md border border-line bg-surface px-1.5 font-sans text-[10px] leading-none font-semibold text-muted shadow-2xs sm:inline-flex">
             Ctrl K
           </kbd>
         </button>
@@ -330,24 +342,30 @@ export function AppShell({ children, user, permissions, businessName, unreadNoti
         <div className="hidden items-center gap-1.5 sm:flex">
           <Link
             href="/pos"
-            className="flex items-center gap-1.5 rounded-full bg-[#151515] px-3 py-1.5 text-xs font-semibold text-white transition-all hover:bg-black"
+            title="Open Live POS"
+            aria-label="Open Live POS"
+            className="flex h-8 items-center gap-1.5 rounded-full bg-[#151515] px-2.5 text-xs xl:px-3 font-semibold text-white transition-colors hover:bg-black"
           >
             <ShoppingCart className="size-3.5 text-lime-300" />
-            <span>POS</span>
+            <span className="hidden xl:inline">POS</span>
           </Link>
           <Link
             href="/kitchen"
-            className="flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-ink transition-all hover:bg-lime-50 hover:border-lime-300"
+            title="Open Kitchen KDS"
+            aria-label="Open Kitchen KDS"
+            className="flex h-8 items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 text-xs xl:px-3 font-semibold text-ink transition-colors hover:border-lime-300 hover:bg-lime-50"
           >
             <ChefHat className="size-3.5 text-muted" />
-            <span>KDS</span>
+            <span className="hidden xl:inline">KDS</span>
           </Link>
           <Link
             href="/orders"
-            className="flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-ink transition-all hover:bg-lime-50 hover:border-lime-300"
+            title="View orders"
+            aria-label="View orders"
+            className="flex h-8 items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 text-xs xl:px-3 font-semibold text-ink transition-colors hover:border-lime-300 hover:bg-lime-50"
           >
             <Receipt className="size-3.5 text-muted" />
-            <span>Orders</span>
+            <span className="hidden xl:inline">Orders</span>
           </Link>
         </div>
 
@@ -356,11 +374,11 @@ export function AppShell({ children, user, permissions, businessName, unreadNoti
           <Link
             href="/notifications"
             aria-label={`Notifications (${unreadNotifications} unread)`}
-            className="relative rounded-xl p-2 text-muted transition-colors hover:bg-canvas hover:text-ink"
+            className="relative grid size-10 place-items-center rounded-xl text-muted transition-colors hover:bg-canvas hover:text-ink"
           >
             <Bell className="size-5" />
             {unreadNotifications > 0 ? (
-              <span className="absolute top-1 right-1 grid min-w-4 place-items-center rounded-full bg-red-600 px-1 text-[10px] font-semibold text-white shadow-xs">
+              <span className="absolute top-1 right-1 grid h-4 min-w-4 place-items-center rounded-full bg-red-600 px-1 text-[10px] leading-none font-semibold text-white ring-2 ring-surface">
                 {unreadNotifications > 99 ? "99+" : unreadNotifications}
               </span>
             ) : null}
@@ -394,27 +412,34 @@ function UserMenu({ user, logoutAction }: { user: ShellProps["user"]; logoutActi
 
   useEffect(() => {
     const close = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && setOpen(false);
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
     document.addEventListener("mousedown", close);
-    return () => document.removeEventListener("mousedown", close);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", esc);
+    };
   }, []);
 
   return (
     <div ref={ref} className="relative">
       <button
+        type="button"
         aria-expanded={open}
         aria-haspopup="menu"
+        aria-label={`Account menu for ${user.name}`}
         onClick={() => setOpen((o) => !o)}
-        className="flex items-center gap-2 rounded-xl p-1.5 transition-colors hover:bg-canvas"
+        className="flex h-10 items-center gap-2 rounded-xl px-1 transition-colors hover:bg-canvas sm:px-1.5"
       >
         <span className="grid size-8 place-items-center rounded-full bg-lime-300 text-sm font-semibold text-[#151515]">
           {user.name.slice(0, 1).toUpperCase()}
         </span>
-        <span className="hidden text-sm font-medium text-ink sm:inline">{user.name}</span>
-        <ChevronDown className="hidden size-4 text-muted sm:inline" />
+        <span className="hidden max-w-32 truncate text-sm font-medium text-ink xl:inline">{user.name}</span>
+        <ChevronDown className="hidden size-4 text-muted xl:inline" />
       </button>
 
       {open ? (
-        <div role="menu" className="absolute right-0 mt-2 w-64 rounded-2xl border border-line bg-surface p-1.5 shadow-xl ring-1 ring-black/5 z-50">
+        <div role="menu" className="absolute right-0 mt-2 w-64 max-w-[calc(100vw-1.5rem)] rounded-2xl border border-line bg-surface p-1.5 shadow-xl ring-1 ring-black/5 z-50">
           <div className="border-b border-line px-3.5 py-2.5">
             <p className="truncate text-sm font-semibold text-ink">{user.name}</p>
             <p className="truncate text-xs text-muted">{user.email}</p>
@@ -484,36 +509,70 @@ const QUICK_ACTIONS: SearchHit[] = [
   { type: "Quick Action", label: "Cash Drawer & Close", sub: "Shift float & closing count", href: "/finance/cash", icon: Wallet },
 ];
 
+// /api/search returns plain JSON, so record icons are resolved from the result type here.
+const TYPE_ICON: Record<string, LucideIcon> = {
+  Order: Receipt,
+  Product: UtensilsCrossed,
+  Ingredient: Carrot,
+  Customer: UserRound,
+  Staff: Users,
+  Supplier: Truck,
+};
+
+const TYPE_BADGE: Record<string, string> = {
+  "Quick Action": "bg-amber-100 text-amber-800",
+  Order: "bg-sky-100 text-sky-800",
+  Product: "bg-lime-100 text-lime-800",
+};
+
+const kbdClass =
+  "inline-flex h-5 min-w-5 items-center justify-center rounded-md border border-line bg-surface px-1.5 font-sans text-[11px] leading-none font-semibold text-ink-secondary shadow-2xs";
+
 function CommandPalette({ open, onClose, items }: { open: boolean; onClose: () => void; items: NavItem[] }) {
   const router = useRouter();
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<SearchHit[]>([]);
+  const [searching, setSearching] = useState(false);
   const [cursor, setCursor] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+  const baseId = useId();
+  const listId = `${baseId}-list`;
 
   useEffect(() => {
-    if (open) {
-      const t = setTimeout(() => {
-        setQ("");
-        setHits([]);
-        setCursor(0);
-        inputRef.current?.focus();
-      }, 0);
-      return () => clearTimeout(t);
-    }
+    if (!open) return;
+    // Remember what had focus (usually the search trigger) and hand it back on close.
+    const returnTo = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const t = setTimeout(() => {
+      setQ("");
+      setHits([]);
+      setCursor(0);
+      inputRef.current?.focus();
+    }, 0);
+    return () => {
+      clearTimeout(t);
+      if (returnTo?.isConnected) returnTo.focus();
+    };
   }, [open]);
 
   useEffect(() => {
     if (!open || q.trim().length < 2) {
-      const t = setTimeout(() => setHits([]), 0);
+      const t = setTimeout(() => {
+        setHits([]);
+        setSearching(false);
+      }, 0);
       return () => clearTimeout(t);
     }
     const ctrl = new AbortController();
     const t = setTimeout(() => {
+      setSearching(true);
       fetch(`/api/search?q=${encodeURIComponent(q.trim())}`, { signal: ctrl.signal })
         .then((r) => (r.ok ? r.json() : { results: [] }))
         .then((d: { results: SearchHit[] }) => setHits(d.results))
-        .catch(() => {});
+        .catch(() => {})
+        .finally(() => {
+          if (!ctrl.signal.aborted) setSearching(false);
+        });
     }, 180);
     return () => {
       clearTimeout(t);
@@ -521,119 +580,151 @@ function CommandPalette({ open, onClose, items }: { open: boolean; onClose: () =
     };
   }, [q, open]);
 
-  if (!open) return null;
   const needle = q.trim().toLowerCase();
-
   const navHits: SearchHit[] = items
     .filter((i) => !needle || i.label.toLowerCase().includes(needle) || i.keywords?.includes(needle))
     .slice(0, 8)
     .map((i) => ({ type: "Navigation", label: i.label, href: i.href, icon: i.icon }));
-
   const all = needle ? [...hits, ...navHits] : [...QUICK_ACTIONS, ...navHits.slice(0, 5)];
+  const active = Math.min(cursor, all.length - 1);
+
+  // Keep the keyboard-selected row visible inside the scrolling list.
+  useEffect(() => {
+    if (!open || active < 0) return;
+    listRef.current?.querySelector<HTMLElement>(`[data-index="${active}"]`)?.scrollIntoView({ block: "nearest" });
+  }, [active, open]);
+
+  if (!open) return null;
 
   const go = (h: SearchHit) => {
     onClose();
     router.push(h.href);
   };
 
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      onClose();
+    } else if (e.key === "Tab") {
+      // Single-field dialog: keep focus on the input instead of leaking to the page behind.
+      e.preventDefault();
+      inputRef.current?.focus();
+    } else if (e.key === "ArrowDown" && all.length) {
+      e.preventDefault();
+      setCursor((active + 1) % all.length);
+    } else if (e.key === "ArrowUp" && all.length) {
+      e.preventDefault();
+      setCursor((active - 1 + all.length) % all.length);
+    } else if (e.key === "Enter" && all[active]) {
+      e.preventDefault();
+      go(all[active]);
+    }
+  };
+
+  const optionId = (i: number) => `${baseId}-opt-${i}`;
+
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/45 px-4 pt-[10vh] backdrop-blur-xs" onClick={onClose}>
+    <div
+      className="fixed inset-0 z-50 flex items-start justify-center bg-black/45 p-3 backdrop-blur-xs sm:p-4 sm:pt-[12dvh]"
+      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
+    >
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Global search command palette"
-        className="w-full max-w-xl overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl ft-scale-in"
-        onClick={(e) => e.stopPropagation()}
+        aria-label="Search and jump to"
+        onKeyDown={onKeyDown}
+        className="flex max-h-[calc(100dvh-1.5rem)] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl ft-scale-in sm:max-h-[min(36rem,calc(88dvh-1rem))]"
       >
-        <div className="flex items-center gap-3 border-b border-line px-4">
-          <Search className="size-5 text-muted" aria-hidden />
-          <input
-            ref={inputRef}
-            value={q}
-            onChange={(e) => {
-              setQ(e.target.value);
-              setCursor(0);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Escape") onClose();
-              if (e.key === "ArrowDown") {
-                e.preventDefault();
-                setCursor((c) => Math.min(all.length - 1, c + 1));
-              }
-              if (e.key === "ArrowUp") {
-                e.preventDefault();
-                setCursor((c) => Math.max(0, c - 1));
-              }
-              if (e.key === "Enter" && all[cursor]) {
-                e.preventDefault();
-                go(all[cursor]);
-              }
-            }}
-            placeholder="Search orders, dishes, ingredients, customers, staff…"
-            className="h-14 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-muted/70"
-            aria-label="Search across application"
-          />
-          <span className="rounded-md border border-line bg-canvas px-2 py-0.5 text-xs text-muted">ESC</span>
+        {/* Header: one field box, every child centred on the same 48px line */}
+        <div className="shrink-0 border-b border-line p-2">
+          <div className="flex h-12 items-center gap-3 rounded-xl border border-line bg-canvas/60 px-3 transition-[border-color,box-shadow] focus-within:border-lime-500 focus-within:bg-surface focus-within:ring-3 focus-within:ring-lime-300/45">
+            {searching ? <Spinner className="size-4 shrink-0 text-muted" /> : <Search className="size-4 shrink-0 text-muted" aria-hidden />}
+            <input
+              ref={inputRef}
+              value={q}
+              onChange={(e) => {
+                setQ(e.target.value);
+                setCursor(0);
+              }}
+              role="combobox"
+              aria-expanded="true"
+              aria-controls={listId}
+              aria-autocomplete="list"
+              aria-activedescendant={active >= 0 ? optionId(active) : undefined}
+              aria-label="Search orders, dishes, ingredients, customers and staff"
+              placeholder="Search orders, dishes, customers…"
+              autoComplete="off"
+              spellCheck={false}
+              className="h-full min-w-0 flex-1 appearance-none border-0 bg-transparent p-0 text-[15px] leading-none text-ink caret-lime-600 shadow-none outline-none placeholder:text-muted/80 focus:outline-none focus-visible:outline-none"
+            />
+            <button type="button" onClick={onClose} aria-label="Close search" className={cn(kbdClass, "shrink-0 cursor-pointer hover:bg-canvas")}>
+              Esc
+            </button>
+          </div>
         </div>
 
-        <ul className="max-h-[55vh] overflow-y-auto p-2" role="listbox">
+        <ul ref={listRef} id={listId} role="listbox" aria-label="Results" className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2">
           {all.length === 0 ? (
-            <li className="px-3 py-8 text-center text-sm text-muted">No matching records found.</li>
+            <li role="presentation" className="flex h-24 items-center justify-center px-3 text-center text-sm text-muted">
+              {searching ? "Searching…" : "No matching records found."}
+            </li>
           ) : null}
 
           {all.map((h, i) => {
-            const Icon = h.icon ?? Sparkles;
-            const isSelected = i === cursor;
-
+            const Icon = h.icon ?? TYPE_ICON[h.type] ?? Sparkles;
+            const isSelected = i === active;
             return (
-              <li key={`${h.type}-${h.href}-${i}`} role="option" aria-selected={isSelected}>
-                <button
-                  type="button"
-                  onMouseEnter={() => setCursor(i)}
-                  onClick={() => go(h)}
+              <li
+                key={`${h.type}-${h.href}-${i}`}
+                id={optionId(i)}
+                data-index={i}
+                role="option"
+                aria-selected={isSelected}
+                onMouseMove={() => i !== active && setCursor(i)}
+                onClick={() => go(h)}
+                className={cn(
+                  "flex h-12 cursor-pointer items-center gap-3 rounded-xl px-3 text-left text-sm transition-colors duration-100",
+                  isSelected ? "bg-brand-50 text-ink ring-1 ring-inset ring-lime-200" : "text-ink",
+                )}
+              >
+                <span
                   className={cn(
-                    "flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition-colors",
-                    isSelected ? "bg-brand-50 text-brand-900" : "text-ink hover:bg-canvas",
+                    "grid size-8 shrink-0 place-items-center rounded-lg transition-colors duration-100",
+                    isSelected ? "bg-brand-800 text-lime-300" : "bg-canvas text-muted",
                   )}
                 >
-                  <div
-                    className={cn(
-                      "grid size-8 shrink-0 place-items-center rounded-lg",
-                      isSelected ? "bg-brand-600 text-white" : "bg-canvas text-muted",
-                    )}
-                  >
-                    <Icon className="size-4" aria-hidden />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium">{h.label}</p>
-                    {h.sub ? <p className="truncate text-xs text-muted">{h.sub}</p> : null}
-                  </div>
-                  <span
-                    className={cn(
-                      "rounded-full px-2 py-0.5 text-[10px] font-semibold tracking-wide uppercase",
-                      h.type === "Quick Action"
-                        ? "bg-amber-100 text-amber-800"
-                        : h.type === "Order"
-                          ? "bg-blue-100 text-blue-800"
-                          : h.type === "Product"
-                            ? "bg-emerald-100 text-emerald-800"
-                            : "bg-canvas text-muted",
-                    )}
-                  >
-                    {h.type}
-                  </span>
-                </button>
+                  <Icon className="size-4" aria-hidden />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate leading-5 font-medium">{h.label}</span>
+                  {h.sub ? <span className="block truncate text-xs leading-4 text-muted">{h.sub}</span> : null}
+                </span>
+                <span
+                  className={cn(
+                    "inline-flex h-5 shrink-0 items-center rounded-full px-2 text-[10px] leading-none font-semibold tracking-wide whitespace-nowrap uppercase",
+                    TYPE_BADGE[h.type] ?? "bg-canvas-alt text-muted",
+                  )}
+                >
+                  {h.type}
+                </span>
               </li>
             );
           })}
         </ul>
 
-        <div className="flex items-center justify-between border-t border-line bg-canvas/60 px-4 py-2 text-xs text-muted">
-          <span>
-            Navigate with <kbd className="font-semibold text-ink">↑</kbd> <kbd className="font-semibold text-ink">↓</kbd>
+        <div className="hidden shrink-0 items-center gap-5 border-t border-line bg-canvas/60 px-5 py-2.5 text-xs text-muted sm:flex">
+          <span className="inline-flex items-center gap-1.5">
+            <kbd className={kbdClass}>↑</kbd>
+            <kbd className={kbdClass}>↓</kbd>
+            Navigate
           </span>
-          <span>
-            Select with <kbd className="font-semibold text-ink">↵ Enter</kbd>
+          <span className="inline-flex items-center gap-1.5">
+            <kbd className={kbdClass}>↵</kbd>
+            Open
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <kbd className={kbdClass}>Esc</kbd>
+            Close
           </span>
         </div>
       </div>

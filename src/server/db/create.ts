@@ -1,3 +1,5 @@
+import { mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import path from "node:path";
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle as drizzlePglite } from "drizzle-orm/pglite";
 import { drizzle as drizzlePg, type NodePgDatabase } from "drizzle-orm/node-postgres";
@@ -36,6 +38,44 @@ export function createDb(target: DbTarget = resolveTarget()): Db {
     const pool = new Pool({ connectionString: target.url, max: Number(process.env.DB_POOL_MAX ?? 10) });
     return drizzlePg(pool, { schema });
   }
+  if (target.dataDir) lockDataDir(target.dataDir);
   const client = target.dataDir ? new PGlite(target.dataDir) : new PGlite();
   return drizzlePglite(client, { schema }) as unknown as Db;
+}
+
+function pidAlive(pid: number) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err) {
+    return (err as NodeJS.ErrnoException).code === "EPERM";
+  }
+}
+
+/**
+ * PGlite is single-process: a second process on the same folder (e.g. `npm run db:demo` while
+ * `npm run dev` is running) keeps its own page cache and silently corrupts the data files.
+ */
+export function lockDataDir(dataDir: string) {
+  const lock = path.join(dataDir, ".ft-lock");
+  mkdirSync(dataDir, { recursive: true });
+  try {
+    const owner = Number(readFileSync(lock, "utf8"));
+    if (owner && owner !== process.pid && pidAlive(owner)) {
+      throw new Error(
+        `The embedded database at ${dataDir} is already open in another process (PID ${owner}). ` +
+          "Stop that process (e.g. the dev server) first, or use a different PGLITE_DIR.",
+      );
+    }
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
+  }
+  writeFileSync(lock, String(process.pid));
+  process.once("exit", () => {
+    try {
+      if (Number(readFileSync(lock, "utf8")) === process.pid) unlinkSync(lock);
+    } catch {
+      // already gone
+    }
+  });
 }

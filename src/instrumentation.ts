@@ -8,8 +8,10 @@ export async function register() {
   if (process.env.NEXT_PHASE === "phase-production-build" || process.env.npm_lifecycle_event === "build") return;
   const { resolveTarget } = await import("./server/db/create");
   const target = resolveTarget();
-  if (target.kind !== "pglite") return;
   const { db } = await import("./server/db/client");
+  const { startSheetsBackupTimer } = await import("./server/sheets-timer");
+  startSheetsBackupTimer(db);
+  if (target.kind !== "pglite") return;
   const { runMigrations } = await import("./server/db/migrate");
   try {
     await runMigrations(db, target);
@@ -19,3 +21,4 @@ export async function register() {
     console.warn("[PGlite] Migrations skipped — embedded DB unavailable:", error instanceof Error ? error.message : String(error));
   }
 }
+

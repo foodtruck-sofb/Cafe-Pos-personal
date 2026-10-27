@@ -2,6 +2,7 @@ import { db } from "@/server/db/client";
 import { requirePermission } from "@/server/auth/context";
 import { can } from "@/server/actor";
 import { listCustomers, listFeedback } from "@/server/services/customers";
+import { getSettings } from "@/server/services/business";
 import { CustomerManager } from "./customer-manager";
 
 export const metadata = {
@@ -12,9 +13,10 @@ export default async function CustomersPage() {
   const actor = await requirePermission("customers.view");
   const canManage = can(actor, "customers.manage");
 
-  const [customers, feedback] = await Promise.all([
+  const [customers, feedback, settings] = await Promise.all([
     listCustomers(db, actor.businessId),
     listFeedback(db, actor.businessId),
+    getSettings(db, actor.businessId),
   ]);
 
   return (
@@ -23,6 +25,8 @@ export default async function CustomersPage() {
         customers={customers as Parameters<typeof CustomerManager>[0]["customers"]}
         feedback={feedback as Parameters<typeof CustomerManager>[0]["feedback"]}
         canManage={canManage}
+        locale={settings.locale}
+        timeZone={settings.timezone}
       />
     </div>
   );

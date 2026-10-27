@@ -71,7 +71,7 @@ export function AuditViewer({ logs }: { logs: AuditLogRow[] }) {
       {/* KPI Overview */}
       <div className="grid gap-4 sm:grid-cols-4">
         <Card>
-          <CardBody className="p-4 flex items-center justify-between">
+          <CardBody className="flex items-center justify-between gap-3">
             <div>
               <p className="text-xs text-muted uppercase font-semibold">Total Logged Events</p>
               <p className="text-2xl font-bold text-ink mt-0.5">{logs.length}</p>
@@ -82,7 +82,7 @@ export function AuditViewer({ logs }: { logs: AuditLogRow[] }) {
           </CardBody>
         </Card>
         <Card>
-          <CardBody className="p-4 flex items-center justify-between">
+          <CardBody className="flex items-center justify-between gap-3">
             <div>
               <p className="text-xs text-muted uppercase font-semibold">User Actions</p>
               <p className="text-2xl font-bold text-blue-700 mt-0.5">{actorStats.user}</p>
@@ -93,7 +93,7 @@ export function AuditViewer({ logs }: { logs: AuditLogRow[] }) {
           </CardBody>
         </Card>
         <Card>
-          <CardBody className="p-4 flex items-center justify-between">
+          <CardBody className="flex items-center justify-between gap-3">
             <div>
               <p className="text-xs text-muted uppercase font-semibold">Device & POS Events</p>
               <p className="text-2xl font-bold text-purple-700 mt-0.5">{actorStats.device}</p>
@@ -104,7 +104,7 @@ export function AuditViewer({ logs }: { logs: AuditLogRow[] }) {
           </CardBody>
         </Card>
         <Card>
-          <CardBody className="p-4 flex items-center justify-between">
+          <CardBody className="flex items-center justify-between gap-3">
             <div>
               <p className="text-xs text-muted uppercase font-semibold">Automated / Webhook</p>
               <p className="text-2xl font-bold text-amber-700 mt-0.5">
@@ -174,8 +174,8 @@ export function AuditViewer({ logs }: { logs: AuditLogRow[] }) {
                 const hasDiff = log.before !== null || log.after !== null;
 
                 return (
-                  <div key={log.id} className="p-4 flex items-center justify-between hover:bg-surface-subtle transition-colors">
-                    <div className="flex items-center gap-3">
+                  <div key={log.id} className="p-4 flex flex-wrap items-center justify-between gap-3 hover:bg-surface-subtle transition-colors">
+                    <div className="flex min-w-0 flex-1 items-center gap-3">
                       <div className="text-right w-24 flex-shrink-0">
                         <p className="text-xs font-semibold text-ink">
                           {new Date(log.createdAt).toLocaleDateString()}
@@ -185,8 +185,8 @@ export function AuditViewer({ logs }: { logs: AuditLogRow[] }) {
                         </p>
                       </div>
 
-                      <div className="border-l border-line pl-3">
-                        <div className="flex items-center gap-2">
+                      <div className="min-w-0 border-l border-line pl-3">
+                        <div className="flex flex-wrap items-center gap-2">
                           <span className="font-mono font-bold text-xs text-ink bg-surface px-1.5 py-0.5 rounded border border-line">
                             {log.action}
                           </span>

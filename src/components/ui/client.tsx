@@ -1,9 +1,10 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, useTransition, type ReactNode } from "react";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { AlertCircle, CheckCircle2, Info, Search, X } from "lucide-react";
 import { Button } from "./button";
+import { controlFocus } from "./form";
 import { cn } from "@/lib/cn";
 
 /* ---------------- Toasts ---------------- */
@@ -41,8 +42,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             <span className="flex-1 text-xs sm:text-sm font-medium leading-snug">{t.message}</span>
             <button
               aria-label="Dismiss"
+              type="button"
               onClick={() => setToasts((p) => p.filter((x) => x.id !== t.id))}
-              className="rounded-lg p-1 text-white/60 hover:bg-white/10 hover:text-white transition-colors"
+              className="grid size-7 shrink-0 place-items-center rounded-lg text-white/60 hover:bg-white/10 hover:text-white transition-colors"
             >
               <X className="size-3.5" />
             </button>
@@ -128,6 +130,8 @@ export function Dialog({
   size?: "sm" | "md" | "lg" | "xl";
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  const descId = useId();
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
@@ -138,8 +142,13 @@ export function Dialog({
   return (
     <dialog
       ref={ref}
-      onClose={onClose}
+      aria-labelledby={titleId}
+      aria-describedby={description ? descId : undefined}
+      // React propagates close/cancel from a nested dialog (e.g. a picker inside a form) up the component tree;
+      // only react to this dialog's own events.
+      onClose={(e) => e.target === e.currentTarget && onClose()}
       onCancel={(e) => {
+        if (e.target !== e.currentTarget) return;
         e.preventDefault();
         onClose();
       }}
@@ -153,22 +162,23 @@ export function Dialog({
     >
       {open ? (
         <div className="flex max-h-[92dvh] flex-col">
-          <div className="flex items-start justify-between gap-3 border-b border-line/80 px-4 py-4 sm:px-6 sm:py-5">
-            <div>
-              <h2 className="text-base sm:text-lg font-bold tracking-tight text-ink font-[family-name:var(--font-display)]">{title}</h2>
-              {description ? <p className="mt-1 text-xs text-muted leading-relaxed">{description}</p> : null}
+          <div className="flex shrink-0 items-start justify-between gap-3 border-b border-line/80 px-4 py-4 sm:px-6 sm:py-5">
+            <div className="min-w-0 pt-1">
+              <h2 id={titleId} className="text-base sm:text-lg leading-snug font-bold tracking-tight text-ink break-words font-[family-name:var(--font-display)]">{title}</h2>
+              {description ? <p id={descId} className="mt-1 text-xs text-muted leading-relaxed">{description}</p> : null}
             </div>
             <button
+              type="button"
               aria-label="Close"
               onClick={onClose}
-              className="grid size-9 place-items-center rounded-full text-muted ring-1 ring-line transition-all hover:rotate-90 hover:bg-[#151515] hover:text-white shrink-0"
+              className="grid size-9 shrink-0 place-items-center rounded-full text-muted ring-1 ring-line transition-colors hover:bg-[#151515] hover:text-white hover:ring-[#151515]"
             >
-              <X className="size-5" />
+              <X className="size-4.5" />
             </button>
           </div>
-          <div className="flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">{children}</div>
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-5">{children}</div>
           {footer ? (
-            <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-line/80 px-4 py-3.5 sm:px-6 sm:py-4">
+            <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-line/80 bg-surface-subtle px-4 py-3 sm:px-6 sm:py-4">
               {footer}
             </div>
           ) : null}
@@ -246,10 +256,10 @@ export function ConfirmButton<T>({
         }
       >
         {requireReason ? (
-          <label className="block text-sm">
-            <span className="font-semibold text-xs uppercase tracking-wider text-muted">Reason (required, recorded in the audit log)</span>
+          <label className="block">
+            <span className="block text-sm leading-5 font-medium text-ink-secondary">Reason <span className="font-normal text-muted">(required, recorded in the audit log)</span></span>
             <textarea
-              className="mt-2 w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+              className={cn("mt-1.5 w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-sm text-ink", controlFocus)}
               rows={3}
               value={reason}
               onChange={(e) => setReason(e.target.value)}
@@ -282,7 +292,7 @@ export function SearchBox({ placeholder = "Search…", param = "q", className }:
 
   return (
     <div className={cn("relative w-full sm:w-72", className)}>
-      <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted/70" />
+      <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted" />
       <input
         type="search"
         aria-label={placeholder}
@@ -294,7 +304,7 @@ export function SearchBox({ placeholder = "Search…", param = "q", className }:
           const v = e.target.value;
           timer.current = setTimeout(() => push(v), 250);
         }}
-        className="h-10 w-full rounded-xl border border-line bg-surface pr-8 pl-10 text-sm text-ink placeholder:text-muted/60 shadow-2xs transition-all focus:border-brand-600 focus:outline-none focus:ring-3 focus:ring-brand-500/15"
+        className={cn("h-10 w-full rounded-full border border-line bg-surface pr-9 pl-10 text-sm text-ink placeholder:text-muted/70 transition-[border-color,box-shadow] hover:border-ink/20 [&::-webkit-search-cancel-button]:appearance-none", controlFocus)}
       />
       {value && (
         <button
@@ -303,7 +313,7 @@ export function SearchBox({ placeholder = "Search…", param = "q", className }:
             setValue("");
             push("");
           }}
-          className="absolute top-1/2 right-2.5 -translate-y-1/2 text-muted/60 hover:text-ink rounded-md p-0.5"
+          className="absolute top-1/2 right-2 grid size-6 -translate-y-1/2 place-items-center rounded-full text-muted hover:bg-canvas hover:text-ink"
           aria-label="Clear search"
         >
           <X className="size-3.5" />
@@ -340,7 +350,8 @@ export function FilterSelect({
         router.replace(`${pathname}?${next.toString()}`);
       }}
       className={cn(
-        "h-10 rounded-full border border-line bg-surface px-4 pr-9 text-xs sm:text-sm text-ink font-medium transition-all hover:border-ink/20 focus:border-lime-500 focus:outline-none focus:ring-4 focus:ring-lime-300/40 cursor-pointer",
+        "h-10 max-w-full min-w-0 cursor-pointer truncate rounded-full border border-line bg-surface pr-8 pl-4 text-xs sm:text-sm font-medium text-ink transition-[border-color,box-shadow] hover:border-ink/20",
+        controlFocus,
         className,
       )}
     >
@@ -407,9 +418,10 @@ export function ActiveFilterChips({
             <span className="capitalize text-muted">{label}:</span>
             <span className="font-bold">{displayVal}</span>
             <button
+              type="button"
               onClick={() => removeParam(key)}
-              aria-label={`Remove filter ${key}`}
-              className="ml-0.5 rounded-full p-0.5 hover:bg-brand-200 text-brand-800 transition-colors"
+              aria-label={`Remove filter ${label}`}
+              className="-mr-1 grid size-5 place-items-center rounded-full hover:bg-brand-200 text-brand-800 transition-colors"
             >
               <X className="size-3" />
             </button>
@@ -417,6 +429,7 @@ export function ActiveFilterChips({
         );
       })}
       <button
+        type="button"
         onClick={clearAll}
         className="ml-1 text-xs font-semibold text-brand-700 underline underline-offset-2 hover:text-brand-900 cursor-pointer"
       >

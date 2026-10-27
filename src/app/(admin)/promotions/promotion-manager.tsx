@@ -13,7 +13,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge, Card, CardBody, CardHeader } from "@/components/ui/layout";
 import { Dialog, useAction, useToast } from "@/components/ui/client";
-import { saveCouponAction } from "./actions";
+import { BulkBar, BulkButton, downloadCsv, ExportButton, ListPager, ListToolbar, SelectPageCheckbox, SelectRowCheckbox, useListView } from "@/components/ui/list-kit";
+import { bulkCouponsActiveAction, saveCouponAction } from "./actions";
 
 export type CouponRow = {
   id: string;
@@ -163,6 +164,55 @@ export function PromotionManager({
     );
   };
 
+  const couponState = (c: CouponRow, now: number) =>
+    !c.isActive ? "disabled" : c.endsAt && +new Date(c.endsAt) < now ? "expired" : c.startsAt && +new Date(c.startsAt) > now ? "scheduled" : c.usageLimit && c.timesUsed >= c.usageLimit ? "used_up" : "live";
+  const [now] = useState(() => Date.now());
+  const couponView = useListView(coupons, {
+    getId: (c) => c.id,
+    searchText: (c) => `${c.code} ${c.name}`,
+    filters: {
+      state: (c, v) => couponState(c, now) === v,
+      kind: (c, v) => c.kind === v,
+      usage: (c, v) => (v === "unused" ? c.timesUsed === 0 : c.timesUsed > 0),
+      auto: (c, v) => (v === "auto" ? c.isAutomatic : !c.isAutomatic),
+    },
+    sorts: {
+      created: (a, b) => +new Date(a.createdAt) - +new Date(b.createdAt),
+      used: (a, b) => a.timesUsed - b.timesUsed,
+      code: (a, b) => a.code.localeCompare(b.code),
+      ends: (a, b) => (a.endsAt ? +new Date(a.endsAt) : Infinity) - (b.endsAt ? +new Date(b.endsAt) : Infinity),
+    },
+    defaultSort: "created",
+  });
+  const exportCoupons = (rows: CouponRow[]) =>
+    downloadCsv(
+      `coupons-${new Date().toISOString().slice(0, 10)}.csv`,
+      ["Code", "Name", "Type", "Value", "Min order (Rs)", "Max discount (Rs)", "Starts", "Ends", "Usage limit", "Times used", "Active", "Funded by"],
+      rows.map((c) => [c.code, c.name, c.kind, c.kind === "percent" ? `${c.value / 100}%` : (c.value / 100).toFixed(2), (c.minOrderPaise / 100).toFixed(2), c.maxDiscountPaise ? (c.maxDiscountPaise / 100).toFixed(2) : "", c.startsAt ? new Date(c.startsAt).toISOString() : "", c.endsAt ? new Date(c.endsAt).toISOString() : "", c.usageLimit, c.timesUsed, c.isActive ? "Yes" : "No", c.fundedBy]),
+    );
+  const { run: runBulkActive, pending: bulkActivePending } = useAction(bulkCouponsActiveAction, {
+    onSuccess: (n) => {
+      couponView.clearSelection();
+      toast({ tone: "success", message: `${n ?? 0} coupon(s) updated.` });
+    },
+  });
+  const redemptionView = useListView(redemptions, {
+    getId: (r) => r.id,
+    searchText: (r) => [r.orderNumber, r.couponCode, r.couponName, r.customerName, r.customerPhone].filter(Boolean).join(" "),
+    filters: { coupon: (r, v) => r.couponId === v },
+    sorts: {
+      date: (a, b) => +new Date(a.createdAt) - +new Date(b.createdAt),
+      discount: (a, b) => a.discountPaise - b.discountPaise,
+    },
+    defaultSort: "date",
+  });
+  const exportRedemptions = (rows: RedemptionRow[]) =>
+    downloadCsv(
+      `coupon-redemptions-${new Date().toISOString().slice(0, 10)}.csv`,
+      ["Date", "Order", "Coupon", "Customer", "Phone", "Discount (Rs)", "Order total (Rs)"],
+      rows.map((r) => [new Date(r.createdAt).toISOString(), r.orderNumber, r.couponCode, r.customerName, r.customerPhone, (r.discountPaise / 100).toFixed(2), (r.orderTotalPaise / 100).toFixed(2)]),
+    );
+
   const activeCouponCount = useMemo(() => coupons.filter((c) => c.isActive).length, [coupons]);
   const totalDiscountGivenPaise = useMemo(
     () => redemptions.reduce((acc, r) => acc + r.discountPaise, 0),
@@ -190,7 +240,7 @@ export function PromotionManager({
       {/* KPI Overview */}
       <div className="grid gap-4 sm:grid-cols-4">
         <Card>
-          <CardBody className="p-4 flex items-center justify-between">
+          <CardBody className="flex items-center justify-between gap-3">
             <div>
               <p className="text-xs text-muted uppercase font-semibold">Active Coupons</p>
               <p className="text-2xl font-bold text-ink mt-0.5">{activeCouponCount} / {coupons.length}</p>
@@ -201,7 +251,7 @@ export function PromotionManager({
           </CardBody>
         </Card>
         <Card>
-          <CardBody className="p-4 flex items-center justify-between">
+          <CardBody className="flex items-center justify-between gap-3">
             <div>
               <p className="text-xs text-muted uppercase font-semibold">Total Redemptions</p>
               <p className="text-2xl font-bold text-ink mt-0.5">{redemptions.length}</p>
@@ -212,7 +262,7 @@ export function PromotionManager({
           </CardBody>
         </Card>
         <Card>
-          <CardBody className="p-4 flex items-center justify-between">
+          <CardBody className="flex items-center justify-between gap-3">
             <div>
               <p className="text-xs text-muted uppercase font-semibold">Discounts Given</p>
               <p className="text-2xl font-bold text-ink mt-0.5">
@@ -225,7 +275,7 @@ export function PromotionManager({
           </CardBody>
         </Card>
         <Card>
-          <CardBody className="p-4 flex items-center justify-between">
+          <CardBody className="flex items-center justify-between gap-3">
             <div>
               <p className="text-xs text-muted uppercase font-semibold">Available Channels</p>
               <p className="text-2xl font-bold text-ink mt-0.5">{channels.length}</p>
@@ -238,10 +288,10 @@ export function PromotionManager({
       </div>
 
       {/* Navigation Tabs */}
-      <div className="border-b border-line flex gap-6 text-sm font-medium">
+      <div className="flex gap-6 overflow-x-auto border-b border-line text-sm font-medium [scrollbar-width:none]">
         <button
           onClick={() => setActiveTab("coupons")}
-          className={`pb-3 border-b-2 flex items-center gap-2 transition-colors ${
+          className={`pb-3 border-b-2 flex shrink-0 items-center gap-2 whitespace-nowrap transition-colors ${
             activeTab === "coupons"
               ? "border-brand-600 text-brand-700 font-semibold"
               : "border-transparent text-muted hover:text-ink"
@@ -252,7 +302,7 @@ export function PromotionManager({
         </button>
         <button
           onClick={() => setActiveTab("redemptions")}
-          className={`pb-3 border-b-2 flex items-center gap-2 transition-colors ${
+          className={`pb-3 border-b-2 flex shrink-0 items-center gap-2 whitespace-nowrap transition-colors ${
             activeTab === "redemptions"
               ? "border-brand-600 text-brand-700 font-semibold"
               : "border-transparent text-muted hover:text-ink"
@@ -270,25 +320,60 @@ export function PromotionManager({
             title="Configured Promotion Rules"
             description="Active and scheduled discount codes for POS, Kiosk, and QR orders."
           />
+          <ListToolbar
+            view={couponView}
+            placeholder="Search code or name…"
+            filters={[
+              { key: "state", label: "State", options: [{ value: "live", label: "Live now" }, { value: "scheduled", label: "Scheduled" }, { value: "expired", label: "Expired" }, { value: "used_up", label: "Usage cap reached" }, { value: "disabled", label: "Disabled" }] },
+              { key: "kind", label: "Type", options: [{ value: "percent", label: "Percent off" }, { value: "amount", label: "Flat amount off" }] },
+              { key: "usage", label: "Usage", options: [{ value: "used", label: "Used at least once" }, { value: "unused", label: "Never used" }] },
+              { key: "auto", label: "Apply", options: [{ value: "auto", label: "Automatic" }, { value: "code", label: "Needs code" }] },
+            ]}
+            sorts={[
+              { key: "created", label: "Newest" },
+              { key: "used", label: "Times used" },
+              { key: "ends", label: "Ends" },
+              { key: "code", label: "Code" },
+            ]}
+          >
+            <ExportButton onClick={() => exportCoupons(couponView.filtered)} label={couponView.activeFilterCount ? `Export ${couponView.filtered.length}` : "Export all"} />
+          </ListToolbar>
+          <BulkBar view={couponView}>
+            <BulkButton onClick={() => exportCoupons(couponView.selectedRows)}>Export selected</BulkButton>
+            {canManage ? (
+              <>
+                <BulkButton disabled={bulkActivePending} onClick={() => runBulkActive({ couponIds: [...couponView.selected], isActive: true })}>
+                  Enable
+                </BulkButton>
+                <BulkButton tone="danger" disabled={bulkActivePending} onClick={() => runBulkActive({ couponIds: [...couponView.selected], isActive: false })}>
+                  Disable
+                </BulkButton>
+              </>
+            ) : null}
+          </BulkBar>
           <CardBody className="p-0">
-            {coupons.length === 0 ? (
-              <div className="p-8 text-center text-sm text-muted">No promotional coupons created yet.</div>
+            {couponView.filtered.length === 0 ? (
+              <div className="p-8 text-center text-sm text-muted">{coupons.length ? "No coupons match these filters." : "No promotional coupons created yet."}</div>
             ) : (
               <div className="divide-y divide-line">
-                {coupons.map((c) => {
+                <label className="flex items-center gap-3 bg-surface-subtle px-4 py-2 text-xs font-semibold text-muted">
+                  <SelectPageCheckbox view={couponView} /> Select this page
+                </label>
+                {couponView.visible.map((c) => {
                   const discountDisplay =
                     c.kind === "percent"
                       ? `${c.value / 100}% OFF`
                       : `₹${(c.value / 100).toFixed(0)} FLAT OFF`;
 
                   return (
-                    <div key={c.id} className="p-4 flex items-center justify-between hover:bg-surface-subtle transition-colors">
-                      <div className="flex items-center gap-3">
+                    <div key={c.id} className="p-4 flex flex-wrap items-center justify-between gap-3 hover:bg-surface-subtle transition-colors">
+                      <div className="flex min-w-0 flex-1 items-center gap-3">
+                        <SelectRowCheckbox view={couponView} id={c.id} label={c.code} />
                         <div className="p-2.5 rounded-lg bg-brand-50 text-brand-800 flex items-center justify-center font-mono font-bold text-sm">
                           <Tag className="h-5 w-5" />
                         </div>
-                        <div>
-                          <div className="flex items-center gap-2">
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
                             <span className="font-mono font-bold text-base text-ink tracking-wide">
                               {c.code}
                             </span>
@@ -322,6 +407,7 @@ export function PromotionManager({
               </div>
             )}
           </CardBody>
+          <ListPager view={couponView} />
         </Card>
       )}
 
@@ -332,19 +418,30 @@ export function PromotionManager({
             title="Recent Order Redemptions"
             description="Audited log of which customer redeemed which discount coupon."
           />
+          <ListToolbar
+            view={redemptionView}
+            placeholder="Search order, coupon, customer…"
+            filters={[{ key: "coupon", label: "Coupon", options: coupons.map((c) => ({ value: c.id, label: c.code })) }]}
+            sorts={[
+              { key: "date", label: "Date" },
+              { key: "discount", label: "Discount" },
+            ]}
+          >
+            <ExportButton onClick={() => exportRedemptions(redemptionView.filtered)} label={redemptionView.activeFilterCount ? `Export ${redemptionView.filtered.length}` : "Export all"} />
+          </ListToolbar>
           <CardBody className="p-0">
-            {redemptions.length === 0 ? (
-              <div className="p-8 text-center text-sm text-muted">No coupon redemptions recorded yet.</div>
+            {redemptionView.filtered.length === 0 ? (
+              <div className="p-8 text-center text-sm text-muted">{redemptions.length ? "No redemptions match these filters." : "No coupon redemptions recorded yet."}</div>
             ) : (
               <div className="divide-y divide-line">
-                {redemptions.map((r) => (
-                  <div key={r.id} className="p-4 flex items-center justify-between hover:bg-surface-subtle transition-colors">
-                    <div className="flex items-center gap-3">
+                {redemptionView.visible.map((r) => (
+                  <div key={r.id} className="p-4 flex flex-wrap items-center justify-between gap-3 hover:bg-surface-subtle transition-colors">
+                    <div className="flex min-w-0 flex-1 items-center gap-3">
                       <div className="p-2 rounded-lg bg-lime-50 text-lime-800">
                         <Receipt className="h-5 w-5" />
                       </div>
-                      <div>
-                        <div className="flex items-center gap-2">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
                           <span className="font-bold text-ink">Order #{r.orderNumber}</span>
                           <span className="font-mono text-xs font-semibold px-2 py-0.5 rounded bg-surface border border-line">
                             {r.couponCode}
@@ -371,6 +468,7 @@ export function PromotionManager({
               </div>
             )}
           </CardBody>
+          <ListPager view={redemptionView} />
         </Card>
       )}
 

@@ -21,7 +21,7 @@ export default async function LocationsPage() {
           {locations.map((l) => (
             <li key={l.id} className="flex items-center justify-between px-5 py-3 hover:bg-brand-50/30 transition-colors">
               <span className="font-medium">{l.name}</span>
-              <span className="flex gap-2">
+              <span className="flex flex-wrap gap-2">
                 <Badge>{humanize(l.kind)}</Badge>
                 {l.isDefault ? <Badge tone="green">Default (sales deduct here)</Badge> : null}
               </span>

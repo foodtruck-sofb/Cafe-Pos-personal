@@ -3,8 +3,9 @@ import type { PublicationStatus } from "../../db/schema";
 import { swiggyAdapter, zomatoAdapter } from "./marketplace";
 import { razorpayAdapter } from "./razorpay";
 import { directUpiAdapter } from "./direct-upi";
+import { googleSheetsAdapter } from "./google-sheets";
 
-export type Capability = "receive_orders" | "menu_sync" | "price_sync" | "availability_sync" | "order_status_update" | "settlement_import" | "payments" | "refunds";
+export type Capability = "receive_orders" | "menu_sync" | "price_sync" | "availability_sync" | "order_status_update" | "settlement_import" | "payments" | "refunds" | "data_backup";
 
 export type PricePublishItem = { itemId: string; itemType: "variant" | "modifier_option"; pricePaise: number; batchItemId: string };
 export type PricePublishOutcome = { batchItemId: string; status: PublicationStatus; detail: string; externalReference?: string };
@@ -14,7 +15,9 @@ export type CredentialField = { key: string; label: string; secret: boolean; hel
 export type ProviderAdapter = {
   id: string;
   name: string;
-  kind: "marketplace" | "payments";
+  kind: "marketplace" | "payments" | "backup";
+  /** Backup targets only: how often the automatic sync runs. */
+  syncEveryMinutes?: number;
   /** What this adapter can do once credentials are configured AND verified by a live call. */
   implementedCapabilities: Capability[];
   /** Plain-language onboarding requirements shown on the integrations page. */
@@ -33,6 +36,7 @@ const ADAPTERS: Record<string, ProviderAdapter> = {
   zomato: zomatoAdapter,
   razorpay: razorpayAdapter,
   direct_upi: directUpiAdapter,
+  google_sheets: googleSheetsAdapter,
 };
 
 const unknown: ProviderAdapter = {

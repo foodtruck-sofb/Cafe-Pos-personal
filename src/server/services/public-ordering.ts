@@ -4,11 +4,12 @@ import type { Db } from "../db/create";
 import * as s from "../db/schema";
 import type { DeviceActor, PublicActor } from "../actor";
 import { enforceRateLimit } from "../rate-limit";
-import { invalid, notFound } from "../errors";
+import { AppError, invalid, notFound } from "../errors";
 import { getChannelByCode, getSettings } from "./business";
 import { getDirectUpiConfig } from "./integrations/service";
 import { createOrder, OrderItemInput } from "./orders/create";
 import { STATUS_LABEL } from "@/lib/order-status";
+import { getKioskState, kioskRuntime } from "./kiosk/config";
 
 export const PublicOrderInput = z.object({
   idempotencyKey: z.string().min(8).max(100),
@@ -23,6 +24,8 @@ export const PublicOrderInput = z.object({
   marketingConsent: z.boolean().default(false),
   notes: z.string().trim().max(200).optional(),
   couponCode: z.string().trim().max(40).optional(),
+  /** Kiosk only; must be one of the service modes enabled in the published kiosk config. */
+  fulfillment: z.enum(["takeaway", "dine_in"]).optional(),
 });
 
 export async function resolveQr(db: Db, slug: string) {
@@ -69,11 +72,17 @@ export async function placeQrOrder(db: Db, input: { slug: string; ip: string | n
 /** Kiosk order from a paired, active kiosk device. */
 export async function placeKioskOrder(db: Db, device: DeviceActor, deviceRow: typeof s.devices.$inferSelect, raw: z.input<typeof PublicOrderInput>) {
   const o = PublicOrderInput.parse(raw);
+  const state = await getKioskState(db, device.businessId);
+  if (state?.maintenance) throw new AppError(state.maintenanceMessage || "The kiosk is paused right now. Please order at the counter.", "unavailable");
   const totalQty = o.items.reduce((a, i) => a + i.quantity, 0);
   if (totalQty > deviceRow.maxItemsPerOrder) throw invalid(`Kiosk orders are limited to ${deviceRow.maxItemsPerOrder} items. Please order larger quantities at the counter.`);
   await enforceRateLimit(db, `kiosk-order:${device.deviceId}`, 30, 10 * 60);
   const settings = await getSettings(db, device.businessId);
   const channelId = deviceRow.channelId ?? (await getChannelByCode(db, device.businessId, "kiosk")).id;
+  const { config } = await kioskRuntime(db, device.businessId, channelId);
+  const fulfillment = o.fulfillment ?? config.behavior.serviceModes[0];
+  if (!config.behavior.serviceModes.includes(fulfillment)) throw invalid("That service option isn't available on this kiosk.");
+  if (o.couponCode && !config.behavior.couponsEnabled) throw invalid("Promo codes can't be used on this kiosk.");
   return createOrder(
     db,
     device,
@@ -85,7 +94,8 @@ export async function placeKioskOrder(db: Db, device: DeviceActor, deviceRow: ty
       notes: o.notes,
       couponCode: o.couponCode || undefined,
       locationId: deviceRow.locationId,
-      fulfillment: "pickup",
+      // Kiosk takeaway orders have always been stored as "pickup"; keep that so KDS and reports don't change.
+      fulfillment: fulfillment === "dine_in" ? "dine_in" : "pickup",
     },
     { source: "kiosk", deviceId: device.deviceId, truckId: deviceRow.truckId, sendToKitchenBeforePayment: settings.kioskSendToKitchenBeforePayment },
   );

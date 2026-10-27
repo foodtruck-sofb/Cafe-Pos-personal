@@ -1,4 +1,4 @@
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Db, DbOrTx } from "../db/create";
 import * as s from "../db/schema";
@@ -122,7 +122,8 @@ export async function listCustomers(
       ),
     )
     .orderBy(desc(s.customers.createdAt))
-    .limit(200);
+    // ponytail: whole directory goes to the browser for filtering; move to server paging past ~5k customers.
+    .limit(5000);
 
   // Compute spend stats per customer
   const orderStats = await db
@@ -361,6 +362,21 @@ export async function unsubscribeCustomer(db: Db, actor: Actor, customerId: stri
       .returning();
     if (!row) throw notFound("Customer");
     await audit(tx, actor, { action: "customer.unsubscribed", entityType: "customer", entityId: customerId });
+  });
+}
+
+/** Stops marketing to several customers at once (bulk action on the directory). */
+export async function bulkUnsubscribeCustomers(db: Db, actor: Actor, customerIds: string[]) {
+  assertCan(actor, "customers.manage");
+  if (!customerIds.length) return 0;
+  return db.transaction(async (tx) => {
+    const rows = await tx
+      .update(s.customers)
+      .set({ marketingConsent: false, unsubscribedAt: new Date() })
+      .where(and(eq(s.customers.businessId, actor.businessId), inArray(s.customers.id, customerIds), eq(s.customers.marketingConsent, true)))
+      .returning({ id: s.customers.id });
+    if (rows.length) await audit(tx, actor, { action: "customer.bulk_unsubscribed", entityType: "customer", summary: `Unsubscribed ${rows.length} customers from marketing` });
+    return rows.length;
   });
 }
 

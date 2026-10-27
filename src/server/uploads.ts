@@ -24,13 +24,23 @@ export function getStorageDriver(): StorageDriver {
 const KINDS = {
   menu: { maxBytes: 2 * 1024 * 1024, types: ["png", "jpg", "webp"] as const, public: true },
   documents: { maxBytes: 8 * 1024 * 1024, types: ["png", "jpg", "webp", "pdf"] as const, public: false },
+  /** Kiosk Studio media. Served only to kiosk editors until published content references it (see the uploads route). */
+  kiosk: { maxBytes: 25 * 1024 * 1024, types: ["png", "jpg", "webp", "mp4", "webm"] as const, public: false },
 };
 
-export function sniff(buf: Uint8Array): "png" | "jpg" | "webp" | "pdf" | null {
+/** Per-type cap inside a kind (images stay small enough for kiosk hardware). */
+const IMAGE_MAX_BYTES = 8 * 1024 * 1024;
+export type UploadType = "png" | "jpg" | "webp" | "pdf" | "mp4" | "webm";
+export const VIDEO_TYPES = new Set<UploadType>(["mp4", "webm"]);
+
+export function sniff(buf: Uint8Array): UploadType | null {
   if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) return "png";
   if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return "jpg";
   if (buf[0] === 0x52 && buf[1] === 0x49 && buf[2] === 0x46 && buf[3] === 0x46 && buf[8] === 0x57 && buf[9] === 0x45 && buf[10] === 0x42 && buf[11] === 0x50) return "webp";
   if (buf[0] === 0x25 && buf[1] === 0x50 && buf[2] === 0x44 && buf[3] === 0x46) return "pdf";
+  // ISO base media ("....ftyp") — MP4 family; EBML header — WebM.
+  if (buf[4] === 0x66 && buf[5] === 0x74 && buf[6] === 0x79 && buf[7] === 0x70) return "mp4";
+  if (buf[0] === 0x1a && buf[1] === 0x45 && buf[2] === 0xdf && buf[3] === 0xa3) return "webm";
   return null;
 }
 
@@ -41,8 +51,15 @@ export async function saveUpload(actor: Actor, file: File, kind: keyof typeof KI
   const buf = new Uint8Array(await file.arrayBuffer());
   const type = sniff(buf);
   if (!type || !(rules.types as readonly string[]).includes(type)) throw invalid(`Unsupported file type. Allowed: ${rules.types.join(", ")}.`);
+  if (!VIDEO_TYPES.has(type) && buf.byteLength > IMAGE_MAX_BYTES) throw invalid("Images must be 8 MB or smaller.");
+  return { ...(await storeBytes(actor.businessId, kind, buf, type)), type };
+}
+
+/** Writes already-validated bytes. Used directly for generated files such as thumbnails. */
+export async function storeBytes(businessId: string, kind: keyof typeof KINDS, buf: Uint8Array, type: UploadType) {
+  const rules = KINDS[kind];
   const name = `${randomToken(16)}.${type}`;
-  const relativeKey = `${kind}/${actor.businessId}/${name}`;
+  const relativeKey = `${kind}/${businessId}/${name}`;
 
   if (getStorageDriver() === "s3") {
     await putS3Object(relativeKey, buf, getContentType(type));
@@ -51,9 +68,9 @@ export async function saveUpload(actor: Actor, file: File, kind: keyof typeof KI
       return { path: `${prefix}/${relativeKey}`, public: true };
     }
   } else {
-    const dir = path.join(/*turbopackIgnore: true*/ UPLOAD_DIR, kind, actor.businessId);
+    const dir = path.join(/*turbopackIgnore: true*/ UPLOAD_DIR, kind, businessId);
     await fs.mkdir(dir, { recursive: true });
-    await fs.writeFile(path.join(dir, name), buf);
+    await fs.writeFile(path.join(/*turbopackIgnore: true*/ dir, name), buf);
   }
 
   return { path: `/uploads/${relativeKey}`, public: rules.public };
@@ -63,7 +80,7 @@ export async function saveUpload(actor: Actor, file: File, kind: keyof typeof KI
 export function resolveUpload(segments: string[]): { file: string; kind: string; businessId: string; name: string; key: string } | null {
   if (segments.length !== 3) return null;
   const [kind, businessId, name] = segments;
-  if (!(kind in KINDS) || !/^[0-9a-f-]{36}$/.test(businessId) || !/^[A-Za-z0-9_-]{16,40}\.(png|jpg|webp|pdf)$/.test(name)) return null;
+  if (!(kind in KINDS) || !/^[0-9a-f-]{36}$/.test(businessId) || !/^[A-Za-z0-9_-]{16,40}\.(png|jpg|webp|pdf|mp4|webm)$/.test(name)) return null;
   const file = path.join(/*turbopackIgnore: true*/ UPLOAD_DIR, kind, businessId, name);
   if (!file.startsWith(UPLOAD_DIR + path.sep)) return null;
   const key = `${kind}/${businessId}/${name}`;
@@ -92,6 +109,8 @@ function getContentType(ext: string): string {
     jpg: "image/jpeg",
     webp: "image/webp",
     pdf: "application/pdf",
+    mp4: "video/mp4",
+    webm: "video/webm",
   };
   return map[ext] || "application/octet-stream";
 }
