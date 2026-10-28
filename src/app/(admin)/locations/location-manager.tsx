@@ -1,5 +1,6 @@
 "use client";
 
+import { useFmt } from "@/components/ui/format";
 import { useMemo, useState } from "react";
 import {
   Calendar,
@@ -99,6 +100,7 @@ export function LocationManager({
   events: EventRow[];
   canManage: boolean;
 }) {
+  const fmt = useFmt();
   const toast = useToast();
   const [activeTab, setActiveTab] = useState<"fleet" | "locations" | "routes" | "events">("fleet");
   const stopView = useListView(schedules, {
@@ -715,16 +717,16 @@ export function LocationManager({
                         <div className="text-right">
                           {contractRs > 0 ? (
                             <div>
-                              <p className="text-sm font-bold text-ink">Contract: ₹{contractRs.toLocaleString()}</p>
+                              <p className="text-sm font-bold text-ink">Contract: ₹{contractRs.toLocaleString("en-IN")}</p>
                               <p className="text-xs font-semibold text-lime-700">
-                                Paid: ₹{paidRs.toLocaleString()}
-                                {balanceDueRs > 0 && <span className="text-red-600 ml-1.5">(Due: ₹{balanceDueRs.toLocaleString()})</span>}
+                                Paid: ₹{paidRs.toLocaleString("en-IN")}
+                                {balanceDueRs > 0 && <span className="text-red-600 ml-1.5">(Due: ₹{balanceDueRs.toLocaleString("en-IN")})</span>}
                               </p>
                             </div>
                           ) : (
                             e.participationFeePaise > 0 && (
                               <p className="text-xs font-semibold text-muted">
-                                Stall Fee: ₹{(e.participationFeePaise / 100).toLocaleString()}
+                                Stall Fee: ₹{(e.participationFeePaise / 100).toLocaleString("en-IN")}
                               </p>
                             )
                           )}
@@ -732,7 +734,7 @@ export function LocationManager({
                       </div>
 
                       <div className="flex flex-wrap items-center gap-4 text-xs text-muted">
-                        <span>📅 {new Date(e.startsAt).toLocaleString()} - {new Date(e.endsAt).toLocaleTimeString()}</span>
+                        <span>📅 {fmt.dateTime(e.startsAt)} - {fmt.time(e.endsAt)}</span>
                         {e.locationName && <span>📍 {e.locationName}</span>}
                         {e.expectedGuests && <span>👥 ~{e.expectedGuests} Guests</span>}
                         {e.organizerName && <span>👤 Contact: {e.organizerName} {e.organizerPhone && `(${e.organizerPhone})`}</span>}

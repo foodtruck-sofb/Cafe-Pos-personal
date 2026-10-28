@@ -82,7 +82,7 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
           state={{ sort: lp.sort, dir: lp.dir }}
           empty={<EmptyState title="No products" description="Add your first product, or import a CSV under Import &amp; Export." />}
           columns={[
-            ...(manage ? [{ key: "select", header: <TableCheckAll group="menu" />, mobile: "hide" as const, interactive: true, cell: (r: (typeof rows)[number]) => <TableCheck group="menu" id={r.id} label={r.name} /> }] : []),
+            ...(manage ? [{ key: "select", header: <TableCheckAll group="menu" />, interactive: true, cell: (r: (typeof rows)[number]) => <TableCheck group="menu" id={r.id} label={r.name} /> }] : []),
             {
               key: "name",
               header: "Product",

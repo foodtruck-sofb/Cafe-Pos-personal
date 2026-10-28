@@ -103,7 +103,7 @@ Premium Vanilla Bean,ING-VAN-01,ingredient,g,Spices,4.50,100,500`;
 
 describe("backup and recovery", () => {
   it("creates and lists backup runs with table counts", async () => {
-    const result = await createBackupRun(db, ctx.owner, "json_export");
+    const result = await createBackupRun(db, ctx.owner);
     expect(result.backup.status).toBe("succeeded");
     expect(result.backup.bytes).toBeGreaterThan(0);
     expect(result.backup.tableCounts).toBeDefined();

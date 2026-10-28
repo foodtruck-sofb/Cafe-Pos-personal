@@ -12,7 +12,8 @@ import { num } from "../db/util";
  *                     Drafts, unpaid kiosk/QR orders and cancellations are NOT sales.
  *  Gross sales        Σ order subtotal + charges at menu prices, before discounts (tax-inclusive when menu prices are).
  *  Discounts          Σ order discounts (business- and platform-funded).
- *  Refunds            Σ succeeded refunds dated in the period (by refund date).
+ *  Refunds            Σ succeeded refunds dated in the period (by refund date) on recognised orders.
+ *                     Refunds of cancelled orders never reduce sales (the order was never counted).
  *  Tax collected      Σ order tax − tax share of refunds.
  *  Net sales          Σ (order total − tax) − (refunds − refund tax). Excludes tax; after discounts and refunds.
  *  COGS (est.)        Σ recipe-cost snapshots taken when each order was placed. Refunds do not reverse COGS.
@@ -26,7 +27,7 @@ import { num } from "../db/util";
  *  Labor (attendance) When labor source = attendance: approved attendance hours × hourly rate (+overtime).
  *  Operating profit   Contribution − operating expenses − attendance labor. An estimate, not audited accounts.
  *  Waste              Cost of waste + expiry write-off movements in the period.
- *  Cash collected     Σ succeeded payments dated in the period − succeeded refunds (cash-flow view, not revenue).
+ *  Cash collected     Σ succeeded payments dated in the period − all succeeded refunds (cash-flow view, not revenue).
  */
 
 export type MetricFilters = {
@@ -120,8 +121,14 @@ export async function periodMetrics(db: DbOrTx, businessId: string, f: MetricFil
     f.locationId ? eq(s.orders.locationId, f.locationId) : undefined,
     f.eventId ? eq(s.orders.eventId, f.eventId) : undefined,
   );
+  // Sales figures only net refunds of recognised orders (a cancelled order was never a sale); cash nets all refunds.
+  const recognised = inArray(s.orders.status, RECOGNIZED_STATUSES);
   const [r] = await db
-    .select({ amount: sql<string>`coalesce(sum(${s.refunds.amountPaise}),0)`, tax: sql<string>`coalesce(sum(${s.refunds.taxPaise}),0)` })
+    .select({
+      amount: sql<string>`coalesce(sum(${s.refunds.amountPaise}) filter (where ${recognised}),0)`,
+      tax: sql<string>`coalesce(sum(${s.refunds.taxPaise}) filter (where ${recognised}),0)`,
+      all: sql<string>`coalesce(sum(${s.refunds.amountPaise}),0)`,
+    })
     .from(s.refunds)
     .innerJoin(s.orders, eq(s.orders.id, s.refunds.orderId))
     .where(refundWhere);
@@ -220,7 +227,7 @@ export async function periodMetrics(db: DbOrTx, businessId: string, f: MetricFil
     laborFromAttendancePaise: laborAttendance,
     operatingProfitPaise: operating,
     wastePaise: Math.max(0, num(w.v)),
-    cashCollectedPaise: num(cash.v) - refunds,
+    cashCollectedPaise: num(cash.v) - num(r.all),
     inventoryPurchasesPaise: exp("inventory_purchase"),
     recordedPlatformFeeExpensesPaise: exp("platform_fee"),
     aovPaise: orders ? Math.round(net / orders) : 0,
@@ -241,6 +248,7 @@ export async function refundsExTaxByChannel(db: DbOrTx, businessId: string, f: M
       and(
         eq(s.refunds.businessId, businessId),
         eq(s.refunds.status, "succeeded"),
+        inArray(s.orders.status, RECOGNIZED_STATUSES),
         gte(s.refunds.createdAt, start),
         lt(s.refunds.createdAt, end),
         f.includeDemo ? undefined : eq(s.orders.isDemo, false),

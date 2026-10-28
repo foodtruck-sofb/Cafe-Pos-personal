@@ -266,7 +266,7 @@ export function ExpenseManager({
                     <span className="truncate text-xs font-semibold text-ink">{c.name}</span>
                   </div>
                   <div className="text-right shrink-0">
-                    <span className="tabular font-display text-xs font-bold text-ink">₹{c.amount.toLocaleString()}</span>
+                    <span className="tabular font-display text-xs font-bold text-ink">₹{c.amount.toLocaleString("en-IN")}</span>
                     <span className="ml-1 text-[11px] font-medium text-muted">({c.pct}%)</span>
                   </div>
                 </div>

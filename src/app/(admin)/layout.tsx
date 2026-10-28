@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/shell/app-shell";
+import { FormatProvider } from "@/components/ui/format";
 import { getActor, getSession } from "@/server/auth/context";
 import { db } from "@/server/db/client";
 import { demoDataPresent, getSettings, unreadNotificationCount } from "@/server/services/business";
@@ -27,7 +28,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       logoutAction={logoutAction}
       demoDataPresent={demo}
     >
-      {children}
+      <FormatProvider locale={settings.locale} timeZone={settings.timezone}>
+        {children}
+      </FormatProvider>
     </AppShell>
   );
 }

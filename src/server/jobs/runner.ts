@@ -6,6 +6,7 @@ import { getSettings } from "../services/business";
 import { generateDueRecurringExpenses, runDailyAlerts } from "../services/recurring";
 import { businessDay } from "@/lib/time";
 import { syncDueSheetBackups } from "../services/integrations/google-sheets";
+import { expireAbandonedOrders } from "../services/orders/lifecycle";
 
 export async function enqueueJob(
   db: Db,
@@ -131,6 +132,7 @@ async function runMaintenanceSweep(db: Db) {
   const businesses = await db.select({ id: s.businesses.id }).from(s.businesses);
   let lowStockAlerts = 0;
   let recurringCreated = 0;
+  let ordersExpired = 0;
   const daily: Record<string, unknown>[] = [];
 
   for (const b of businesses) {
@@ -138,11 +140,12 @@ async function runMaintenanceSweep(db: Db) {
     const settings = await getSettings(db, b.id);
     recurringCreated += await generateDueRecurringExpenses(db, b.id, businessDay(new Date(), settings.timezone));
     daily.push(await runDailyAlerts(db, b.id));
+    ordersExpired += await expireAbandonedOrders(db, b.id);
   }
 
   const sheetsBackup = await syncDueSheetBackups(db);
 
-  return { sheetsBackup, businessesSwept: businesses.length, lowStockAlertsGenerated: lowStockAlerts, recurringExpensesCreated: recurringCreated, daily };
+  return { sheetsBackup, businessesSwept: businesses.length, lowStockAlertsGenerated: lowStockAlerts, recurringExpensesCreated: recurringCreated, ordersExpired, daily };
 }
 
 async function scanLowStock(db: Db, businessId: string): Promise<number> {

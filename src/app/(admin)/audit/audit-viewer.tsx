@@ -13,6 +13,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge, Card, CardBody, CardHeader } from "@/components/ui/layout";
 import { Dialog } from "@/components/ui/client";
+import { useFmt } from "@/components/ui/format";
 
 export type AuditLogRow = {
   id: string;
@@ -30,6 +31,7 @@ export type AuditLogRow = {
 };
 
 export function AuditViewer({ logs }: { logs: AuditLogRow[] }) {
+  const fmt = useFmt();
   const [search, setSearch] = useState("");
   const [actorFilter, setActorFilter] = useState<string>("all");
   const [selectedEntry, setSelectedEntry] = useState<AuditLogRow | null>(null);
@@ -178,10 +180,10 @@ export function AuditViewer({ logs }: { logs: AuditLogRow[] }) {
                     <div className="flex min-w-0 flex-1 items-center gap-3">
                       <div className="text-right w-24 flex-shrink-0">
                         <p className="text-xs font-semibold text-ink">
-                          {new Date(log.createdAt).toLocaleDateString()}
+                          {fmt.date(log.createdAt)}
                         </p>
                         <p className="text-[11px] text-muted">
-                          {new Date(log.createdAt).toLocaleTimeString()}
+                          {fmt.time(log.createdAt)}
                         </p>
                       </div>
 
@@ -240,7 +242,7 @@ export function AuditViewer({ logs }: { logs: AuditLogRow[] }) {
               <span className="font-semibold text-ink">Actor:</span>
               <span>{selectedEntry.actorName} ({selectedEntry.actorType})</span>
               <span className="text-muted ml-auto">
-                {new Date(selectedEntry.createdAt).toLocaleString()}
+                {fmt.dateTime(selectedEntry.createdAt)}
               </span>
             </div>
 

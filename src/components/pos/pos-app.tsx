@@ -1,5 +1,6 @@
 "use client";
 
+import { useFmt } from "@/components/ui/format";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -768,6 +769,7 @@ function SidePanels({
   setCustomer: (c: { id?: string; name?: string; phone?: string; points?: number; marketingConsent?: boolean } | null) => void;
   onResume: (d: Held) => void;
 }) {
+  const dt = useFmt();
   const toast = useToast();
   const [held, setHeld] = useState<Held[]>([]);
   const [recent, setRecent] = useState<Recent[]>([]);
@@ -826,7 +828,7 @@ function SidePanels({
                 <div>
                   <p className="font-medium">{h.orderNumber}</p>
                   <p className="text-xs text-muted">
-                    {h.items.length} item(s) · {new Date(h.createdAt).toLocaleTimeString()} {h.customerName ? `· ${h.customerName}` : ""}
+                    {h.items.length} item(s) · {dt.time(h.createdAt)} {h.customerName ? `· ${h.customerName}` : ""}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
@@ -859,7 +861,7 @@ function SidePanels({
             <li key={o.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
               <div>
                 <p className="font-medium">
-                  {o.orderNumber} <span className="text-xs font-normal text-muted">{new Date(o.placedAt).toLocaleTimeString()}</span>
+                  {o.orderNumber} <span className="text-xs font-normal text-muted">{dt.time(o.placedAt)}</span>
                 </p>
                 <p className="text-xs text-muted">
                   {STATUS_LABEL[o.status as keyof typeof STATUS_LABEL]} · {PAYMENT_LABEL[o.paymentStatus as keyof typeof PAYMENT_LABEL]}
@@ -937,7 +939,7 @@ function SidePanels({
             <li key={q.id} className="flex items-center justify-between gap-3 py-3 text-sm">
               <div>
                 <p className="font-medium">{q.label} · {fmt(q.totalPaise)}</p>
-                <p className="text-xs text-muted">{new Date(q.createdAt).toLocaleString()} · attempts {q.attempts}{q.lastError ? ` · ${q.lastError}` : ""}</p>
+                <p className="text-xs text-muted">{dt.dateTime(q.createdAt)} · attempts {q.attempts}{q.lastError ? ` · ${q.lastError}` : ""}</p>
               </div>
               {q.rejected ? (
                 <Button size="sm" variant="danger" onClick={() => {

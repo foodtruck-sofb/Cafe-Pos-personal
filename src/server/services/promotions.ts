@@ -51,6 +51,12 @@ export async function recordCouponRedemption(tx: DbOrTx, ev: CouponEvaluation, o
   if (inserted.length) await tx.update(s.coupons).set({ timesUsed: sql`${s.coupons.timesUsed} + 1` }).where(eq(s.coupons.id, ev.couponId));
 }
 
+/** Gives back the coupon use(s) of a cancelled order so usage limits count only real sales. */
+export async function releaseCouponRedemptions(tx: DbOrTx, orderId: string) {
+  const released = await tx.delete(s.couponRedemptions).where(eq(s.couponRedemptions.orderId, orderId)).returning({ couponId: s.couponRedemptions.couponId });
+  for (const r of released) await tx.update(s.coupons).set({ timesUsed: sql`greatest(${s.coupons.timesUsed} - 1, 0)` }).where(eq(s.coupons.id, r.couponId));
+}
+
 /* ---------------- Coupon & Promotion Management ---------------- */
 
 export const CouponInput = z.object({

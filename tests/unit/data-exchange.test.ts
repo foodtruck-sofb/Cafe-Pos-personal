@@ -58,7 +58,7 @@ describe("data-exchange csv", () => {
 
 describe("CSV formula injection", () => {
   it("prefixes formula-like text but keeps negative numbers", () => {
-    const csv = generateCSV(["a"], [["=HYPERLINK(\"x\")"], ["+1+1"], ["@SUM(A1)"], ["-cmd"], ["-12.50"], [-5]]);
+    const csv = generateCSV(["a"], [["=HYPERLINK(\"x\")"], ["+1+1"], ["@SUM(A1)"], ["-cmd"], ["-12.50"], [-5], ["-1+1"]]);
     const lines = csv.split("\n").slice(1);
     expect(lines[0].startsWith(`"'=`)).toBe(true);
     expect(lines[1]).toBe(`"'+1+1"`);
@@ -66,5 +66,6 @@ describe("CSV formula injection", () => {
     expect(lines[3]).toBe(`"'-cmd"`);
     expect(lines[4]).toBe(`"-12.50"`);
     expect(lines[5]).toBe(`"-5"`);
+    expect(lines[6]).toBe(`"'-1+1"`);
   });
 });

@@ -15,6 +15,13 @@
       "when": 1792405102198,
       "tag": "0001_kiosk_studio",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1793107995853,
+      "tag": "0002_grn_request_key",
+      "breakpoints": true
     }
   ]
 }

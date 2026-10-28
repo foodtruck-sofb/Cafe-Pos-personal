@@ -415,19 +415,19 @@ export function CustomerManager({
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-4">
-                      <div className="text-right">
+                    <div className="flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-2 sm:w-auto sm:justify-end">
+                      <div className="sm:text-right">
                         <p className="text-sm font-bold text-ink">
                           ₹{(c.totalSpendPaise / 100).toLocaleString(locale)}
                         </p>
-                        <p className="text-xs text-amber-700 font-semibold flex items-center justify-end gap-1">
+                        <p className="text-xs text-amber-700 font-semibold flex items-center sm:justify-end gap-1">
                           <Award className="h-3.5 w-3.5 inline" />
                           <span>{c.pointsBalance} pts</span>
                           <span className="text-muted">({c.orderCount} orders)</span>
                         </p>
                       </div>
 
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <Button size="sm" variant="secondary" onClick={() => handleOpenDetail(c)}>
                           <History className="h-4 w-4 mr-1" />
                           History

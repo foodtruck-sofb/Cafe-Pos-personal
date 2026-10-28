@@ -1,13 +1,15 @@
 import fs from "node:fs";
 import path from "node:path";
-import { createDb, resolveTarget } from "../src/server/db/create";
+import { assertDataDirFree, createDb, resolveTarget } from "../src/server/db/create";
 import * as s from "../src/server/db/schema";
-import { exportAllBusinessData } from "../src/server/services/data-exchange";
+import { exportBackupSnapshot } from "../src/server/services/backup";
 
 async function main() {
   const target = resolveTarget();
   console.log(`[backup] Starting database backup (${target.kind === "postgres" ? "PostgreSQL" : `PGlite: ${target.dataDir}`})...`);
 
+  // Copying the folder while a server writes to it gives a torn snapshot — refuse while another process holds the lock.
+  if (target.kind === "pglite" && target.dataDir && fs.existsSync(target.dataDir)) assertDataDirFree(target.dataDir);
   const db = createDb(target);
   const backupDir = path.join(process.cwd(), "backups");
   if (!fs.existsSync(backupDir)) {
@@ -25,7 +27,7 @@ async function main() {
   const businessExports: Record<string, unknown>[] = [];
   for (const b of businesses) {
     try {
-      const data = await exportAllBusinessData(db, b.id);
+      const data = await exportBackupSnapshot(db, b.id);
       businessExports.push(data);
     } catch (err) {
       console.warn(`[backup] Could not export business data for ${b.id}:`, (err as Error).message);
@@ -64,7 +66,9 @@ async function main() {
   // 3. For PGlite, also backup raw data directory if present
   if (target.kind === "pglite" && target.dataDir && fs.existsSync(target.dataDir)) {
     const rawBackupDir = path.join(backupDir, `pglite-${timestamp}`);
-    fs.cpSync(target.dataDir, rawBackupDir, { recursive: true });
+    // Close our own PGlite first so the copy is a consistent, fully-flushed folder; never copy the lock file.
+    await (db as unknown as { $client: { close(): Promise<void> } }).$client.close();
+    fs.cpSync(target.dataDir, rawBackupDir, { recursive: true, filter: (src) => path.basename(src) !== ".ft-lock" });
     console.log(`[backup] PGlite raw storage snapshot copied to: ${rawBackupDir}`);
   }
 

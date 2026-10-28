@@ -115,7 +115,9 @@ export const goodsReceipts = pgTable("goods_receipts", {
   notes: text("notes"),
   receivedBy: uuid("received_by").references(() => users.id),
   receivedAt: ts("received_at").notNull().defaultNow(),
-});
+  /** Client-generated key so a double-submitted delivery is received once. */
+  requestKey: text("request_key"),
+}, (t) => [uniqueIndex("goods_receipt_request_uq").on(t.businessId, t.requestKey)]);
 
 export const goodsReceiptLines = pgTable(
   "goods_receipt_lines",

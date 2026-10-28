@@ -4,7 +4,7 @@ import type { Db, DbOrTx } from "../db/create";
 import * as s from "../db/schema";
 import { actorUserId, assertCan, can, type Actor } from "../actor";
 import { audit } from "../audit";
-import { forbidden, invalid, notFound } from "../errors";
+import { forbidden, invalid, isUniqueViolation, notFound } from "../errors";
 import { closeLotsWhenEmpty, openStockLot, postMovement, round3 } from "./inventory";
 import { getSettings } from "./business";
 
@@ -428,12 +428,34 @@ export const ReceiveGoodsInput = z.object({
   invoiceDate: z.string().nullish(),
   dueDate: z.string().nullish(),
   taxPaise: z.number().int().min(0).default(0),
+  /** Client-generated key so a double-submitted delivery moves stock and bills once. */
+  requestKey: z.string().min(8).max(100).optional(),
 });
+
+async function receiptByKey(db: DbOrTx, businessId: string, requestKey: string | undefined) {
+  if (!requestKey) return null;
+  const [row] = await db.select({ id: s.goodsReceipts.id }).from(s.goodsReceipts).where(and(eq(s.goodsReceipts.businessId, businessId), eq(s.goodsReceipts.requestKey, requestKey)));
+  return row ? { receiptId: row.id, duplicate: true as const } : null;
+}
 
 export async function receiveGoods(db: Db, actor: Actor, raw: z.input<typeof ReceiveGoodsInput>) {
   assertCan(actor, "purchasing.manage");
   const input = ReceiveGoodsInput.parse(raw);
+  const prior = await receiptByKey(db, actor.businessId, input.requestKey);
+  if (prior) return prior;
+  try {
+    return await receiveGoodsTx(db, actor, input);
+  } catch (err) {
+    // A concurrent submit with the same key won the race: return its receipt.
+    if (isUniqueViolation(err)) {
+      const dup = await receiptByKey(db, actor.businessId, input.requestKey);
+      if (dup) return dup;
+    }
+    throw err;
+  }
+}
 
+function receiveGoodsTx(db: Db, actor: Actor, input: z.output<typeof ReceiveGoodsInput>) {
   return db.transaction(async (tx) => {
     const [loc] = await tx.select().from(s.inventoryLocations).where(and(eq(s.inventoryLocations.id, input.locationId), eq(s.inventoryLocations.businessId, actor.businessId)));
     if (!loc) throw notFound("Delivery location");
@@ -475,6 +497,7 @@ export async function receiveGoods(db: Db, actor: Actor, raw: z.input<typeof Rec
         totalPaise,
         notes: input.notes ?? null,
         receivedBy: actorUserId(actor),
+        requestKey: input.requestKey ?? null,
       })
       .returning();
 
@@ -572,7 +595,7 @@ export async function receiveGoods(db: Db, actor: Actor, raw: z.input<typeof Rec
     }
 
     await audit(tx, actor, { action: "grn.received", entityType: "goods_receipt", entityId: grn.id, summary: `GRN ₹${(totalPaise / 100).toFixed(2)}` });
-    return { receiptId: grn.id };
+    return { receiptId: grn.id, duplicate: false as const };
   });
 }
 

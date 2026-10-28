@@ -82,9 +82,13 @@ export async function postMovement(tx: DbOrTx, m: MovementInput): Promise<Moveme
 
   await tx.update(s.stockMovements).set({ balanceAfter: balance }).where(eq(s.stockMovements.id, inserted[0].id));
 
-  // Weighted-average cost: only stock receipts change the average.
+  // Weighted-average cost: only stock receipts change the average, weighted by on-hand across ALL locations.
   if (m.type === "purchase_receipt" || m.type === "opening") {
-    const prevQty = round3(balance - quantity);
+    const [all] = await tx
+      .select({ total: sql<string>`coalesce(sum(${s.stockLevels.quantity}),0)` })
+      .from(s.stockLevels)
+      .where(eq(s.stockLevels.ingredientId, ing.id));
+    const prevQty = round3(Number(all.total) - quantity);
     const newAvg = prevQty > 0 ? (prevQty * ing.avg + quantity * unitCost) / (prevQty + quantity) : unitCost;
     await tx
       .update(s.ingredients)
@@ -157,8 +161,48 @@ export function addRequirement(map: Map<string, number>, ingredientId: string, q
   map.set(ingredientId, round3((map.get(ingredientId) ?? 0) + qty));
 }
 
-/** Cost per portion (paise, fractional) for each variant with an active recipe, using current average costs. */
-export async function variantCosts(tx: DbOrTx, businessId: string, variantIds?: string[]) {
+type VariantCost = { recipeVersionId: string | null; foodPaise: number; packagingPaise: number; missingCost: boolean };
+
+/**
+ * Cost per portion (paise, fractional) for each variant with an active recipe, using current average costs.
+ * Combos (when ids are given) cost the sum of their components, matching how stock is consumed.
+ */
+export async function variantCosts(tx: DbOrTx, businessId: string, variantIds?: string[]): Promise<Map<string, VariantCost>> {
+  const out = await recipeCosts(tx, businessId, variantIds);
+  if (!variantIds?.length) return out;
+  const comps = await tx.select().from(s.comboItems).where(inArray(s.comboItems.comboVariantId, variantIds));
+  if (!comps.length) return out;
+  const compCosts = await recipeCosts(tx, businessId, [...new Set(comps.map((c) => c.componentVariantId))]);
+  for (const id of new Set(comps.map((c) => c.comboVariantId))) {
+    const e: VariantCost = { recipeVersionId: null, foodPaise: 0, packagingPaise: 0, missingCost: false };
+    for (const c of comps.filter((x) => x.comboVariantId === id)) {
+      const cc = compCosts.get(c.componentVariantId);
+      if (!cc) e.missingCost = true;
+      else {
+        e.foodPaise += cc.foodPaise * c.quantity;
+        e.packagingPaise += cc.packagingPaise * c.quantity;
+        e.missingCost ||= cc.missingCost;
+      }
+    }
+    out.set(id, e);
+  }
+  return out;
+}
+
+/** Ingredient cost (paise, fractional) of one unit of each modifier option, at current average costs. */
+export async function modifierOptionCosts(tx: DbOrTx, optionIds: string[]) {
+  const out = new Map<string, number>();
+  if (optionIds.length === 0) return out;
+  const rows = await tx
+    .select({ optionId: s.modifierOptionIngredients.optionId, quantity: s.modifierOptionIngredients.quantity, avg: s.ingredients.avgCostPaise })
+    .from(s.modifierOptionIngredients)
+    .innerJoin(s.ingredients, eq(s.ingredients.id, s.modifierOptionIngredients.ingredientId))
+    .where(inArray(s.modifierOptionIngredients.optionId, optionIds));
+  for (const r of rows) out.set(r.optionId, (out.get(r.optionId) ?? 0) + r.quantity * r.avg);
+  return out;
+}
+
+async function recipeCosts(tx: DbOrTx, businessId: string, variantIds?: string[]) {
   const where = variantIds
     ? and(inArray(s.recipeVersions.variantId, variantIds), eq(s.recipeVersions.isActive, true))
     : and(eq(s.recipeVersions.isActive, true), eq(s.ingredients.businessId, businessId));
@@ -177,7 +221,7 @@ export async function variantCosts(tx: DbOrTx, businessId: string, variantIds?: 
     .innerJoin(s.recipeLines, eq(s.recipeLines.recipeVersionId, s.recipeVersions.id))
     .innerJoin(s.ingredients, eq(s.ingredients.id, s.recipeLines.ingredientId))
     .where(where);
-  const out = new Map<string, { recipeVersionId: string; foodPaise: number; packagingPaise: number; missingCost: boolean }>();
+  const out = new Map<string, VariantCost>();
   for (const r of rows) {
     const e = out.get(r.variantId) ?? { recipeVersionId: r.recipeVersionId, foodPaise: 0, packagingPaise: 0, missingCost: false };
     if (!r.isOptional) {
@@ -258,7 +302,14 @@ export async function orderRequirements(tx: DbOrTx, orderId: string) {
  * Deducts stock for an order exactly once. Safe against retries and concurrent calls:
  * the order row is locked, inventory_deducted_at is checked, and each movement has a unique key.
  */
-export async function deductInventoryForOrder(tx: DbOrTx, businessId: string, orderId: string, actorId: string | null) {
+export async function deductInventoryForOrder(
+  tx: DbOrTx,
+  businessId: string,
+  orderId: string,
+  actorId: string | null,
+  /** The sale is already committed (paid, accepted, synced): a shortage goes negative and is flagged instead of throwing. */
+  opts: { allowShortfall?: boolean } = {},
+) {
   const [order] = await tx
     .select({ id: s.orders.id, inventoryDeductedAt: s.orders.inventoryDeductedAt, orderNumber: s.orders.orderNumber, isDemo: s.orders.isDemo })
     .from(s.orders)
@@ -270,8 +321,10 @@ export async function deductInventoryForOrder(tx: DbOrTx, businessId: string, or
   const settings = await getSettings(tx, businessId);
   const locationId = await defaultInventoryLocationId(tx, businessId);
   const { requirements, missingRecipes } = await orderRequirements(tx, orderId);
+  const strict = !settings.allowNegativeStock && !opts.allowShortfall;
+  let shortfall = false;
   for (const [ingredientId, qty] of requirements) {
-    await postMovement(tx, {
+    const res = await postMovement(tx, {
       businessId,
       ingredientId,
       locationId,
@@ -282,10 +335,21 @@ export async function deductInventoryForOrder(tx: DbOrTx, businessId: string, or
       idempotencyKey: `order:${orderId}:consume:${ingredientId}`,
       reason: `Order ${order.orderNumber}`,
       actorId,
-      allowNegative: settings.allowNegativeStock,
+      allowNegative: !strict,
     });
+    if (!settings.allowNegativeStock && res.balanceAfter !== null && res.balanceAfter < 0) shortfall = true;
   }
   await tx.update(s.orders).set({ inventoryDeductedAt: new Date() }).where(eq(s.orders.id, orderId));
+  if (shortfall) {
+    await raiseNotification(tx, businessId, {
+      type: "stock_shortfall",
+      severity: "critical",
+      title: `Stock went negative for order ${order.orderNumber}`,
+      body: "A paid or accepted order used more stock than was on hand. Count the affected ingredients and correct the stock.",
+      link: "/inventory/movements?type=consumption",
+      dedupeKey: `stock_shortfall:${orderId}`,
+    });
+  }
   if (missingRecipes.length) {
     await raiseNotification(tx, businessId, {
       type: "inventory_sync_failed",

@@ -405,7 +405,7 @@ export function IntegrationsHub({
 
       {/* TAB 1: CONNECTIONS */}
       {activeTab === "connections" && (
-        <div className="grid gap-6 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
           {providers.map((p) => {
             const conn = p.connection;
             const statusTone =
@@ -441,7 +441,7 @@ export function IntegrationsHub({
                   />
                   <CardBody className="space-y-4 pt-2">
                     {/* Documentation Note Alert */}
-                    <div className="p-3 rounded-lg bg-surface-subtle border border-line text-xs text-muted space-y-1">
+                    <div className="p-3 rounded-lg bg-surface-subtle border border-line text-xs text-muted space-y-1 [overflow-wrap:anywhere]">
                       <p className="font-semibold text-ink flex items-center gap-1.5">
                         <Shield className="h-3.5 w-3.5 text-brand-700" />
                         Integration Architecture Notice
@@ -519,8 +519,8 @@ export function IntegrationsHub({
                   </CardBody>
                 </div>
 
-                <div className="p-4 border-t border-line bg-surface-subtle flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
+                <div className="p-4 border-t border-line bg-surface-subtle flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     {p.adapter.kind === "backup" && canManage && (
                       <Button size="sm" variant="secondary" onClick={() => void copyAppsScript()}>
                         <Copy className="h-3.5 w-3.5 mr-1" />
@@ -546,7 +546,7 @@ export function IntegrationsHub({
                     )}
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     {conn && conn.status !== "disconnected" && canManage && (
                       <Button
                         size="sm"

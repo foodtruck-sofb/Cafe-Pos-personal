@@ -19,6 +19,7 @@ import { PERMISSIONS, type Permission } from "@/server/auth/permissions";
 import { BulkBar, BulkButton, downloadCsv, ExportButton, ListPager, ListToolbar, SelectPageCheckbox, SelectRowCheckbox, useListView } from "@/components/ui/list-kit";
 import { bulkUserStatusAction, saveRoleAction, saveUserAction } from "./actions";
 import { ResetLinkButton } from "./reset-link-button";
+import { useFmt } from "@/components/ui/format";
 
 export type UserRow = {
   id: string;
@@ -77,6 +78,7 @@ export function UsersManager({
   roles: RoleRow[];
   canManage: boolean;
 }) {
+  const fmt = useFmt();
   const toast = useToast();
   const [activeTab, setActiveTab] = useState<"users" | "roles">("users");
 
@@ -415,7 +417,7 @@ export function UsersManager({
                           <span>✉️ {u.email}</span>
                           {u.phone && <span>📞 {u.phone}</span>}
                           {u.lastLoginAt && (
-                            <span>• Last login: {new Date(u.lastLoginAt).toLocaleDateString()}</span>
+                            <span>• Last login: {fmt.date(u.lastLoginAt)}</span>
                           )}
                         </p>
                       </div>

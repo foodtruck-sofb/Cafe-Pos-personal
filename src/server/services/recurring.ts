@@ -115,7 +115,7 @@ export async function runDailyAlerts(db: Db, businessId: string) {
   for (const e of soon) {
     await raiseNotification(db, businessId, { type: "upcoming_event", severity: "info", title: `Upcoming: ${e.name}`, body: `Starts ${e.startsAt.toISOString().slice(0, 16).replace("T", " ")} UTC. Check stock and staffing.`, link: "/locations", dedupeKey: `event:${e.id}` });
   }
-  const [lastBackup] = await db.select({ at: s.backupRuns.createdAt }).from(s.backupRuns).where(and(eq(s.backupRuns.businessId, businessId), eq(s.backupRuns.status, "succeeded"))).orderBy(desc(s.backupRuns.createdAt)).limit(1);
+  const [lastBackup] = await db.select({ at: s.backupRuns.createdAt }).from(s.backupRuns).where(and(eq(s.backupRuns.businessId, businessId), eq(s.backupRuns.kind, "json_export"), eq(s.backupRuns.status, "succeeded"))).orderBy(desc(s.backupRuns.createdAt)).limit(1);
   const overdue = !lastBackup || Date.now() - lastBackup.at.getTime() > settings.backupReminderDays * 86_400_000;
   if (overdue) {
     await raiseNotification(db, businessId, { type: "backup_failed", severity: "warning", title: "Backup overdue", body: lastBackup ? `Last successful backup ${lastBackup.at.toISOString().slice(0, 10)}.` : "No successful backup recorded yet.", link: "/backup", dedupeKey: "backup_overdue" });

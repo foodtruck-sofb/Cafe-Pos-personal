@@ -59,6 +59,20 @@ function pidAlive(pid: number) {
 export function lockDataDir(dataDir: string) {
   const lock = path.join(dataDir, ".ft-lock");
   mkdirSync(dataDir, { recursive: true });
+  assertDataDirFree(dataDir);
+  writeFileSync(lock, String(process.pid));
+  process.once("exit", () => {
+    try {
+      if (Number(readFileSync(lock, "utf8")) === process.pid) unlinkSync(lock);
+    } catch {
+      // already gone
+    }
+  });
+}
+
+/** Throws when another live process holds the folder's lock (used by db:backup / db:restore before touching files). */
+export function assertDataDirFree(dataDir: string) {
+  const lock = path.join(dataDir, ".ft-lock");
   try {
     const owner = Number(readFileSync(lock, "utf8"));
     if (owner && owner !== process.pid && pidAlive(owner)) {
@@ -70,12 +84,4 @@ export function lockDataDir(dataDir: string) {
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
   }
-  writeFileSync(lock, String(process.pid));
-  process.once("exit", () => {
-    try {
-      if (Number(readFileSync(lock, "utf8")) === process.pid) unlinkSync(lock);
-    } catch {
-      // already gone
-    }
-  });
 }

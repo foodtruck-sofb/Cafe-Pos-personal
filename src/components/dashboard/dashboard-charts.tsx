@@ -212,7 +212,7 @@ export function ChannelPieChart({ data, currency = "₹" }: { data: CategoryBrea
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
           <span className="text-[10px] font-bold uppercase tracking-wider text-muted">Total Sales</span>
           <span className="tabular font-display text-xl font-extrabold text-ink">
-            {currency}{Math.round(totalPaise / 100).toLocaleString()}
+            {currency}{Math.round(totalPaise / 100).toLocaleString("en-IN")}
           </span>
           <span className="text-[11px] font-semibold text-lime-700">{totalOrders} orders</span>
         </div>

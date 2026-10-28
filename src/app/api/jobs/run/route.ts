@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/server/db/client";
 import { runDueJobs } from "@/server/jobs/runner";
 import { safeEqual } from "@/server/crypto";
+import { logError } from "@/server/errors";
 
 export async function GET(req: NextRequest) {
   return handleJobExecution(req);
@@ -38,10 +39,9 @@ async function handleJobExecution(req: NextRequest) {
       ...result,
     });
   } catch (err: unknown) {
-    const errMsg = err instanceof Error ? err.message : String(err);
-    console.error("Job runner error:", err);
+    logError("jobs.run", err);
     return NextResponse.json(
-      { ok: false, error: errMsg },
+      { ok: false, error: "Job runner failed; see server logs." },
       { status: 500 },
     );
   }

@@ -8,6 +8,7 @@ import { Field, FormGrid, Input, Select, Textarea } from "@/components/ui/form";
 import { Dialog, useAction } from "@/components/ui/client";
 import { formatMoney, parseMoney } from "@/lib/money";
 import { purchaseReturnAction } from "./actions";
+import { useFmt } from "@/components/ui/format";
 
 type Opt = { id: string; name: string };
 export type ReturnRow = { id: string; when: string; supplier: string; ingredient: string; quantity: number; unit: string; creditPaise: number; reason: string };
@@ -25,6 +26,7 @@ export function ReturnsPanel({
   ingredients: (Opt & { baseUnit: string })[];
   canManage: boolean;
 }) {
+  const fmt = useFmt();
   const [open, setOpen] = useState(false);
   const [f, setF] = useState({ supplierId: suppliers[0]?.id ?? "", locationId: locations[0]?.id ?? "", ingredientId: ingredients[0]?.id ?? "", quantity: "", credit: "", reason: "" });
   const [key, setKey] = useState(() => `ret-${crypto.randomUUID()}`);
@@ -59,7 +61,7 @@ export function ReturnsPanel({
                 <span>
                   <span className="font-medium">{r.ingredient}</span> · {r.quantity} {r.unit} → {r.supplier}
                   <span className="block text-xs text-muted">
-                    {new Date(r.when).toLocaleString()} · {r.reason}
+                    {fmt.dateTime(r.when)} · {r.reason}
                   </span>
                 </span>
                 <span className="tabular">{r.creditPaise ? `Credit ${formatMoney(r.creditPaise)}` : "No credit"}</span>

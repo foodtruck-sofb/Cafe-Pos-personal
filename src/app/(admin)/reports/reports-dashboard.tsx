@@ -290,7 +290,7 @@ export function ReportsDashboard({
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
           label="Net Sales"
-          value={`₹${(data.summary.netSalesPaise / 100).toLocaleString()}`}
+          value={`₹${(data.summary.netSalesPaise / 100).toLocaleString("en-IN")}`}
           sub="Total receipts after discounts"
           tone="good"
           icon={DollarSign}
@@ -312,7 +312,7 @@ export function ReportsDashboard({
         />
         <StatCard
           label="Taxes Collected"
-          value={`₹${(data.summary.taxPaise / 100).toLocaleString()}`}
+          value={`₹${(data.summary.taxPaise / 100).toLocaleString("en-IN")}`}
           sub="GST liability on sales"
           icon={Percent}
           iconTone="amber"
@@ -470,7 +470,7 @@ export function ReportsDashboard({
 
                             <div className="text-right shrink-0">
                               <p className="text-base font-bold font-display text-ink">
-                                ₹{(p.revenuePaise / 100).toLocaleString()}
+                                ₹{(p.revenuePaise / 100).toLocaleString("en-IN")}
                               </p>
                               <p className="text-[11px] text-muted">
                                 Avg ₹{(p.quantity > 0 ? p.revenuePaise / (100 * p.quantity) : 0).toFixed(0)} / unit
@@ -538,7 +538,7 @@ export function ReportsDashboard({
                     <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
                       <span className="text-[10px] font-bold uppercase tracking-wider text-muted">Total Sales</span>
                       <span className="tabular font-display text-xl font-extrabold text-ink">
-                        ₹{Math.round(totalChannelRevenue / 100).toLocaleString()}
+                        ₹{Math.round(totalChannelRevenue / 100).toLocaleString("en-IN")}
                       </span>
                     </div>
                   </div>
@@ -645,7 +645,7 @@ export function ReportsDashboard({
 
                           <div className="text-right">
                             <p className="text-base font-bold font-display text-ink">
-                              ₹{(c.revenuePaise / 100).toLocaleString()}
+                              ₹{(c.revenuePaise / 100).toLocaleString("en-IN")}
                             </p>
                             <p className="text-[11px] text-muted">
                               AOV ₹{(c.orderCount > 0 ? c.revenuePaise / (100 * c.orderCount) : 0).toFixed(0)}
@@ -762,7 +762,7 @@ export function ReportsDashboard({
 
                           <div className="text-right">
                             <p className="text-base font-bold font-display text-ink">
-                              ₹{(t.amountPaise / 100).toLocaleString()}
+                              ₹{(t.amountPaise / 100).toLocaleString("en-IN")}
                             </p>
                             <span className="text-[11px] font-semibold text-muted">{pct}% share</span>
                           </div>
@@ -889,7 +889,7 @@ export function ReportsDashboard({
                             </div>
 
                             <p className="text-base font-bold font-display text-ink">
-                              ₹{(d.grossPaise / 100).toLocaleString()}
+                              ₹{(d.grossPaise / 100).toLocaleString("en-IN")}
                             </p>
                           </div>
 

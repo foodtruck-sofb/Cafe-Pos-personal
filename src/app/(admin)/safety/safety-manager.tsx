@@ -1,5 +1,6 @@
 "use client";
 
+import { useFmt } from "@/components/ui/format";
 import { useMemo, useState } from "react";
 import {
   AlertTriangle,
@@ -99,6 +100,7 @@ export function SafetyManager({
   canOperate: boolean;
   canManage: boolean;
 }) {
+  const fmt = useFmt();
   const toast = useToast();
   const [activeTab, setActiveTab] = useState<"runs" | "templates">("runs");
   const runView = useListView(runs, {
@@ -438,7 +440,7 @@ export function SafetyManager({
                         </div>
                         <p className="text-xs text-muted mt-0.5">
                           Date: {r.day} • Started by {r.startedByName || "Staff"} •{" "}
-                          {new Date(r.createdAt).toLocaleTimeString()}
+                          {fmt.time(r.createdAt)}
                         </p>
                       </div>
                     </div>

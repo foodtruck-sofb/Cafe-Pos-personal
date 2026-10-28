@@ -69,6 +69,8 @@ export function PODetail({
 }) {
   const toast = useToast();
   const [grnDialogOpen, setGrnDialogOpen] = useState(false);
+  // One key per receive dialog: a double-click or retry records the delivery once.
+  const [grnKey, setGrnKey] = useState("");
 
   // GRN State
   const [locationId, setLocationId] = useState(po.deliveryLocationId || locations[0]?.id || "");
@@ -136,6 +138,7 @@ export function PODetail({
       createInvoice,
       invoiceNumber: createInvoice && invoiceNumber ? invoiceNumber.trim() : null,
       taxPaise: createInvoice ? Math.round((parseFloat(invoiceTaxRs) || 0) * 100) : 0,
+      requestKey: grnKey,
     });
   };
 
@@ -212,7 +215,7 @@ export function PODetail({
             )}
 
             {(po.status === "sent" || po.status === "partially_received") && (
-              <Button variant="primary" onClick={() => setGrnDialogOpen(true)}>
+              <Button variant="primary" onClick={() => { setGrnKey(`grn-${crypto.randomUUID()}`); setGrnDialogOpen(true); }}>
                 <Package className="size-4 mr-1.5" />
                 Receive Goods (GRN)
               </Button>

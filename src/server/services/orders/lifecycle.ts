@@ -1,15 +1,16 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, lt, sql } from "drizzle-orm";
 import type { Db, Tx } from "../../db/create";
 import * as s from "../../db/schema";
 import type { OrderStatus } from "../../db/schema";
 import { canTransition, reached, STATUS_LABEL } from "@/lib/order-status";
 import { actorUserId, can, type Actor } from "../../actor";
 import { audit } from "../../audit";
-import { conflict, forbidden, invalid, notFound } from "../../errors";
+import { conflict, forbidden, invalid, logError, notFound } from "../../errors";
 import { getSettings } from "../business";
 import { deductInventoryForOrder, reverseOrderConsumption } from "../inventory";
 import { raiseNotification } from "../notifications";
 import { reverseLoyaltyForOrder } from "../customers";
+import { releaseCouponRedemptions } from "../promotions";
 
 const KITCHEN_TARGETS: OrderStatus[] = ["accepted", "preparing", "ready"];
 
@@ -79,7 +80,8 @@ export async function transitionOrder(
     }
 
     if (to !== "cancelled" && reached(to, settings.inventoryConsumptionPoint)) {
-      await deductInventoryForOrder(tx, actor.businessId, order.id, actorUserId(actor));
+      // The order is already placed (often paid): never block it on a stock shortage.
+      await deductInventoryForOrder(tx, actor.businessId, order.id, actorUserId(actor), { allowShortfall: true });
     }
 
     if (to === "cancelled") {
@@ -88,6 +90,7 @@ export async function transitionOrder(
         await reverseOrderConsumption(tx, actor.businessId, order.id, actorUserId(actor));
       }
       await reverseLoyaltyForOrder(tx, order.id);
+      await releaseCouponRedemptions(tx, order.id);
       if (order.paidPaise - order.refundedPaise > 0) {
         await tx.update(s.orders).set({ needsReview: true, reviewReason: "Cancelled after payment — refund required" }).where(eq(s.orders.id, order.id));
         await raiseNotification(tx, actor.businessId, {
@@ -152,4 +155,31 @@ export async function setItemPrepStatus(db: Db, actor: Actor, orderItemId: strin
 
 function canTransitionToReady(status: OrderStatus) {
   return status === "confirmed" || status === "accepted" || status === "preparing";
+}
+
+/** Kiosk/QR orders left unpaid this long are cancelled by the maintenance sweep. */
+export const PENDING_PAYMENT_TTL_MINUTES = 30;
+
+/**
+ * Cancels abandoned pending-payment orders through the normal cancel path (releases coupons, history, audit).
+ * Orders with a payment in flight (status "pending") or any money received are left for staff to resolve.
+ */
+export async function expireAbandonedOrders(db: Db, businessId: string, now = new Date()) {
+  const cutoff = new Date(now.getTime() - PENDING_PAYMENT_TTL_MINUTES * 60_000);
+  const stale = await db
+    .select({ id: s.orders.id })
+    .from(s.orders)
+    .where(and(eq(s.orders.businessId, businessId), eq(s.orders.status, "pending_payment"), eq(s.orders.paymentStatus, "unpaid"), eq(s.orders.paidPaise, 0), lt(s.orders.placedAt, cutoff)));
+  const actor: Actor = { kind: "system", businessId, name: "Order expiry" };
+  let expired = 0;
+  for (const o of stale) {
+    try {
+      await transitionOrder(db, actor, o.id, "cancelled", { reason: `Not paid within ${PENDING_PAYMENT_TTL_MINUTES} minutes`, expectedFrom: "pending_payment" });
+      expired++;
+    } catch (err) {
+      // Usually a payment landed meanwhile (expectedFrom conflict); either way, keep sweeping.
+      logError("orders.expire", err, { orderId: o.id });
+    }
+  }
+  return expired;
 }

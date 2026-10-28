@@ -221,12 +221,12 @@ export function SettlementManager({
               <div className="flex items-center gap-2">
                 <span className="size-2.5 rounded-full bg-lime-600 shrink-0" />
                 <span className="font-semibold text-ink">Net Bank Deposit ({netPct}%)</span>
-                <span className="tabular text-muted">₹{(totals.net / 100).toLocaleString()}</span>
+                <span className="tabular text-muted">₹{(totals.net / 100).toLocaleString("en-IN")}</span>
               </div>
               <div className="flex items-center gap-2">
                 <span className="size-2.5 rounded-full bg-rose-500 shrink-0" />
                 <span className="font-semibold text-ink">Commissions &amp; Taxes ({commissionPct}%)</span>
-                <span className="tabular text-muted">₹{(totals.commission / 100).toLocaleString()}</span>
+                <span className="tabular text-muted">₹{(totals.commission / 100).toLocaleString("en-IN")}</span>
               </div>
             </div>
           </CardBody>

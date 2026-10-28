@@ -15,6 +15,7 @@ import { Badge, Card, CardBody, CardHeader } from "@/components/ui/layout";
 import { Dialog, useAction, useToast } from "@/components/ui/client";
 import { BulkBar, BulkButton, downloadCsv, ExportButton, ListPager, ListToolbar, SelectPageCheckbox, SelectRowCheckbox, useListView } from "@/components/ui/list-kit";
 import { bulkCouponsActiveAction, saveCouponAction } from "./actions";
+import { useFmt } from "@/components/ui/format";
 
 export type CouponRow = {
   id: string;
@@ -67,6 +68,7 @@ export function PromotionManager({
   channels: ChannelOption[];
   canManage: boolean;
 }) {
+  const fmt = useFmt();
   const toast = useToast();
   const [activeTab, setActiveTab] = useState<"coupons" | "redemptions">("coupons");
 
@@ -266,7 +268,7 @@ export function PromotionManager({
             <div>
               <p className="text-xs text-muted uppercase font-semibold">Discounts Given</p>
               <p className="text-2xl font-bold text-ink mt-0.5">
-                ₹{(totalDiscountGivenPaise / 100).toLocaleString()}
+                ₹{(totalDiscountGivenPaise / 100).toLocaleString("en-IN")}
               </p>
             </div>
             <div className="p-2.5 rounded-lg bg-amber-50 text-amber-700">
@@ -450,7 +452,7 @@ export function PromotionManager({
                         </div>
                         <p className="text-xs text-muted mt-0.5">
                           Customer: {r.customerName || r.customerPhone || "Guest"} •{" "}
-                          {new Date(r.createdAt).toLocaleString()}
+                          {fmt.dateTime(r.createdAt)}
                         </p>
                       </div>
                     </div>

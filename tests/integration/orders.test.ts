@@ -38,7 +38,8 @@ describe("order creation", () => {
 
     const [row] = await db.select().from(s.orders).where(eq(s.orders.id, order.id));
     expect(row.taxPaise).toBe(34000 - Math.round((34000 * 10000) / 10500));
-    expect(row.estimatedCogsPaise).toBe(2 * 7100);
+    // Recipe 7100 + extra cheese slice 1000 per portion.
+    expect(row.estimatedCogsPaise).toBe(2 * (7100 + 1000));
     expect(row.inventoryDeductedAt).not.toBeNull();
 
     // Chicken: 2 × 220 g; cheese: 2 × 1 slice; box: 2.

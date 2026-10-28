@@ -14,7 +14,7 @@ import { randomToken } from "../../crypto";
 import { AppError, conflict, forbidden, invalid, isUniqueViolation } from "../../errors";
 import { getSettings } from "../business";
 import { indexMenu, loadChannelMenu } from "../menu";
-import { deductInventoryForOrder, variantCosts } from "../inventory";
+import { deductInventoryForOrder, modifierOptionCosts, variantCosts } from "../inventory";
 import { evaluateCoupon, recordCouponRedemption, type CouponEvaluation } from "../promotions";
 import { upsertCustomerByPhone } from "../customers";
 import { raiseNotification } from "../notifications";
@@ -212,9 +212,11 @@ export async function createOrder(db: Db, actor: Actor, rawInput: CreateOrderInp
 
       // Cost & commission snapshots (estimates, labelled as such in reports).
       const costs = await variantCosts(tx, businessId, lines.map((l) => l.variantId));
+      const modCosts = await modifierOptionCosts(tx, [...new Set(lines.flatMap((l) => l.modifiers.map((m) => m.optionId)))]);
       const unitCosts = lines.map((l) => {
         const c = costs.get(l.variantId);
-        return { recipeVersionId: c?.recipeVersionId ?? null, unitCostPaise: c ? roundPaise(c.foodPaise + c.packagingPaise) : 0 };
+        const mods = l.modifiers.reduce((a, m) => a + (modCosts.get(m.optionId) ?? 0), 0);
+        return { recipeVersionId: c?.recipeVersionId ?? null, unitCostPaise: c ? roundPaise(c.foodPaise + c.packagingPaise + mods) : 0 };
       });
       const estimatedCogs = unitCosts.reduce((a, c, i) => a + c.unitCostPaise * lines[i].quantity, 0);
       const undiscounted = calculateOrder({ lines, charges, pricesIncludeTax: settings.pricesIncludeTax, roundToRupee: false });
@@ -338,7 +340,10 @@ export async function createOrder(db: Db, actor: Actor, rawInput: CreateOrderInp
         await tx.update(s.customers).set({ pointsBalance: sql`${s.customers.pointsBalance} - ${input.loyaltyPointsToRedeem}` }).where(eq(s.customers.id, customerId));
       }
 
-      if (reached(status, settings.inventoryConsumptionPoint)) await deductInventoryForOrder(tx, businessId, order.id, actorUserId(actor));
+      // New POS sales respect "no negative stock"; offline syncs and marketplace orders already happened.
+      if (reached(status, settings.inventoryConsumptionPoint)) {
+        await deductInventoryForOrder(tx, businessId, order.id, actorUserId(actor), { allowShortfall: !!input.offline || !!input.externalOrderId });
+      }
 
       if (order.needsReview) {
         await raiseNotification(tx, businessId, {

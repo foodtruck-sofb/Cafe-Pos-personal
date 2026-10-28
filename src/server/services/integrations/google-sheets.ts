@@ -59,7 +59,7 @@ export const SHEET_MODULES: Module[] = [
 ];
 
 /** Password/PIN hashes, MFA secrets, public tracking tokens and encrypted blobs never leave the app. */
-const SENSITIVE = /hash|secret|token|encrypted/i;
+export const SENSITIVE = /hash|secret|token|encrypted/i;
 const SHEETS_CELL_LIMIT = 50_000;
 
 /** Spreadsheet-safe cell. Text starting with = + - @ is prefixed with ' so Sheets never runs it as a formula. */

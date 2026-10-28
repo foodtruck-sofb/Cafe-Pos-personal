@@ -8,17 +8,24 @@ import type { Actor } from "./actor";
 /**
  * Storage adapter for uploads (menu images, invoice/receipt attachments).
  * By default, files are stored on local disk under UPLOAD_DIR.
- * In cloud serverless environments, S3-compatible object storage (AWS S3, Cloudflare R2, MinIO, GCS)
- * can be configured via S3_* environment variables without external SDK dependencies.
+ * The S3 driver sends UNSIGNED requests (no SigV4), so it only works with a bucket that allows anonymous
+ * read/write — and anyone can then read and overwrite the files. It refuses to run unless
+ * S3_UNSIGNED_PUBLIC_BUCKET=1 acknowledges that. Persistent disk (UPLOAD_DIR on a volume) is the supported option.
  */
 export const UPLOAD_DIR = path.resolve(/*turbopackIgnore: true*/ process.env.UPLOAD_DIR ?? path.join(process.cwd(), "uploads"));
 
 export type StorageDriver = "local" | "s3";
 
+/** Throws when S3 is configured without the unsigned/public-bucket opt-in (checked on every upload read/write). */
 export function getStorageDriver(): StorageDriver {
-  return process.env.S3_BUCKET && process.env.S3_ACCESS_KEY_ID && process.env.S3_SECRET_ACCESS_KEY
-    ? "s3"
-    : "local";
+  if (!process.env.S3_BUCKET) return "local";
+  if (process.env.S3_UNSIGNED_PUBLIC_BUCKET !== "1") {
+    throw new Error(
+      "S3_BUCKET is set, but the S3 upload driver sends unsigned requests and only works with a public (anonymous read/write) bucket. " +
+        "Set S3_UNSIGNED_PUBLIC_BUCKET=1 to accept that, or unset S3_BUCKET and use persistent disk storage (UPLOAD_DIR on a mounted volume), which is the supported option.",
+    );
+  }
+  return "s3";
 }
 
 const KINDS = {

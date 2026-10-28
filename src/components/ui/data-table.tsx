@@ -121,7 +121,9 @@ export function DataTable<T>({
       <ul className="divide-y divide-line/80 md:hidden">
         {rows.map((row) => {
           const title = columns.find((c) => c.mobile === "title") ?? columns[0];
-          const rest = columns.filter((c) => c !== title && c.mobile !== "hide");
+          // Interactive cells (row checkboxes) sit beside the card, outside its link, so bulk select works on phones.
+          const controls = columns.filter((c) => c.interactive && c !== title);
+          const rest = columns.filter((c) => c !== title && !c.interactive && c.mobile !== "hide");
           const inner = (
             <div className="space-y-2 px-4 py-3.5">
               <div className="font-semibold text-sm text-ink">{title.cell(row)}</div>
@@ -136,13 +138,20 @@ export function DataTable<T>({
             </div>
           );
           return (
-            <li key={rowKey(row)} className="transition-colors active:bg-canvas">
+            <li key={rowKey(row)} className="flex items-start transition-colors active:bg-canvas">
+              {controls.length ? (
+                <div className="flex shrink-0 items-center pt-3.5 pl-4">
+                  {controls.map((c) => (
+                    <span key={c.key}>{c.cell(row)}</span>
+                  ))}
+                </div>
+              ) : null}
               {rowHref ? (
-                <Link href={rowHref(row)} className="block">
+                <Link href={rowHref(row)} className="block min-w-0 flex-1">
                   {inner}
                 </Link>
               ) : (
-                inner
+                <div className="min-w-0 flex-1">{inner}</div>
               )}
             </li>
           );

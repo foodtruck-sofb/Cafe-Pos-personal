@@ -4,7 +4,6 @@ import { useState } from "react";
 import {
   CheckCircle2,
   Clock,
-  Database,
   FileCode,
   HardDrive,
   ShieldAlert,
@@ -34,7 +33,7 @@ export function BackupManager({
   const runView = useListView(runs, {
     getId: (r) => r.id,
     searchText: (r) => `${r.kind} ${r.status}`,
-    filters: { kind: (r, v) => r.kind === v, status: (r, v) => r.status === v },
+    filters: { status: (r, v) => r.status === v },
     sorts: { created: (a, b) => +new Date(a.createdAt) - +new Date(b.createdAt), size: (a, b) => (a.bytes ?? 0) - (b.bytes ?? 0) },
     defaultSort: "created",
     pageSize: 10,
@@ -44,13 +43,13 @@ export function BackupManager({
   const lastRunDate = lastRun ? new Date(lastRun.createdAt) : null;
   const isOverdue = daysSinceLastBackup > backupReminderDays;
 
-  const handleRunBackup = async (kind: "json_export" | "database_dump") => {
+  const handleRunBackup = async () => {
     setIsRunning(true);
     setError(null);
     setSuccessMsg(null);
 
     try {
-      const res = await runBackupAction({ kind });
+      const res = await runBackupAction({});
       if (res.ok) {
         setRuns((prev) => [res.data.backup, ...prev]);
         setDaysSinceLastBackup(0);
@@ -174,31 +173,23 @@ export function BackupManager({
       <Card>
         <CardHeader
           title="Create New Backup"
-          description="Initiate an immediate point-in-time snapshot of your food truck database."
+          description="Download a full JSON copy of this business's data."
         />
         <CardBody className="p-6">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="space-y-1">
-              <h4 className="text-sm font-semibold text-slate-900">JSON Configuration &amp; Master Snapshot</h4>
+              <h4 className="text-sm font-semibold text-slate-900">Full JSON Snapshot</h4>
               <p className="text-xs text-slate-600">
-                Exports all menu items, price matrices, ingredients, recipes, suppliers, and tax settings in human-readable JSON. Automatically downloads a copy to your computer.
+                Exports every business table — orders, payments, refunds, stock, cash sessions, customers, menu, purchasing, staff and the audit log — as readable JSON and downloads it to this computer. Passwords, PINs, tokens and stored credentials are left out. For a restorable copy of the database itself, run <code>npm run db:backup</code> with the server stopped (or use your Postgres provider&apos;s backups).
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
               <Button
-                onClick={() => handleRunBackup("json_export")}
+                onClick={handleRunBackup}
                 disabled={isRunning}
               >
                 <FileCode className="mr-2 size-4" />
                 {isRunning ? "Running..." : "Export JSON Snapshot"}
-              </Button>
-              <Button
-                variant="secondary"
-                onClick={() => handleRunBackup("database_dump")}
-                disabled={isRunning}
-              >
-                <Database className="mr-2 size-4" />
-                {isRunning ? "Running..." : "Record DB Checkpoint"}
               </Button>
             </div>
           </div>
@@ -209,13 +200,12 @@ export function BackupManager({
       <Card>
         <CardHeader
           title="Backup Run History"
-          description="Log of recent database checkpoints and configuration exports."
+          description="Log of recent JSON backups."
         />
         <ListToolbar
           view={runView}
           placeholder="Search…"
           filters={[
-            { key: "kind", label: "Kind", options: [{ value: "json_export", label: "JSON snapshot" }, { value: "database_dump", label: "DB checkpoint" }] },
             { key: "status", label: "Status", options: [{ value: "succeeded", label: "Success" }, { value: "failed", label: "Failed" }] },
           ]}
           sorts={[
@@ -266,17 +256,8 @@ export function BackupManager({
                       </td>
                       <td className="whitespace-nowrap px-6 py-4">
                         <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-900">
-                          {r.kind === "json_export" ? (
-                            <>
-                              <FileCode className="size-3.5 text-brand-600" />
-                              JSON Snapshot
-                            </>
-                          ) : (
-                            <>
-                              <Database className="size-3.5 text-blue-600" />
-                              DB Checkpoint
-                            </>
-                          )}
+                          <FileCode className="size-3.5 text-brand-600" />
+                          JSON Snapshot
                         </span>
                       </td>
                       <td className="whitespace-nowrap px-6 py-4">
@@ -355,7 +336,7 @@ export function BackupManager({
                 <li>Database files reside in <code>.data/pglite/</code>.</li>
                 <li>Write-ahead logs guarantee ACID safety across power losses.</li>
                 <li>Do not manually delete or rename files in <code>.data/</code>.</li>
-                <li>Nightly JSON snapshots protect against catastrophic drive damage.</li>
+                <li>Regular JSON snapshots (above) and <code>npm run db:backup</code> protect against drive damage.</li>
               </ul>
             </div>
 

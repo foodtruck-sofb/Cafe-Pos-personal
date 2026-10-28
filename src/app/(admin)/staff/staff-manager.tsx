@@ -1,5 +1,6 @@
 "use client";
 
+import { useFmt } from "@/components/ui/format";
 import { useMemo, useState } from "react";
 import {
   Calendar,
@@ -104,6 +105,7 @@ export function StaffManager({
   currentUserId: string;
   canManage: boolean;
 }) {
+  const fmt = useFmt();
   const toast = useToast();
   const [activeTab, setActiveTab] = useState<"roster" | "shifts" | "attendance">("roster");
 
@@ -324,7 +326,7 @@ export function StaffManager({
               disabled={clockingOut}
             >
               <LogOut className="h-4 w-4 mr-1.5" />
-              Clock Out (In since {new Date(myActiveClockIn.clockInAt).toLocaleTimeString()})
+              Clock Out (In since {fmt.time(myActiveClockIn.clockInAt)})
             </Button>
           ) : (
             <Button
@@ -550,7 +552,7 @@ export function StaffManager({
                           {sh.locationName && <Badge tone="blue">{sh.locationName}</Badge>}
                         </div>
                         <p className="text-xs text-muted mt-0.5">
-                          {new Date(sh.startsAt).toLocaleString()} - {new Date(sh.endsAt).toLocaleTimeString()}
+                          {fmt.dateTime(sh.startsAt)} - {fmt.time(sh.endsAt)}
                           {sh.notes && <span className="ml-2 font-mono text-ink">• {sh.notes}</span>}
                         </p>
                       </div>
@@ -651,8 +653,8 @@ export function StaffManager({
                             </Badge>
                           </div>
                           <p className="text-xs text-muted mt-0.5">
-                            In: {new Date(att.clockInAt).toLocaleString()}
-                            {att.clockOutAt && ` • Out: ${new Date(att.clockOutAt).toLocaleTimeString()}`}
+                            In: {fmt.dateTime(att.clockInAt)}
+                            {att.clockOutAt && ` • Out: ${fmt.time(att.clockOutAt)}`}
                             {att.breakMinutes > 0 && ` • Break: ${att.breakMinutes}m`}
                           </p>
                         </div>

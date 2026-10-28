@@ -10,6 +10,7 @@ import { Badge, Card, CardBody, CardHeader, Notice } from "@/components/ui/layou
 import { useToast } from "@/components/ui/client";
 import { discardDraftAction, publishAction, rollbackAction } from "../actions";
 import { KioskPreviewFrame } from "../preview-frame";
+import { useFmt } from "@/components/ui/format";
 
 const SCREENS = [
   ["", "Full journey (interactive)"],
@@ -31,6 +32,7 @@ export function PublishPanel(props: {
   canPublish: boolean;
   versions: { id: string; version: number; note: string | null; publishedAt: string; publishedBy: string | null }[];
 }) {
+  const fmt = useFmt();
   const toast = useToast();
   const router = useRouter();
   const [screen, setScreen] = useState("");
@@ -121,7 +123,7 @@ export function PublishPanel(props: {
                         <History className="size-4 text-muted" /> v{v.version} {v.version === props.liveVersion ? <Badge tone="green">Live</Badge> : null}
                       </p>
                       <p className="truncate text-xs text-muted">
-                        {new Date(v.publishedAt).toLocaleString()} · {v.publishedBy ?? "—"}
+                        {fmt.dateTime(v.publishedAt)} · {v.publishedBy ?? "—"}
                         {v.note ? ` · ${v.note}` : ""}
                       </p>
                     </div>

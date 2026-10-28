@@ -14,6 +14,7 @@ export type NotificationInput = {
 
 export const NOTIFICATION_TYPES: Record<string, string> = {
   low_stock: "Low stock",
+  stock_shortfall: "Stock shortfalls",
   expiring_stock: "Expiring ingredients",
   order_failed: "Failed orders",
   payment_failed: "Payment failures",

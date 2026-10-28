@@ -232,7 +232,8 @@ export function BulkBarShell({ count, onClear, selectAll, children }: { count: n
  * Server-rendered tables (DataTable): rows render plain checkboxes tagged with a group name and the
  * bulk bar reads the checked ones back from the page, so the server keeps doing the paging.
  */
-const boxes = (group: string) => [...document.querySelectorAll<HTMLInputElement>(`input[data-bulk="${group}"]`)];
+// DataTable renders a table (md+) and phone cards; only the copy on screen counts.
+const boxes = (group: string) => [...document.querySelectorAll<HTMLInputElement>(`input[data-bulk="${group}"]`)].filter((b) => b.offsetParent !== null);
 const SELECTION_EVENT = "ft-bulk-change";
 
 export function TableCheck({ group, id, label }: { group: string; id: string; label: string }) {
@@ -328,7 +329,7 @@ export function ListPager<T>({ view }: { view: ListView<T> }) {
 export function csvCell(v: unknown): string {
   if (v === null || v === undefined) return "";
   let s = v instanceof Date ? v.toISOString() : String(v);
-  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+  if (typeof v === "string" && /^[=+\-@\t\r]/.test(s) && !/^-\d+(\.\d+)?$/.test(s)) s = `'${s}`;
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 

@@ -176,7 +176,7 @@ export function SystemDashboard({ data }: { data: SystemHealthData }) {
                     {tableName.replace(/([A-Z])/g, " $1")}
                   </p>
                   <p className="mt-0.5 font-mono text-lg font-bold text-slate-900">
-                    {count.toLocaleString()}
+                    {count.toLocaleString("en-IN")}
                   </p>
                 </div>
                 <Badge tone="neutral">OK</Badge>

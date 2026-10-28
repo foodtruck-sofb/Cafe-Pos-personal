@@ -1,10 +1,12 @@
 import fs from "node:fs";
 import path from "node:path";
-import { resolveTarget } from "../src/server/db/create";
+import { assertDataDirFree, resolveTarget } from "../src/server/db/create";
 
 async function main() {
   const target = resolveTarget();
   console.log(`[restore] Target database: ${target.kind === "postgres" ? "PostgreSQL" : `PGlite: ${target.dataDir}`}`);
+  // Replacing the folder under a running server corrupts it — refuse while another process holds the lock.
+  if (target.kind === "pglite" && target.dataDir && fs.existsSync(target.dataDir)) assertDataDirFree(target.dataDir);
 
   const backupDir = path.join(process.cwd(), "backups");
   let targetFile = process.argv[2];
@@ -40,7 +42,7 @@ async function main() {
     if (fs.existsSync(target.dataDir)) {
       fs.rmSync(target.dataDir, { recursive: true, force: true });
     }
-    fs.cpSync(targetFile, target.dataDir, { recursive: true });
+    fs.cpSync(targetFile, target.dataDir, { recursive: true, filter: (src) => path.basename(src) !== ".ft-lock" });
     console.log("[restore] PGlite storage directory restored successfully.");
   } else {
     // JSON backup snapshot
