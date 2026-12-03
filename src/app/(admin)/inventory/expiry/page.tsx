@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { db } from "@/server/db/client";
 import { requirePermission } from "@/server/auth/context";
 import { getSettings } from "@/server/services/business";
@@ -32,7 +33,7 @@ export default async function ExpiryPage() {
           rowKey={(r) => r.lot.id}
           empty={<EmptyState title="Nothing expiring soon" />}
           columns={[
-            { key: "ing", header: "Ingredient", mobile: "title", cell: (r) => <a className="hover:underline" href={`/inventory/ingredients/${r.lot.ingredientId}`}>{r.ingredient}</a> },
+            { key: "ing", header: "Ingredient", mobile: "title", cell: (r) => <Link className="hover:underline" href={`/inventory/ingredients/${r.lot.ingredientId}`}>{r.ingredient}</Link> },
             { key: "exp", header: "Expires", cell: (r) => <span className="inline-flex items-center gap-2">{f.date(r.lot.expiresOn)} {r.lot.expiresOn! < today ? <Badge tone="red">Expired</Badge> : r.lot.expiresOn === today ? <Badge tone="amber">Today</Badge> : null}</span> },
             { key: "qty", header: "Received qty", align: "right", cell: (r) => <span className="tabular">{f.qty(Number(r.lot.quantityReceived), r.unit)}</span> },
             { key: "rcv", header: "Received", cell: (r) => f.date(r.lot.receivedAt) },

@@ -1,7 +1,6 @@
-import { eq } from "drizzle-orm";
 import { db } from "@/server/db/client";
-import * as s from "@/server/db/schema";
 import { requirePermission } from "@/server/auth/context";
+import { listChannels } from "@/server/services/business";
 import { getComprehensiveReport } from "@/server/services/reports";
 import { ReportsDashboard } from "./reports-dashboard";
 import { ReportsTabs } from "./reports-tabs";
@@ -28,11 +27,9 @@ export default async function ReportsPage({
       toDate: toDate || undefined,
       channelId: channelId || undefined,
     }),
-    db
-      .select({ id: s.salesChannels.id, name: s.salesChannels.name })
-      .from(s.salesChannels)
-      .where(eq(s.salesChannels.businessId, actor.businessId))
-      .orderBy(s.salesChannels.name),
+    listChannels(db, actor.businessId).then((rows) =>
+      rows.map((r) => ({ id: r.id, name: r.name })).sort((a, b) => a.name.localeCompare(b.name)),
+    ),
   ]);
 
   return (

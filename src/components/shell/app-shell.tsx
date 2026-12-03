@@ -40,15 +40,28 @@ type ShellProps = {
   demoDataPresent: boolean;
 };
 
+const CORE_PREFETCH_ROUTES = new Set([
+  "/dashboard",
+  "/pos",
+  "/orders",
+  "/kitchen",
+  "/inventory",
+  "/menu",
+  "/reports",
+  "/settings",
+]);
+
 function visible(item: NavItem, perms: Set<string>, isOwner: boolean) {
   return isOwner || !item.permission || perms.has(item.permission);
 }
 
 export function AppShell({ children, user, permissions, businessName, unreadNotifications, logoutAction, demoDataPresent }: ShellProps) {
   const pathname = usePathname();
+  const router = useRouter();
   const [drawer, setDrawer] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [pendingHref, setPendingHref] = useState<string | null>(null);
   const perms = useMemo(() => new Set(permissions), [permissions]);
 
   const groups = useMemo(() => {
@@ -70,7 +83,10 @@ export function AppShell({ children, user, permissions, businessName, unreadNoti
   };
 
   useEffect(() => {
-    const t = setTimeout(() => setDrawer(false), 0);
+    const t = setTimeout(() => {
+      setDrawer(false);
+      setPendingHref(null);
+    }, 0);
     return () => clearTimeout(t);
   }, [pathname]);
 
@@ -157,12 +173,18 @@ export function AppShell({ children, user, permissions, businessName, unreadNoti
                 {g.items.map((item) => {
                   const Icon = item.icon;
                   const active = isActive(item.href);
+                  const isPending = pendingHref === item.href && !active;
 
                   return (
                     <li key={item.href + item.label} className="relative group">
                       <Link
                         href={item.href}
-                        prefetch={false}
+                        prefetch={CORE_PREFETCH_ROUTES.has(item.href) ? undefined : false}
+                        onMouseEnter={() => router.prefetch(item.href)}
+                        onFocus={() => router.prefetch(item.href)}
+                        onClick={() => {
+                          if (item.href.split("?")[0] !== pathname) setPendingHref(item.href);
+                        }}
                         aria-current={active ? "page" : undefined}
                         title={isCollapsedRail ? item.label : undefined}
                         className={cn(
@@ -170,12 +192,13 @@ export function AppShell({ children, user, permissions, businessName, unreadNoti
                           isCollapsedRail
                             ? "justify-center p-2.5 text-white/55 hover:bg-white/[0.06] hover:text-white"
                             : "gap-3 px-3 py-2.5 text-white/60 hover:bg-white/[0.06] hover:text-white hover:translate-x-0.5",
-                          active && "bg-lime-300/[0.08] text-lime-300 font-semibold",
+                          (active || isPending) && "bg-lime-300/[0.08] text-lime-300 font-semibold",
                           active && !isCollapsedRail && "before:absolute before:-left-3 before:top-1.5 before:bottom-1.5 before:w-1 before:rounded-r-full before:bg-lime-300 before:shadow-[0_0_12px_rgba(190,242,100,0.7)]",
                         )}
                       >
-                        <Icon className={cn("shrink-0 transition-transform duration-150 group-hover:scale-110", isCollapsedRail ? "size-5" : "size-4", active ? "text-lime-300" : "text-white/45")} aria-hidden />
+                        <Icon className={cn("shrink-0 transition-transform duration-150 group-hover:scale-110", isCollapsedRail ? "size-5" : "size-4", active || isPending ? "text-lime-300" : "text-white/45")} aria-hidden />
                         {!isCollapsedRail && <span className="truncate">{item.label}</span>}
+                        {isPending && !isCollapsedRail ? <Spinner className="ml-auto size-3.5 shrink-0 text-lime-300" /> : null}
                       </Link>
                     </li>
                   );

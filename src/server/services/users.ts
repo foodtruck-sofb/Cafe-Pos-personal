@@ -183,6 +183,8 @@ export async function saveUser(db: Db, actor: Actor, raw: z.input<typeof SaveUse
       entityId: userId!,
       summary: `${input.name} (${input.email})`,
     });
+    const { invalidateCache } = await import("../cache");
+    invalidateCache(`perms:${userId!}`);
 
     return { id: userId };
   });
@@ -271,6 +273,8 @@ export async function saveRole(db: Db, actor: Actor, raw: z.input<typeof SaveRol
       entityId: roleId!,
       summary: `${input.name} (${validPerms.length} permissions)`,
     });
+    const { invalidateCachePrefix } = await import("../cache");
+    invalidateCachePrefix("perms:");
 
     return { id: roleId };
   });

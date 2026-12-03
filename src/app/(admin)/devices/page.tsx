@@ -2,7 +2,7 @@ import { and, desc, eq, sql } from "drizzle-orm";
 import { db } from "@/server/db/client";
 import * as s from "@/server/db/schema";
 import { requirePermission } from "@/server/auth/context";
-import { getSettings } from "@/server/services/business";
+import { getSettings, listChannels, listLocationsLite } from "@/server/services/business";
 import { qrDataUrl, qrUrl } from "@/server/services/qr";
 import { formatters } from "@/lib/format";
 import { businessDay } from "@/lib/time";
@@ -17,11 +17,11 @@ export default async function DevicesPage({ searchParams }: { searchParams: Prom
   const tab = (await searchParams).tab ?? "devices";
   const settings = await getSettings(db, actor.businessId);
   const f = formatters(settings);
-  const [devices, trucks, locations, channels, qrs] = await Promise.all([
+  const [devices, trucks, locations, allChannels, qrs] = await Promise.all([
     db.select().from(s.devices).where(eq(s.devices.businessId, actor.businessId)).orderBy(s.devices.type, s.devices.name),
     db.select({ id: s.trucks.id, name: s.trucks.name }).from(s.trucks).where(eq(s.trucks.businessId, actor.businessId)),
-    db.select({ id: s.locations.id, name: s.locations.name }).from(s.locations).where(and(eq(s.locations.businessId, actor.businessId), eq(s.locations.isActive, true))),
-    db.select({ id: s.salesChannels.id, name: s.salesChannels.name }).from(s.salesChannels).where(and(eq(s.salesChannels.businessId, actor.businessId), eq(s.salesChannels.kind, "direct"))),
+    listLocationsLite(db, actor.businessId, { activeOnly: true }),
+    listChannels(db, actor.businessId),
     tab === "qr"
       ? db
           .select({ q: s.qrCodes, location: s.locations.name, orders: sql<number>`(select count(*) from orders o where o.qr_code_id = ${s.qrCodes.id})` })
@@ -31,6 +31,7 @@ export default async function DevicesPage({ searchParams }: { searchParams: Prom
           .orderBy(desc(s.qrCodes.createdAt))
       : Promise.resolve([]),
   ]);
+  const channels = allChannels.filter((c) => c.kind === "direct").map((c) => ({ id: c.id, name: c.name }));
   const today = businessDay(new Date(), settings.timezone);
   const kioskStats = await db
     .select({ deviceId: s.orders.deviceId, n: sql<number>`count(*)`, total: sql<string>`coalesce(sum(${s.orders.totalPaise}),0)` })

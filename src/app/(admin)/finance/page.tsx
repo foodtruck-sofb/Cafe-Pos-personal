@@ -1,10 +1,9 @@
 import Link from "next/link";
 import { ArrowUpRight, DollarSign } from "lucide-react";
-import { asc, eq } from "drizzle-orm";
 import { db } from "@/server/db/client";
-import * as s from "@/server/db/schema";
 import { requirePermission } from "@/server/auth/context";
 import { can } from "@/server/actor";
+import { listLocationsLite } from "@/server/services/business";
 import { PageHeader } from "@/components/ui/layout";
 import { Button } from "@/components/ui/button";
 import { listExpenses, listExpenseCategories } from "@/server/services/finance";
@@ -29,11 +28,7 @@ export default async function FinancePage() {
   const [expenses, categories, locations, recurring] = await Promise.all([
     listExpenses(db, actor.businessId),
     listExpenseCategories(db, actor.businessId),
-    db
-      .select({ id: s.locations.id, name: s.locations.name })
-      .from(s.locations)
-      .where(eq(s.locations.businessId, actor.businessId))
-      .orderBy(asc(s.locations.name)),
+    listLocationsLite(db, actor.businessId),
     listRecurringExpenses(db, actor.businessId),
   ]);
 

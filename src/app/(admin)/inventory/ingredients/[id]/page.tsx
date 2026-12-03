@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/server/db/client";
@@ -103,10 +104,10 @@ export default async function IngredientPage({ params, searchParams }: { params:
               <ul className="space-y-1.5 text-sm">
                 {usedIn.map((u) => (
                   <li key={u.variantId} className="flex justify-between gap-2 hover:bg-brand-50/30 rounded-lg p-2 transition-colors">
-                    <a href={`/recipes/${u.variantId}`} className="hover:underline">
+                    <Link href={`/recipes/${u.variantId}`} className="hover:underline">
                       {u.product}
                       {u.variant !== "Regular" ? ` (${u.variant})` : ""}
-                    </a>
+                    </Link>
                     <span className="tabular text-muted">{f.qty(Math.round((u.qty / u.yieldPortions) * 1000) / 1000, ing.baseUnit)}/portion</span>
                   </li>
                 ))}

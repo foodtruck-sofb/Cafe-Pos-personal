@@ -1,17 +1,15 @@
 import { notFound } from "next/navigation";
-import { and, eq } from "drizzle-orm";
 import { Download } from "lucide-react";
 import { db } from "@/server/db/client";
-import * as s from "@/server/db/schema";
 import { requirePermission } from "@/server/auth/context";
 import { can } from "@/server/actor";
-import { getSettings, listChannels } from "@/server/services/business";
+import { getSettings, listChannels, listLocationsLite } from "@/server/services/business";
 import { reportById } from "@/server/services/report-center";
 import { rangeFromParams } from "@/server/range";
 import { formatCell } from "@/server/report-format";
 import { formatters } from "@/lib/format";
 import { cn } from "@/lib/cn";
-import { Card, EmptyState, Notice, PageHeader } from "@/components/ui/layout";
+import { Card, EmptyState, PageHeader } from "@/components/ui/layout";
 import { LinkButton } from "@/components/ui/button";
 import { FilterSelect } from "@/components/ui/client";
 import { DateRangeFilter } from "@/components/date-range";
@@ -29,11 +27,10 @@ export default async function ReportPage({ params, searchParams }: { params: Pro
   const get = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : undefined);
   const channelId = def.filters.includes("channel") ? get("channel") : undefined;
   const locationId = def.filters.includes("location") ? get("location") : undefined;
-  const includeDemo = get("demo") === "1";
   const [table, channels, locations] = await Promise.all([
-    def.run({ db, businessId: actor.businessId, range: range!, settings, channelId, locationId, includeDemo }),
+    def.run({ db, businessId: actor.businessId, range: range!, settings, channelId, locationId, includeDemo: false }),
     listChannels(db, actor.businessId),
-    db.select({ id: s.locations.id, name: s.locations.name }).from(s.locations).where(and(eq(s.locations.businessId, actor.businessId))),
+    listLocationsLite(db, actor.businessId),
   ]);
   const f = formatters(settings);
   const qs = new URLSearchParams(Object.entries(sp).flatMap(([k, v]) => (typeof v === "string" ? [[k, v]] : []))).toString();
@@ -57,10 +54,8 @@ export default async function ReportPage({ params, searchParams }: { params: Pro
         <div className="flex flex-wrap gap-2">
           {def.filters.includes("channel") ? <FilterSelect param="channel" label="Channel" options={channels.map((c) => ({ value: c.id, label: c.name }))} /> : null}
           {def.filters.includes("location") ? <FilterSelect param="location" label="Location" options={locations.map((l) => ({ value: l.id, label: l.name }))} /> : null}
-          <FilterSelect param="demo" label="Demo data" options={[{ value: "1", label: "Include demo records" }]} />
         </div>
       </div>
-      {includeDemo ? <Notice tone="amber">Demo records are included. Don&apos;t use these figures for real decisions.</Notice> : null}
       <Card className="overflow-x-auto">
         {table.rows.length === 0 ? (
           <EmptyState title="No data for this period" description="Try a wider date range." />

@@ -1,6 +1,7 @@
 import { and, asc, count, desc, eq, gte, ilike, lte, sql, type SQL } from "drizzle-orm";
 import type { DbOrTx } from "../db/create";
 import * as s from "../db/schema";
+import { cached } from "../cache";
 import { round3 } from "./inventory";
 
 export async function stockList(db: DbOrTx, businessId: string, f: { q?: string; kind?: string; status?: string; locationId?: string }) {
@@ -81,7 +82,13 @@ export async function expiringLots(db: DbOrTx, businessId: string, withinDays: n
 }
 
 export async function inventoryLocations(db: DbOrTx, businessId: string) {
-  return db.select().from(s.inventoryLocations).where(and(eq(s.inventoryLocations.businessId, businessId), eq(s.inventoryLocations.isActive, true))).orderBy(desc(s.inventoryLocations.isDefault), asc(s.inventoryLocations.name));
+  return cached(`invLocations:${businessId}`, 60_000, () =>
+    db
+      .select()
+      .from(s.inventoryLocations)
+      .where(and(eq(s.inventoryLocations.businessId, businessId), eq(s.inventoryLocations.isActive, true)))
+      .orderBy(desc(s.inventoryLocations.isDefault), asc(s.inventoryLocations.name)),
+  );
 }
 
 export const MOVEMENT_LABEL: Record<string, string> = {

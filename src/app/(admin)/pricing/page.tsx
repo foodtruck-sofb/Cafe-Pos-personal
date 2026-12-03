@@ -1,8 +1,7 @@
-import { eq } from "drizzle-orm";
 import { db } from "@/server/db/client";
-import * as s from "@/server/db/schema";
 import { requirePermission } from "@/server/auth/context";
 import { can } from "@/server/actor";
+import { listCategoriesLite } from "@/server/services/business";
 import { pricingMatrix } from "@/server/services/pricing";
 import { AlertTriangle, Gauge, Layers, Store } from "lucide-react";
 import { EmptyState, Card, Notice, PageHeader, StatCard } from "@/components/ui/layout";
@@ -18,7 +17,7 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
   const lp = parseListParams(await searchParams, { sorts: [], defaultSort: "" });
   const [{ rows, channels, settings }, cats] = await Promise.all([
     pricingMatrix(db, actor.businessId, { productId: lp.get("product"), categoryId: lp.get("category"), q: lp.q }),
-    db.select({ id: s.categories.id, name: s.categories.name }).from(s.categories).where(eq(s.categories.businessId, actor.businessId)).orderBy(s.categories.sortOrder),
+    listCategoriesLite(db, actor.businessId),
   ]);
   const unverified = channels.filter((c) => c.kind === "marketplace" && c.isActive && !c.commissionVerified);
 

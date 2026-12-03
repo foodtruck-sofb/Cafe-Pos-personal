@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { db } from "@/server/db/client";
 import { requirePermission } from "@/server/auth/context";
 import { getSettings } from "@/server/services/business";
@@ -37,11 +38,11 @@ export default async function MovementsPage({ searchParams }: { searchParams: Pr
           empty={<EmptyState title="No stock movements" />}
           columns={[
             { key: "when", header: "When", mobile: "title", cell: (r) => f.dateTime(r.m.createdAt) },
-            { key: "ingredient", header: "Ingredient", cell: (r) => <a className="hover:underline" href={`/inventory/ingredients/${r.m.ingredientId}`}>{r.ingredient}</a> },
+            { key: "ingredient", header: "Ingredient", cell: (r) => <Link className="hover:underline" href={`/inventory/ingredients/${r.m.ingredientId}`}>{r.ingredient}</Link> },
             { key: "type", header: "Type", cell: (r) => MOVEMENT_LABEL[r.m.type] ?? r.m.type },
             { key: "qty", header: "Qty", align: "right", cell: (r) => <span className={`tabular ${Number(r.m.quantity) < 0 ? "text-red-700" : "text-lime-700"}`}>{Number(r.m.quantity) > 0 ? "+" : ""}{f.qty(Number(r.m.quantity), r.unit)}</span> },
             { key: "value", header: "Value", align: "right", cell: (r) => <span className="tabular">{f.money(r.m.totalCostPaise)}</span> },
-            { key: "source", header: "Source", cell: (r) => (r.m.sourceType === "order" ? <a className="hover:underline" href={`/orders/${r.m.sourceId}`}>Order</a> : (r.m.sourceType ?? "—")) },
+            { key: "source", header: "Source", cell: (r) => (r.m.sourceType === "order" ? <Link className="hover:underline" href={`/orders/${r.m.sourceId}`}>Order</Link> : (r.m.sourceType ?? "—")) },
             { key: "by", header: "By / reason", cell: (r) => <span className="text-muted">{[r.actor, r.m.reason].filter(Boolean).join(" · ") || "System"}</span> },
           ]}
         />

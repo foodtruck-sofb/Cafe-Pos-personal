@@ -1,8 +1,11 @@
 import { and, eq, gt, isNull, sql } from "drizzle-orm";
 import type { DbOrTx } from "../db/create";
 import { rolePermissions, roles, sessions, userRoles, users } from "../db/schema";
+import { cached } from "../cache";
 import { randomToken, sha256 } from "../crypto";
 import { ALL_PERMISSIONS, type Permission } from "./permissions";
+
+const PERMS_TTL_MS = 30_000;
 
 export const SESSION_COOKIE = "ft_session";
 export const SESSION_ABSOLUTE_MS = 7 * 24 * 60 * 60 * 1000;
@@ -64,7 +67,11 @@ export async function validateSessionToken(db: DbOrTx, token: string): Promise<S
     return null;
   }
   if (now.getTime() - row.lastSeenAt.getTime() > TOUCH_INTERVAL_MS) {
-    await db.update(sessions).set({ lastSeenAt: now }).where(eq(sessions.id, row.sessionId));
+    if (process.env.VITEST) {
+      await db.update(sessions).set({ lastSeenAt: now }).where(eq(sessions.id, row.sessionId));
+    } else {
+      void db.update(sessions).set({ lastSeenAt: now }).where(eq(sessions.id, row.sessionId)).catch(() => {});
+    }
   }
   return {
     sessionId: row.sessionId,
@@ -83,14 +90,17 @@ export async function validateSessionToken(db: DbOrTx, token: string): Promise<S
 
 export async function loadPermissions(db: DbOrTx, userId: string, isOwner: boolean): Promise<Set<Permission>> {
   if (isOwner) return new Set(ALL_PERMISSIONS);
-  const rows = await db
-    .selectDistinct({ permission: rolePermissions.permission })
-    .from(userRoles)
-    .innerJoin(roles, eq(roles.id, userRoles.roleId))
-    .innerJoin(rolePermissions, eq(rolePermissions.roleId, roles.id))
-    .where(eq(userRoles.userId, userId));
-  const valid = new Set<string>(ALL_PERMISSIONS);
-  return new Set(rows.map((r) => r.permission).filter((p): p is Permission => valid.has(p)));
+  const list = await cached(`perms:${userId}`, PERMS_TTL_MS, async () => {
+    const rows = await db
+      .selectDistinct({ permission: rolePermissions.permission })
+      .from(userRoles)
+      .innerJoin(roles, eq(roles.id, userRoles.roleId))
+      .innerJoin(rolePermissions, eq(rolePermissions.roleId, roles.id))
+      .where(eq(userRoles.userId, userId));
+    const valid = new Set<string>(ALL_PERMISSIONS);
+    return rows.map((r) => r.permission).filter((p): p is Permission => valid.has(p));
+  });
+  return new Set(list);
 }
 
 export async function revokeSession(db: DbOrTx, sessionId: string) {

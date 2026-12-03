@@ -1,6 +1,7 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
 import type { DbOrTx } from "../db/create";
 import * as s from "../db/schema";
+import { invalidateCache } from "../cache";
 
 export type NotificationInput = {
   type: string;
@@ -85,6 +86,7 @@ export async function markNotificationRead(db: DbOrTx, businessId: string, notif
     .update(s.notifications)
     .set({ readAt: new Date() })
     .where(and(eq(s.notifications.businessId, businessId), eq(s.notifications.id, notificationId)));
+  invalidateCache(`unread:${businessId}`);
 }
 
 export async function resolveNotificationById(db: DbOrTx, businessId: string, notificationId: string) {
@@ -92,6 +94,7 @@ export async function resolveNotificationById(db: DbOrTx, businessId: string, no
     .update(s.notifications)
     .set({ resolvedAt: new Date() })
     .where(and(eq(s.notifications.businessId, businessId), eq(s.notifications.id, notificationId)));
+  invalidateCache(`unread:${businessId}`);
 }
 
 export async function dismissAllNotifications(db: DbOrTx, businessId: string) {
@@ -99,5 +102,6 @@ export async function dismissAllNotifications(db: DbOrTx, businessId: string) {
     .update(s.notifications)
     .set({ resolvedAt: new Date(), readAt: new Date() })
     .where(and(eq(s.notifications.businessId, businessId), isNull(s.notifications.resolvedAt)));
+  invalidateCache(`unread:${businessId}`);
 }
 

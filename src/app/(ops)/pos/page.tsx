@@ -1,8 +1,6 @@
-import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/server/db/client";
-import * as s from "@/server/db/schema";
 import { requirePermission } from "@/server/auth/context";
-import { getSettings, getChannelByCode } from "@/server/services/business";
+import { getSettings, getChannelByCode, listChannels } from "@/server/services/business";
 import { loadChannelMenu } from "@/server/services/menu";
 import { openCashSessionId } from "@/server/services/payments";
 import { getDirectUpiConfig } from "@/server/services/integrations/service";
@@ -41,19 +39,17 @@ export default async function PosPage() {
     getSettings(db, actor.businessId),
     getChannelByCode(db, actor.businessId, "pos"),
   ]);
-  const [menu, channels, cashSession, directUpi, kpis] = await Promise.all([
+  const [menu, allChannels, cashSession, directUpi, kpis] = await Promise.all([
     loadChannelMenu(db, actor.businessId, pos.id),
-    db
-      .select({ id: s.salesChannels.id, name: s.salesChannels.name, code: s.salesChannels.code, kind: s.salesChannels.kind })
-      .from(s.salesChannels)
-      .where(and(eq(s.salesChannels.businessId, actor.businessId), eq(s.salesChannels.isActive, true), inArray(s.salesChannels.kind, ["direct", "marketplace", "catering"])))
-      .orderBy(s.salesChannels.sortOrder),
+    listChannels(db, actor.businessId, { activeOnly: true }),
     openCashSessionId(db, actor.businessId),
     getDirectUpiConfig(db, actor.businessId),
     todayKpis(actor, settings.timezone, settings.laborCostSource),
   ]);
   // Kiosk and QR channels are customer-driven; staff POS sells on POS, catering and (manual entry) marketplaces.
-  const posChannels = channels.filter((c) => c.code !== "kiosk" && c.code !== "qr");
+  const posChannels = allChannels
+    .filter((c) => (c.kind === "direct" || c.kind === "marketplace" || c.kind === "catering") && c.code !== "kiosk" && c.code !== "qr")
+    .map((c) => ({ id: c.id, name: c.name, code: c.code, kind: c.kind }));
   return (
     <PosApp
       initialMenu={menu}

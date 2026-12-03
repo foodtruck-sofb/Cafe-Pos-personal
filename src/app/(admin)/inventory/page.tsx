@@ -1,4 +1,4 @@
-import { inArray } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { db } from "@/server/db/client";
 import * as s from "@/server/db/schema";
 import { requirePermission } from "@/server/auth/context";
@@ -21,11 +21,19 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
   const sp = await searchParams;
   const lp = parseListParams(sp, { sorts: [], defaultSort: "" });
   const settings = await getSettings(db, actor.businessId);
-  const [rows, locations] = await Promise.all([
+  const [rows, locations, units] = await Promise.all([
     stockList(db, actor.businessId, { q: lp.q, kind: lp.get("kind"), status: lp.get("status"), locationId: lp.get("location") }),
     inventoryLocations(db, actor.businessId),
+    db
+      .select({
+        ingredientId: s.ingredientUnits.ingredientId,
+        name: s.ingredientUnits.name,
+        factor: s.ingredientUnits.factor,
+      })
+      .from(s.ingredientUnits)
+      .innerJoin(s.ingredients, eq(s.ingredients.id, s.ingredientUnits.ingredientId))
+      .where(eq(s.ingredients.businessId, actor.businessId)),
   ]);
-  const units = rows.length ? await db.select().from(s.ingredientUnits).where(inArray(s.ingredientUnits.ingredientId, rows.map((r) => r.id))) : [];
   const f = formatters(settings);
   const totalValue = rows.reduce((a, r) => a + r.valuePaise, 0);
   const low = rows.filter((r) => r.state === "low").length;

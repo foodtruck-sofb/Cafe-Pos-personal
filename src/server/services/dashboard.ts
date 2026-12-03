@@ -50,7 +50,7 @@ export type DashboardKpis = {
 
 export type TrendPoint = { label: string; salesPaise: number; orders: number };
 export type CategoryBreakdown = { name: string; value: number; amountPaise: number };
-export type ProductPerformance = { id: string; name: string; quantity: number; revenuePaise: number; cogsPaise?: number };
+export type ProductPerformance = { id: string; name: string; quantity: number; revenuePaise: number; cogsPaise?: number; imageUrl?: string | null };
 export type LowStockItem = { id: string; name: string; unit: string; quantity: number; reorderLevel: number };
 export type HourlyPerformance = { hour: number; label: string; orders: number; revenuePaise: number };
 
@@ -170,9 +170,11 @@ export async function getDashboardData(db: DbOrTx, businessId: string, filters: 
         quantity: sql<string>`coalesce(sum(${s.orderItems.quantity}),0)`,
         revenue: sql<string>`coalesce(sum(${s.orderItems.taxableAmountPaise}),0)`,
         cogs: sql<string>`coalesce(sum(${s.orderItems.unitCostPaise} * ${s.orderItems.quantity}),0)`,
+        imageUrl: sql<string | null>`max(${s.products.imageUrl})`,
       })
       .from(s.orderItems)
       .innerJoin(s.orders, eq(s.orders.id, s.orderItems.orderId))
+      .leftJoin(s.products, eq(s.products.id, s.orderItems.productId))
       .where(and(where, sql`${s.orderItems.prepStatus} <> 'voided'`))
       .groupBy(s.orderItems.productId, s.orderItems.name)
       .orderBy(desc(sql`3`))
@@ -246,7 +248,7 @@ export async function getDashboardData(db: DbOrTx, businessId: string, filters: 
     salesByChannel: channelRows.map((r) => ({ name: r.name, value: Number(r.n), amountPaise: num(r.revenue) - (channelRefunds.get(r.id) ?? 0) })) as CategoryBreakdown[],
     salesByLocation: locationRows.map((r) => ({ name: r.name, value: Number(r.n), amountPaise: num(r.revenue) })) as CategoryBreakdown[],
     paymentBreakdown: paymentRows.map((r) => ({ name: r.method.toUpperCase(), value: Number(r.n), amountPaise: num(r.amount) })) as CategoryBreakdown[],
-    topProducts: productRows.map((r) => ({ id: r.id ?? "", name: r.name, quantity: num(r.quantity), revenuePaise: num(r.revenue), cogsPaise: num(r.cogs) })) as ProductPerformance[],
+    topProducts: productRows.map((r) => ({ id: r.id ?? "", name: r.name, quantity: num(r.quantity), revenuePaise: num(r.revenue), cogsPaise: num(r.cogs), imageUrl: r.imageUrl ?? null })) as ProductPerformance[],
     hourlyPerformance,
     lowStockItems: lowStockItems.slice(0, 5),
     recentOrders,

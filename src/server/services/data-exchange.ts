@@ -694,8 +694,10 @@ export async function purgeDemoData(
     return { deletedOrders: orderIds.length, deletedPayments, deletedExpenses: demoExpenses.length };
   };
 
-  if ("transaction" in db && typeof db.transaction === "function") {
-    return db.transaction((tx) => executePurge(tx));
-  }
-  return executePurge(db);
+  const res = "transaction" in db && typeof db.transaction === "function"
+    ? await db.transaction((tx) => executePurge(tx))
+    : await executePurge(db);
+  const { invalidateCache } = await import("../cache");
+  invalidateCache(`demo:${actor.businessId}`);
+  return res;
 }

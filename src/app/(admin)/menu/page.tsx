@@ -1,10 +1,8 @@
-import { and, eq } from "drizzle-orm";
 import { ImageIcon, Plus } from "lucide-react";
 import { db } from "@/server/db/client";
-import * as s from "@/server/db/schema";
 import { requirePermission } from "@/server/auth/context";
 import { can } from "@/server/actor";
-import { getSettings } from "@/server/services/business";
+import { getSettings, listCategoriesLite } from "@/server/services/business";
 import { listProducts } from "@/server/services/catalog";
 import { formatters } from "@/lib/format";
 import { Badge, Card, EmptyState, PageHeader } from "@/components/ui/layout";
@@ -25,7 +23,7 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
   const settings = await getSettings(db, actor.businessId);
   const [{ rows, total }, cats] = await Promise.all([
     listProducts(db, actor.businessId, { q: lp.q, categoryId: lp.get("category"), status: lp.get("status"), availability: lp.get("availability"), sort: lp.sort, dir: lp.dir, page: lp.page, pageSize: lp.pageSize }),
-    db.select({ id: s.categories.id, name: s.categories.name }).from(s.categories).where(and(eq(s.categories.businessId, actor.businessId))).orderBy(s.categories.sortOrder),
+    listCategoriesLite(db, actor.businessId),
   ]);
   const f = formatters(settings);
   const manage = can(actor, "menu.manage");

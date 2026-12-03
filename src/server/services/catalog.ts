@@ -22,18 +22,21 @@ export async function saveCategory(db: Db, actor: Actor, raw: z.input<typeof Cat
   assertCan(actor, "menu.manage");
   const input = CategoryInput.parse(raw);
   try {
-    return await db.transaction(async (tx) => {
+    const row = await db.transaction(async (tx) => {
       if (input.id) {
         const [before] = await tx.select().from(s.categories).where(and(eq(s.categories.id, input.id), eq(s.categories.businessId, actor.businessId)));
         if (!before) throw notFound("Category");
-        const [row] = await tx.update(s.categories).set({ ...input, id: undefined }).where(eq(s.categories.id, input.id)).returning();
-        await audit(tx, actor, { action: "category.updated", entityType: "category", entityId: row.id, summary: row.name, before, after: row });
-        return row;
+        const [updated] = await tx.update(s.categories).set({ ...input, id: undefined }).where(eq(s.categories.id, input.id)).returning();
+        await audit(tx, actor, { action: "category.updated", entityType: "category", entityId: updated.id, summary: updated.name, before, after: updated });
+        return updated;
       }
-      const [row] = await tx.insert(s.categories).values({ ...input, businessId: actor.businessId }).returning();
-      await audit(tx, actor, { action: "category.created", entityType: "category", entityId: row.id, summary: row.name });
-      return row;
+      const [created] = await tx.insert(s.categories).values({ ...input, businessId: actor.businessId }).returning();
+      await audit(tx, actor, { action: "category.created", entityType: "category", entityId: created.id, summary: created.name });
+      return created;
     });
+    const { invalidateCache } = await import("../cache");
+    invalidateCache(`categories:${actor.businessId}`);
+    return row;
   } catch (err) {
     if (isUniqueViolation(err)) throw invalid("A category with this name already exists.", { name: ["Already exists"] });
     throw err;

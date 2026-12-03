@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { AlertTriangle, ChefHat, Gauge, PackageOpen, Plus, Receipt, ShoppingCart, UtensilsCrossed, Wallet } from "lucide-react";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { cn } from "@/lib/cn";
 import { db } from "@/server/db/client";
 import * as s from "@/server/db/schema";
 import { requirePermission } from "@/server/auth/context";
-import { getSettings, listChannels } from "@/server/services/business";
+import { getSettings, listChannels, listLocationsLite } from "@/server/services/business";
 import { getDashboardData } from "@/server/services/dashboard";
 import { rangeFromParams } from "@/server/range";
 import { formatters } from "@/lib/format";
@@ -28,12 +28,11 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const { range, previous } = rangeFromParams(sp, settings.timezone, "today");
   const channelId = typeof sp.channel === "string" ? sp.channel : undefined;
   const locationId = typeof sp.location === "string" ? sp.location : undefined;
-  const includeDemo = sp.demo === "1";
 
   const [dashboard, channels, locations, [cashSession]] = await Promise.all([
-    getDashboardData(db, actor.businessId, { range, previous, timezone: settings.timezone, channelId, locationId, includeDemo }),
+    getDashboardData(db, actor.businessId, { range, previous, timezone: settings.timezone, channelId, locationId, includeDemo: false }),
     listChannels(db, actor.businessId),
-    db.select({ id: s.locations.id, name: s.locations.name }).from(s.locations).where(eq(s.locations.businessId, actor.businessId)),
+    listLocationsLite(db, actor.businessId),
     db
       .select({ openedAt: s.cashSessions.openedAt, openingFloatPaise: s.cashSessions.openingFloatPaise })
       .from(s.cashSessions)
@@ -41,15 +40,6 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       .limit(1),
   ]);
   const { kpis, revenueTrend, salesByChannel, paymentBreakdown, topProducts, hourlyPerformance, lowStockItems, recentOrders } = dashboard;
-
-  const topIds = topProducts.map((p) => p.id).filter(Boolean);
-  const images = topIds.length
-    ? new Map(
-        (await db.select({ id: s.products.id, imageUrl: s.products.imageUrl }).from(s.products).where(and(eq(s.products.businessId, actor.businessId), inArray(s.products.id, topIds)))).map(
-          (r) => [r.id, r.imageUrl] as const,
-        ),
-      )
-    : new Map<string, string | null>();
 
   const netPct = pctChange(kpis.netSalesPaise, kpis.prevNetSalesPaise);
   const ordersPct = pctChange(kpis.ordersCompleted, kpis.prevOrdersCompleted);
@@ -96,7 +86,6 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <FilterSelect param="channel" label="All channels" options={channels.map((c) => ({ value: c.id, label: c.name }))} />
           {locations.length > 1 ? <FilterSelect param="location" label="All locations" options={locations.map((l) => ({ value: l.id, label: l.name }))} /> : null}
-          <FilterSelect param="demo" label="Demo records" options={[{ value: "1", label: "Include demo records" }]} />
         </div>
       </div>
 
@@ -248,9 +237,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             <>
               <div className="group relative overflow-hidden rounded-2xl bg-canvas-alt">
                 <div className="grid aspect-[4/3] place-items-center overflow-hidden">
-                  {images.get(hero.id) ? (
+                  {hero.imageUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={images.get(hero.id)!} alt="" loading="lazy" decoding="async" className="size-full object-cover transition-transform duration-700 group-hover:scale-110" />
+                    <img src={hero.imageUrl} alt="" loading="lazy" decoding="async" className="size-full object-cover transition-transform duration-700 group-hover:scale-110" />
                   ) : (
                     <UtensilsCrossed className="size-12 text-muted/40" aria-hidden />
                   )}

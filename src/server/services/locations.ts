@@ -103,7 +103,7 @@ export async function saveLocation(db: Db, actor: Actor, raw: z.input<typeof Loc
   assertCan(actor, "locations.manage");
   const input = LocationInput.parse(raw);
 
-  return db.transaction(async (tx) => {
+  const res = await db.transaction(async (tx) => {
     if (input.id) {
       const [existing] = await tx
         .select()
@@ -157,6 +157,9 @@ export async function saveLocation(db: Db, actor: Actor, raw: z.input<typeof Loc
     });
     return created;
   });
+  const { invalidateCachePrefix } = await import("../cache");
+  invalidateCachePrefix(`locations:${actor.businessId}:`);
+  return res;
 }
 
 /* ---------------- Location Route Schedules ---------------- */

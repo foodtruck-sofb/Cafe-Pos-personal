@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { db } from "@/server/db/client";
 import { requirePermission } from "@/server/auth/context";
 import { can } from "@/server/actor";
@@ -30,7 +31,7 @@ export default async function ReorderPage() {
           rowKey={(r) => r.ingredient.id}
           empty={<EmptyState title="Nothing to reorder" description="Set reorder levels on ingredients to get suggestions here." />}
           columns={[
-            { key: "ing", header: "Ingredient", mobile: "title", cell: (r) => <a className="hover:underline" href={`/inventory/ingredients/${r.ingredient.id}`}>{r.ingredient.name}</a> },
+            { key: "ing", header: "Ingredient", mobile: "title", cell: (r) => <Link className="hover:underline" href={`/inventory/ingredients/${r.ingredient.id}`}>{r.ingredient.name}</Link> },
             { key: "on", header: "On hand", align: "right", cell: (r) => <span className="tabular">{f.qty(r.onHand, r.ingredient.baseUnit)}</span> },
             { key: "lvl", header: "Reorder level", align: "right", cell: (r) => <span className="tabular">{f.qty(r.ingredient.reorderLevel ?? 0, r.ingredient.baseUnit)}</span> },
             { key: "sug", header: "Suggested", align: "right", cell: (r) => <span className="tabular font-medium">{f.qty(r.suggested, r.ingredient.baseUnit)}</span> },
