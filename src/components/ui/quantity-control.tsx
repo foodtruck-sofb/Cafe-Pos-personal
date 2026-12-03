@@ -16,9 +16,9 @@ export interface QuantityControlProps {
 }
 
 const sizes: Record<string, string> = {
-  sm: "h-8 size-7 text-xs",
-  md: "h-10 size-9 text-sm",
-  lg: "h-12 size-10 text-base",
+  sm: "size-8 text-xs",
+  md: "size-10 text-sm",
+  lg: "size-12 text-base",
 };
 
 export function QuantityControl({

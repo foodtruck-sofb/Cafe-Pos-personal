@@ -213,7 +213,7 @@ export function BulkBar<T>({ view, children }: { view: ListView<T>; children: Re
 export function BulkBarShell({ count, onClear, selectAll, children }: { count: number; onClear: () => void; selectAll?: { count: number; onClick: () => void }; children: ReactNode }) {
   if (!count) return null;
   return (
-    <div role="region" aria-label="Bulk actions" className="sticky top-2 z-20 flex flex-wrap items-center gap-2 border-b border-line bg-[#151515] px-4 py-2.5 text-xs text-white ft-slide-up">
+    <div role="region" aria-label="Bulk actions" className="sticky top-16 z-10 flex flex-wrap items-center gap-2 border-b border-line bg-[#151515] px-4 py-2.5 text-xs text-white ft-slide-up">
       <span className="font-bold tabular">{count} selected</span>
       {selectAll ? (
         <button type="button" onClick={selectAll.onClick} className="rounded-md px-2 py-1 font-semibold text-lime-300 underline-offset-2 hover:underline">

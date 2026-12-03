@@ -177,18 +177,19 @@ export function BackupManager({
         />
         <CardBody className="p-6">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="space-y-1">
+            <div className="min-w-0 flex-1 space-y-1">
               <h4 className="text-sm font-semibold text-slate-900">Full JSON Snapshot</h4>
               <p className="text-xs text-slate-600">
                 Exports every business table — orders, payments, refunds, stock, cash sessions, customers, menu, purchasing, staff and the audit log — as readable JSON and downloads it to this computer. Passwords, PINs, tokens and stored credentials are left out. For a restorable copy of the database itself, run <code>npm run db:backup</code> with the server stopped (or use your Postgres provider&apos;s backups).
               </p>
             </div>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex shrink-0 flex-wrap gap-2">
               <Button
                 onClick={handleRunBackup}
                 disabled={isRunning}
+                className="whitespace-nowrap"
               >
-                <FileCode className="mr-2 size-4" />
+                <FileCode className="size-4" />
                 {isRunning ? "Running..." : "Export JSON Snapshot"}
               </Button>
             </div>

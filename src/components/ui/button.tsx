@@ -19,17 +19,17 @@ const variants: Record<Variant, string> = {
 };
 
 const sizes: Record<Size, string> = {
-  sm: "h-8 px-3.5 text-xs gap-1.5 rounded-full",
-  md: "h-10 px-4.5 text-sm gap-2 rounded-full",
-  lg: "h-12 px-6 text-base gap-2.5 rounded-full font-semibold",
-  xl: "h-14 px-7 text-lg gap-3 rounded-full font-bold",
+  sm: "min-h-8 px-3.5 py-1.5 text-xs gap-1.5 rounded-full",
+  md: "min-h-10 px-4.5 py-2 text-sm gap-2 rounded-full",
+  lg: "min-h-12 px-6 py-2.5 text-base gap-2.5 rounded-full font-semibold",
+  xl: "min-h-14 px-7 py-3 text-lg gap-3 rounded-full font-bold",
 };
 
 export function buttonClass(variant: Variant = "primary", size: Size = "md", className?: string) {
   return cn(
     // Variants own their disabled colours; no blanket opacity so disabled primary stays legible.
-    // The size gap is the only icon-to-label spacing: stray mr-*/ml-* on direct child icons are zeroed.
-    "relative inline-flex items-center justify-center font-medium transition-all select-none cursor-pointer disabled:cursor-not-allowed ft-press ft-transition tracking-tight [&_svg]:shrink-0 [&>svg]:m-0",
+    // The size gap is the only icon-to-label spacing: stray mr-*/ml-* on child icons are zeroed.
+    "relative inline-flex items-center justify-center text-center leading-snug font-medium transition-all select-none cursor-pointer disabled:cursor-not-allowed ft-press ft-transition tracking-tight [&_svg]:shrink-0 [&>svg]:m-0",
     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-brand-600",
     variants[variant],
     sizes[size],

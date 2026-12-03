@@ -383,15 +383,16 @@ Bakers Pride Breads,Sunita Rao,+91 99887 76655,sales@bakerspride.com,29XYZAB7890
                 className="w-full rounded-md border border-slate-300 p-3 font-mono text-xs shadow-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
               />
 
-              <div className="flex items-center justify-between">
-                <p className="text-xs text-slate-500">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="min-w-0 flex-1 text-xs text-slate-500">
                   Existing items matched by name will be updated. New items will be created.
                 </p>
                 <Button
                   onClick={handleImportCSV}
                   disabled={isImporting || !csvInput.trim()}
+                  className="shrink-0 whitespace-nowrap"
                 >
-                  <FileUp className="mr-2 size-4" />
+                  <FileUp className="size-4" />
                   {isImporting ? "Processing CSV..." : `Import ${activeTab}`}
                 </Button>
               </div>
@@ -437,8 +438,9 @@ Bakers Pride Breads,Sunita Rao,+91 99887 76655,sales@bakerspride.com,29XYZAB7890
               variant="secondary"
               onClick={handleExportFullJSON}
               disabled={isExportingJson}
+              className="shrink-0 whitespace-nowrap"
             >
-              <Database className="mr-2 size-4" />
+              <Database className="size-4" />
               {isExportingJson ? "Generating..." : "Download JSON Snapshot"}
             </Button>
           }
@@ -459,7 +461,7 @@ Bakers Pride Breads,Sunita Rao,+91 99887 76655,sales@bakerspride.com,29XYZAB7890
         />
         <CardBody>
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="max-w-2xl text-sm text-slate-700">
+            <div className="min-w-0 flex-1 max-w-2xl text-sm text-slate-700">
               <p>
                 When you are ready to open your food truck for real customers, purge the sample orders and expenses
                 created by the demo data seeder.
@@ -472,13 +474,14 @@ Bakers Pride Breads,Sunita Rao,+91 99887 76655,sales@bakerspride.com,29XYZAB7890
             </div>
             <Button
               variant="danger"
+              className="shrink-0 whitespace-nowrap"
               onClick={() => {
                 setPurgeError(null);
                 setPurgeConfirmation("");
                 setIsPurgeOpen(true);
               }}
             >
-              <Trash2 className="mr-2 size-4" />
+              <Trash2 className="size-4" />
               Purge Demo Data
             </Button>
           </div>

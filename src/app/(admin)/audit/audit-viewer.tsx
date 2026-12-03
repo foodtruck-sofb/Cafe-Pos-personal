@@ -135,11 +135,12 @@ export function AuditViewer({ logs }: { logs: AuditLogRow[] }) {
           </div>
 
           <div className="flex items-center gap-2 w-full sm:w-auto">
-            <Filter className="h-4 w-4 text-muted" />
+            <Filter className="h-4 w-4 shrink-0 text-muted" />
             <select
+              aria-label="Filter by actor type"
               value={actorFilter}
               onChange={(e) => setActorFilter(e.target.value)}
-              className="rounded-lg border border-line px-3 py-1.5 text-xs bg-surface"
+              className="flex-1 sm:flex-initial rounded-lg border border-line px-3 py-1.5 text-xs bg-surface"
             >
               <option value="all">All Actor Types</option>
               <option value="user">User Accounts</option>

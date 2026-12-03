@@ -176,13 +176,6 @@ export function AppShell({ children, user, permissions, businessName, unreadNoti
                         <Icon className={cn("shrink-0 transition-transform duration-150 group-hover:scale-110", isCollapsedRail ? "size-5" : "size-4", active ? "text-lime-300" : "text-white/45")} aria-hidden />
                         {!isCollapsedRail && <span className="truncate">{item.label}</span>}
                       </Link>
-
-                      {/* Tooltip in collapsed rail mode */}
-                      {isCollapsedRail ? (
-                        <div className="pointer-events-none absolute left-full top-1/2 z-50 ml-2.5 hidden -translate-y-1/2 rounded-lg bg-[#0d0d0d] px-3 py-1.5 text-xs font-semibold text-white whitespace-nowrap shadow-2xl ring-1 ring-white/15 group-hover:block">
-                          {item.label}
-                        </div>
-                      ) : null}
                     </li>
                   );
                 })}
