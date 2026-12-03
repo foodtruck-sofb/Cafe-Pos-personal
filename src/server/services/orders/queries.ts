@@ -87,27 +87,29 @@ export async function listOrders(db: DbOrTx, businessId: string, f: OrderFilters
     like ? or(ilike(s.orders.orderNumber, like), ilike(s.orders.customerName, like), ilike(s.orders.customerPhone, like), ilike(s.orders.externalOrderId, like)) : undefined,
   );
   const sortCol = { placed: s.orders.placedAt, total: s.orders.totalPaise, number: s.orders.orderNumber }[f.sort] ?? s.orders.placedAt;
-  const rows = await db
-    .select({
-      id: s.orders.id,
-      orderNumber: s.orders.orderNumber,
-      placedAt: s.orders.placedAt,
-      status: s.orders.status,
-      paymentStatus: s.orders.paymentStatus,
-      totalPaise: s.orders.totalPaise,
-      customerName: s.orders.customerName,
-      channelName: s.salesChannels.name,
-      externalOrderId: s.orders.externalOrderId,
-      needsReview: s.orders.needsReview,
-      isDemo: s.orders.isDemo,
-      isOfflineSync: s.orders.isOfflineSync,
-    })
-    .from(s.orders)
-    .innerJoin(s.salesChannels, eq(s.salesChannels.id, s.orders.channelId))
-    .where(where)
-    .orderBy(f.dir === "asc" ? asc(sortCol) : desc(sortCol), desc(s.orders.id))
-    .limit(f.pageSize)
-    .offset((f.page - 1) * f.pageSize);
-  const [{ total }] = await db.select({ total: count() }).from(s.orders).where(where);
+  const [rows, [{ total }]] = await Promise.all([
+    db
+      .select({
+        id: s.orders.id,
+        orderNumber: s.orders.orderNumber,
+        placedAt: s.orders.placedAt,
+        status: s.orders.status,
+        paymentStatus: s.orders.paymentStatus,
+        totalPaise: s.orders.totalPaise,
+        customerName: s.orders.customerName,
+        channelName: s.salesChannels.name,
+        externalOrderId: s.orders.externalOrderId,
+        needsReview: s.orders.needsReview,
+        isDemo: s.orders.isDemo,
+        isOfflineSync: s.orders.isOfflineSync,
+      })
+      .from(s.orders)
+      .innerJoin(s.salesChannels, eq(s.salesChannels.id, s.orders.channelId))
+      .where(where)
+      .orderBy(f.dir === "asc" ? asc(sortCol) : desc(sortCol), desc(s.orders.id))
+      .limit(f.pageSize)
+      .offset((f.page - 1) * f.pageSize),
+    db.select({ total: count() }).from(s.orders).where(where),
+  ]);
   return { rows, total: Number(total) };
 }

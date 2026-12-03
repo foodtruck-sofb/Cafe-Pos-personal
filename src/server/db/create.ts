@@ -36,7 +36,7 @@ export function resolveTarget(): DbTarget {
 export function createDb(target: DbTarget = resolveTarget()): Db {
   if (target.kind === "postgres") {
     const isServerless = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
-    const max = Number(process.env.DB_POOL_MAX ?? (isServerless ? 1 : 10));
+    const max = Number(process.env.DB_POOL_MAX ?? (isServerless ? 3 : 10));
     const pool = new Pool({
       connectionString: target.url,
       max,

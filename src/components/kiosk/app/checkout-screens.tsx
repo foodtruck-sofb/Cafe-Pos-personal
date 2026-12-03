@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import QRCode from "qrcode";
 import { ArrowLeft, ArrowRight, Banknote, Check, ChevronRight, Clock, HandHelping, Loader2, Minus, Pencil, Plus, QrCode, RotateCcw, ShoppingBag, Smartphone, Ticket, Trash2, TriangleAlert, UtensilsCrossed, Wrench, X } from "lucide-react";
 import { cn } from "@/lib/cn";
 import type { CartLine } from "@/components/pos/product-dialog";
@@ -377,7 +376,14 @@ export function ConfirmationScreen({ chefRef, ...props }: {
   const [qr, setQr] = useState<string | null>(null);
   useEffect(() => {
     if (!props.showTracking) return;
-    QRCode.toDataURL(`${window.location.origin}/o/${order.token}`, { margin: 1, width: 240 }).then(setQr).catch(() => setQr(null));
+    let alive = true;
+    void import("qrcode")
+      .then(({ default: QRCode }) => QRCode.toDataURL(`${window.location.origin}/o/${order.token}`, { margin: 1, width: 240 }))
+      .then((url) => alive && setQr(url))
+      .catch(() => alive && setQr(null));
+    return () => {
+      alive = false;
+    };
   }, [order.token, props.showTracking]);
   const paid = props.status?.paymentStatus === "paid";
   const stage = STAGES.findIndex((s) => s.statuses.includes(props.status?.status ?? "confirmed"));

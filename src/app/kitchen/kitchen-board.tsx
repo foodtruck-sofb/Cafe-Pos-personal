@@ -168,8 +168,12 @@ export function KitchenBoard(props: {
   }, [station, channel]);
 
   useEffect(() => {
-    const poll = setInterval(() => void refresh(), POLL_MS);
-    const tick = setInterval(() => setNow(Date.now()), 1000);
+    const poll = setInterval(() => {
+      if (document.visibilityState === "visible") void refresh();
+    }, POLL_MS);
+    const tick = setInterval(() => {
+      if (document.visibilityState === "visible") setNow(Date.now());
+    }, 1000);
     return () => {
       clearInterval(poll);
       clearInterval(tick);

@@ -66,7 +66,9 @@ export function useKioskRuntime(initial: KioskRuntime, canApply: boolean, previe
   }, [initial.source, preview]);
 
   useEffect(() => {
-    const t = setInterval(() => void fetchLatest(), POLL_MS);
+    const t = setInterval(() => {
+      if (document.visibilityState === "visible") void fetchLatest();
+    }, POLL_MS);
     return () => clearInterval(t);
   }, [fetchLatest]);
 

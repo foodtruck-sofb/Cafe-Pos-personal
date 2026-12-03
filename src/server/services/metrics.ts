@@ -84,32 +84,8 @@ export async function periodMetrics(db: DbOrTx, businessId: string, f: MetricFil
   const where = recognizedOrderWhere(businessId, f);
   const { start, end } = rangeBounds(f.range, f.timeZone);
   const orderScoped = !!(f.channelId || f.locationId || f.eventId);
-
-  const [o] = await db
-    .select({
-      orders: sql<string>`count(*)`,
-      gross: sql<string>`coalesce(sum(${s.orders.subtotalPaise} + ${s.orders.chargesPaise}),0)`,
-      discount: sql<string>`coalesce(sum(${s.orders.discountPaise}),0)`,
-      tax: sql<string>`coalesce(sum(${s.orders.taxPaise}),0)`,
-      exTax: sql<string>`coalesce(sum(${s.orders.totalPaise} - ${s.orders.taxPaise}),0)`,
-      cogs: sql<string>`coalesce(sum(${s.orders.estimatedCogsPaise}),0)`,
-      platform: sql<string>`coalesce(sum(${s.orders.estimatedCommissionPaise}),0)`,
-      missingCost: sql<string>`count(*) filter (where ${s.orders.estimatedCogsPaise} = 0)`,
-    })
-    .from(s.orders)
-    .where(where);
-
-  const [items] = await db
-    .select({ n: sql<string>`coalesce(sum(${s.orderItems.quantity}),0)` })
-    .from(s.orderItems)
-    .innerJoin(s.orders, eq(s.orders.id, s.orderItems.orderId))
-    .where(and(where, sql`${s.orderItems.prepStatus} <> 'voided'`));
-
-  const [fees] = await db
-    .select({ v: sql<string>`coalesce(sum(${s.payments.feePaise}),0)` })
-    .from(s.payments)
-    .innerJoin(s.orders, eq(s.orders.id, s.payments.orderId))
-    .where(and(where, eq(s.payments.status, "succeeded")));
+  const laborSource = f.laborCostSource ?? "expenses";
+  const recognised = inArray(s.orders.status, RECOGNIZED_STATUSES);
 
   const refundWhere = and(
     eq(s.refunds.businessId, businessId),
@@ -121,17 +97,6 @@ export async function periodMetrics(db: DbOrTx, businessId: string, f: MetricFil
     f.locationId ? eq(s.orders.locationId, f.locationId) : undefined,
     f.eventId ? eq(s.orders.eventId, f.eventId) : undefined,
   );
-  // Sales figures only net refunds of recognised orders (a cancelled order was never a sale); cash nets all refunds.
-  const recognised = inArray(s.orders.status, RECOGNIZED_STATUSES);
-  const [r] = await db
-    .select({
-      amount: sql<string>`coalesce(sum(${s.refunds.amountPaise}) filter (where ${recognised}),0)`,
-      tax: sql<string>`coalesce(sum(${s.refunds.taxPaise}) filter (where ${recognised}),0)`,
-      all: sql<string>`coalesce(sum(${s.refunds.amountPaise}),0)`,
-    })
-    .from(s.refunds)
-    .innerJoin(s.orders, eq(s.orders.id, s.refunds.orderId))
-    .where(refundWhere);
 
   // Expenses: attributable by location/event only; channel filters don't apply to expenses.
   const expenseWhere = and(
@@ -143,63 +108,97 @@ export async function periodMetrics(db: DbOrTx, businessId: string, f: MetricFil
     f.locationId ? eq(s.expenses.locationId, f.locationId) : undefined,
     f.eventId ? eq(s.expenses.eventId, f.eventId) : undefined,
   );
-  const expenseRows = f.channelId
-    ? []
-    : await db
-        .select({ cls: s.expenseCategories.classification, v: sql<string>`coalesce(sum(${s.expenses.amountPaise}),0)` })
-        .from(s.expenses)
-        .innerJoin(s.expenseCategories, eq(s.expenseCategories.id, s.expenses.categoryId))
-        .where(expenseWhere)
-        .groupBy(s.expenseCategories.classification);
+
+  const [[o], [items], [fees], [r], expenseRows, attendanceRows, [w], [cash]] = await Promise.all([
+    db
+      .select({
+        orders: sql<string>`count(*)`,
+        gross: sql<string>`coalesce(sum(${s.orders.subtotalPaise} + ${s.orders.chargesPaise}),0)`,
+        discount: sql<string>`coalesce(sum(${s.orders.discountPaise}),0)`,
+        tax: sql<string>`coalesce(sum(${s.orders.taxPaise}),0)`,
+        exTax: sql<string>`coalesce(sum(${s.orders.totalPaise} - ${s.orders.taxPaise}),0)`,
+        cogs: sql<string>`coalesce(sum(${s.orders.estimatedCogsPaise}),0)`,
+        platform: sql<string>`coalesce(sum(${s.orders.estimatedCommissionPaise}),0)`,
+        missingCost: sql<string>`count(*) filter (where ${s.orders.estimatedCogsPaise} = 0)`,
+      })
+      .from(s.orders)
+      .where(where),
+    db
+      .select({ n: sql<string>`coalesce(sum(${s.orderItems.quantity}),0)` })
+      .from(s.orderItems)
+      .innerJoin(s.orders, eq(s.orders.id, s.orderItems.orderId))
+      .where(and(where, sql`${s.orderItems.prepStatus} <> 'voided'`)),
+    db
+      .select({ v: sql<string>`coalesce(sum(${s.payments.feePaise}),0)` })
+      .from(s.payments)
+      .innerJoin(s.orders, eq(s.orders.id, s.payments.orderId))
+      .where(and(where, eq(s.payments.status, "succeeded"))),
+    // Sales figures only net refunds of recognised orders (a cancelled order was never a sale); cash nets all refunds.
+    db
+      .select({
+        amount: sql<string>`coalesce(sum(${s.refunds.amountPaise}) filter (where ${recognised}),0)`,
+        tax: sql<string>`coalesce(sum(${s.refunds.taxPaise}) filter (where ${recognised}),0)`,
+        all: sql<string>`coalesce(sum(${s.refunds.amountPaise}),0)`,
+      })
+      .from(s.refunds)
+      .innerJoin(s.orders, eq(s.orders.id, s.refunds.orderId))
+      .where(refundWhere),
+    f.channelId
+      ? Promise.resolve([] as { cls: string; v: string }[])
+      : db
+          .select({ cls: s.expenseCategories.classification, v: sql<string>`coalesce(sum(${s.expenses.amountPaise}),0)` })
+          .from(s.expenses)
+          .innerJoin(s.expenseCategories, eq(s.expenseCategories.id, s.expenses.categoryId))
+          .where(expenseWhere)
+          .groupBy(s.expenseCategories.classification),
+    laborSource === "attendance" && !orderScoped
+      ? db
+          .select({
+            minutes: sql<string>`extract(epoch from (${s.attendance.clockOutAt} - ${s.attendance.clockInAt})) / 60 - ${s.attendance.breakMinutes}`,
+            payType: s.staffProfiles.payType,
+            rate: s.staffProfiles.payRatePaise,
+            otAfter: s.staffProfiles.overtimeAfterMinutes,
+            otBps: s.staffProfiles.overtimeMultiplierBps,
+          })
+          .from(s.attendance)
+          .innerJoin(s.staffProfiles, eq(s.staffProfiles.userId, s.attendance.userId))
+          .where(and(eq(s.attendance.businessId, businessId), eq(s.attendance.status, "approved"), gte(s.attendance.clockInAt, start), lt(s.attendance.clockInAt, end), sql`${s.attendance.clockOutAt} is not null`))
+      : Promise.resolve([]),
+    orderScoped
+      ? Promise.resolve([{ v: "0" }])
+      : db
+          .select({ v: sql<string>`coalesce(sum(-${s.stockMovements.totalCostPaise}),0)` })
+          .from(s.stockMovements)
+          .where(and(eq(s.stockMovements.businessId, businessId), inArray(s.stockMovements.type, ["waste", "expired"]), gte(s.stockMovements.createdAt, start), lt(s.stockMovements.createdAt, end))),
+    db
+      .select({ v: sql<string>`coalesce(sum(${s.payments.amountPaise}),0)` })
+      .from(s.payments)
+      .innerJoin(s.orders, eq(s.orders.id, s.payments.orderId))
+      .where(
+        and(
+          eq(s.payments.businessId, businessId),
+          eq(s.payments.status, "succeeded"),
+          gte(s.payments.createdAt, start),
+          lt(s.payments.createdAt, end),
+          f.includeDemo ? undefined : eq(s.orders.isDemo, false),
+          f.channelId ? eq(s.orders.channelId, f.channelId) : undefined,
+          f.locationId ? eq(s.orders.locationId, f.locationId) : undefined,
+        ),
+      ),
+  ]);
+
   const exp = (cls: string) => num(expenseRows.find((e) => e.cls === cls)?.v);
-  const laborSource = f.laborCostSource ?? "expenses";
   const opex = exp("operating") + (laborSource === "expenses" ? exp("labor") : 0);
 
   let laborAttendance = 0;
-  if (laborSource === "attendance" && !orderScoped) {
-    const rows = await db
-      .select({
-        minutes: sql<string>`extract(epoch from (${s.attendance.clockOutAt} - ${s.attendance.clockInAt})) / 60 - ${s.attendance.breakMinutes}`,
-        payType: s.staffProfiles.payType,
-        rate: s.staffProfiles.payRatePaise,
-        otAfter: s.staffProfiles.overtimeAfterMinutes,
-        otBps: s.staffProfiles.overtimeMultiplierBps,
-      })
-      .from(s.attendance)
-      .innerJoin(s.staffProfiles, eq(s.staffProfiles.userId, s.attendance.userId))
-      .where(and(eq(s.attendance.businessId, businessId), eq(s.attendance.status, "approved"), gte(s.attendance.clockInAt, start), lt(s.attendance.clockInAt, end), sql`${s.attendance.clockOutAt} is not null`));
-    for (const a of rows) {
-      const m = Math.max(0, num(a.minutes));
-      if (a.payType === "hourly") {
-        const regular = a.otAfter ? Math.min(m, a.otAfter) : m;
-        const ot = m - regular;
-        laborAttendance += Math.round((regular / 60) * a.rate + (ot / 60) * a.rate * (a.otBps / 10_000));
-      } else if (a.payType === "daily") laborAttendance += a.rate;
-    }
+  for (const a of attendanceRows) {
+    const m = Math.max(0, num(a.minutes));
+    if (a.payType === "hourly") {
+      const regular = a.otAfter ? Math.min(m, a.otAfter) : m;
+      const ot = m - regular;
+      laborAttendance += Math.round((regular / 60) * a.rate + (ot / 60) * a.rate * (a.otBps / 10_000));
+    } else if (a.payType === "daily") laborAttendance += a.rate;
   }
-
-  const [w] = orderScoped
-    ? [{ v: "0" }]
-    : await db
-        .select({ v: sql<string>`coalesce(sum(-${s.stockMovements.totalCostPaise}),0)` })
-        .from(s.stockMovements)
-        .where(and(eq(s.stockMovements.businessId, businessId), inArray(s.stockMovements.type, ["waste", "expired"]), gte(s.stockMovements.createdAt, start), lt(s.stockMovements.createdAt, end)));
-
-  const [cash] = await db
-    .select({ v: sql<string>`coalesce(sum(${s.payments.amountPaise}),0)` })
-    .from(s.payments)
-    .innerJoin(s.orders, eq(s.orders.id, s.payments.orderId))
-    .where(
-      and(
-        eq(s.payments.businessId, businessId),
-        eq(s.payments.status, "succeeded"),
-        gte(s.payments.createdAt, start),
-        lt(s.payments.createdAt, end),
-        f.includeDemo ? undefined : eq(s.orders.isDemo, false),
-        f.channelId ? eq(s.orders.channelId, f.channelId) : undefined,
-        f.locationId ? eq(s.orders.locationId, f.locationId) : undefined,
-      ),
-    );
 
   const orders = num(o.orders);
   const refunds = num(r.amount);

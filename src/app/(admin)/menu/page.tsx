@@ -92,7 +92,7 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
                 <span className="inline-flex items-center gap-2">
                   {r.imageUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={r.imageUrl} alt="" className="size-8 rounded object-cover" />
+                    <img src={r.imageUrl} alt="" loading="lazy" decoding="async" className="size-8 rounded object-cover" />
                   ) : (
                     <span className="grid size-8 place-items-center rounded bg-canvas text-muted">
                       <ImageIcon className="size-4" />

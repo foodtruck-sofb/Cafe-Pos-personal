@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { and, count, eq, isNull, sql } from "drizzle-orm";
 import type { DbOrTx } from "../db/create";
 import * as s from "../db/schema";
@@ -7,10 +8,14 @@ import { notFound } from "../errors";
 
 export type Settings = typeof s.businessSettings.$inferSelect;
 
-export async function getSettings(db: DbOrTx, businessId: string): Promise<Settings> {
+const fetchSettings = cache(async (db: DbOrTx, businessId: string): Promise<Settings> => {
   const [row] = await db.select().from(s.businessSettings).where(eq(s.businessSettings.businessId, businessId)).limit(1);
   if (!row) throw notFound("Business settings");
   return row;
+});
+
+export async function getSettings(db: DbOrTx, businessId: string): Promise<Settings> {
+  return fetchSettings(db, businessId);
 }
 
 /** Single-business deployments: public pages (kiosk/QR) resolve the business from their device/QR record. */
@@ -20,16 +25,19 @@ export async function getPrimaryBusinessId(db: DbOrTx): Promise<string | null> {
 }
 
 export async function demoDataPresent(db: DbOrTx, businessId: string): Promise<boolean> {
-  const [o] = await db
-    .select({ n: count() })
-    .from(s.orders)
-    .where(and(eq(s.orders.businessId, businessId), eq(s.orders.isDemo, true)));
-  if (Number(o.n) > 0) return true;
-  const [e] = await db
-    .select({ n: count() })
-    .from(s.expenses)
-    .where(and(eq(s.expenses.businessId, businessId), eq(s.expenses.isDemo, true)));
-  return Number(e.n) > 0;
+  const [[o], [e]] = await Promise.all([
+    db
+      .select({ id: s.orders.id })
+      .from(s.orders)
+      .where(and(eq(s.orders.businessId, businessId), eq(s.orders.isDemo, true)))
+      .limit(1),
+    db
+      .select({ id: s.expenses.id })
+      .from(s.expenses)
+      .where(and(eq(s.expenses.businessId, businessId), eq(s.expenses.isDemo, true)))
+      .limit(1),
+  ]);
+  return Boolean(o || e);
 }
 
 export async function unreadNotificationCount(db: DbOrTx, businessId: string): Promise<number> {

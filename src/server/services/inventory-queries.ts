@@ -47,23 +47,25 @@ export async function movementList(
     f.from ? gte(s.stockMovements.createdAt, f.from) : undefined,
     f.to ? lte(s.stockMovements.createdAt, f.to) : undefined,
   );
-  const rows = await db
-    .select({
-      m: s.stockMovements,
-      ingredient: s.ingredients.name,
-      unit: s.ingredients.baseUnit,
-      location: s.inventoryLocations.name,
-      actor: s.users.name,
-    })
-    .from(s.stockMovements)
-    .innerJoin(s.ingredients, eq(s.ingredients.id, s.stockMovements.ingredientId))
-    .innerJoin(s.inventoryLocations, eq(s.inventoryLocations.id, s.stockMovements.locationId))
-    .leftJoin(s.users, eq(s.users.id, s.stockMovements.actorId))
-    .where(where)
-    .orderBy(desc(s.stockMovements.createdAt))
-    .limit(f.pageSize)
-    .offset((f.page - 1) * f.pageSize);
-  const [{ total }] = await db.select({ total: count() }).from(s.stockMovements).where(where);
+  const [rows, [{ total }]] = await Promise.all([
+    db
+      .select({
+        m: s.stockMovements,
+        ingredient: s.ingredients.name,
+        unit: s.ingredients.baseUnit,
+        location: s.inventoryLocations.name,
+        actor: s.users.name,
+      })
+      .from(s.stockMovements)
+      .innerJoin(s.ingredients, eq(s.ingredients.id, s.stockMovements.ingredientId))
+      .innerJoin(s.inventoryLocations, eq(s.inventoryLocations.id, s.stockMovements.locationId))
+      .leftJoin(s.users, eq(s.users.id, s.stockMovements.actorId))
+      .where(where)
+      .orderBy(desc(s.stockMovements.createdAt))
+      .limit(f.pageSize)
+      .offset((f.page - 1) * f.pageSize),
+    db.select({ total: count() }).from(s.stockMovements).where(where),
+  ]);
   return { rows, total: Number(total) };
 }
 

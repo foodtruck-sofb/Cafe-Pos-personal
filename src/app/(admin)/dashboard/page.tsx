@@ -13,7 +13,7 @@ import { Notice } from "@/components/ui/layout";
 import { DateRangeFilter } from "@/components/date-range";
 import { FilterSelect } from "@/components/ui/client";
 import { OrderStatusBadge } from "@/components/status-badges";
-import { HorizontalCategoryBarChart, HourlyBarChart, RevenueTrendChart } from "@/components/dashboard/dashboard-charts";
+import { HorizontalCategoryBarChart, HourlyBarChart, RevenueTrendChart } from "@/components/dashboard/dashboard-charts-dynamic";
 import { Donut, KpiTile, Meter, Panel, PanelLink, TrendChip, pctChange } from "@/components/dashboard/dash-ui";
 
 export const metadata = { title: "Overview Dashboard" };
@@ -250,7 +250,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
                 <div className="grid aspect-[4/3] place-items-center overflow-hidden">
                   {images.get(hero.id) ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={images.get(hero.id)!} alt="" className="size-full object-cover transition-transform duration-700 group-hover:scale-110" />
+                    <img src={images.get(hero.id)!} alt="" loading="lazy" decoding="async" className="size-full object-cover transition-transform duration-700 group-hover:scale-110" />
                   ) : (
                     <UtensilsCrossed className="size-12 text-muted/40" aria-hidden />
                   )}

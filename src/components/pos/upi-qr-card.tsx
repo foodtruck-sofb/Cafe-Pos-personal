@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import QRCode from "qrcode";
 import { Check, Copy, ExternalLink, QrCode as QrIcon, ShieldCheck, Smartphone } from "lucide-react";
 import { buildUpiUri } from "@/lib/upi";
 import { formatMoney } from "@/lib/money";
@@ -42,15 +41,18 @@ export function UpiQrCard({
   useEffect(() => {
     let isCurrent = true;
 
-    QRCode.toDataURL(upiUri, {
-      width: 280,
-      margin: 1,
-      errorCorrectionLevel: "M",
-      color: {
-        dark: "#151515",
-        light: "#ffffff",
-      },
-    })
+    void import("qrcode")
+      .then(({ default: QRCode }) =>
+        QRCode.toDataURL(upiUri, {
+          width: 280,
+          margin: 1,
+          errorCorrectionLevel: "M",
+          color: {
+            dark: "#151515",
+            light: "#ffffff",
+          },
+        }),
+      )
       .then((url) => {
         if (isCurrent) {
           setDataUrl(url);

@@ -25,15 +25,24 @@ export function OrderTracker({ token, initial }: { token: string; initial: Publi
 
   useEffect(() => {
     if (s.status === "completed" || s.status === "cancelled") return;
-    const t = setInterval(async () => {
+    const poll = async () => {
+      if (document.visibilityState !== "visible") return;
       try {
         const next = await orderStatusAction(token);
         if (next) setS(next);
       } catch {
         /* keep last known status */
       }
-    }, 5000);
-    return () => clearInterval(t);
+    };
+    const t = setInterval(() => void poll(), 5000);
+    const onVis = () => {
+      if (document.visibilityState === "visible") void poll();
+    };
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener("visibilitychange", onVis);
+    };
   }, [token, s.status]);
 
   const rank = RANK[s.status] ?? 0;

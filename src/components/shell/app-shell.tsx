@@ -162,6 +162,7 @@ export function AppShell({ children, user, permissions, businessName, unreadNoti
                     <li key={item.href + item.label} className="relative group">
                       <Link
                         href={item.href}
+                        prefetch={false}
                         aria-current={active ? "page" : undefined}
                         title={isCollapsedRail ? item.label : undefined}
                         className={cn(

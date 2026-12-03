@@ -74,15 +74,15 @@ export async function loadChannelMenu(
   opts: { locationId?: string | null; eventId?: string | null; at?: Date; includeUnavailable?: boolean } = {},
 ): Promise<ChannelMenu> {
   const at = opts.at ?? new Date();
-  const [channel] = await tx.select().from(s.salesChannels).where(and(eq(s.salesChannels.id, channelId), eq(s.salesChannels.businessId, businessId)));
-  if (!channel) throw notFound("Sales channel");
-  const settings = await getSettings(tx, businessId);
-  const [cats, prods, { overrides, rules }, taxMap] = await Promise.all([
+  const [[channel], settings, cats, prods, { overrides, rules }, taxMap] = await Promise.all([
+    tx.select().from(s.salesChannels).where(and(eq(s.salesChannels.id, channelId), eq(s.salesChannels.businessId, businessId))),
+    getSettings(tx, businessId),
     tx.select().from(s.categories).where(and(eq(s.categories.businessId, businessId), eq(s.categories.isActive, true))).orderBy(asc(s.categories.sortOrder), asc(s.categories.name)),
     tx.select().from(s.products).where(and(eq(s.products.businessId, businessId), eq(s.products.status, "active"))).orderBy(asc(s.products.sortOrder), asc(s.products.name)),
     loadPricingInputs(tx, businessId, channelId),
     taxRatesByCategory(tx, businessId),
   ]);
+  if (!channel) throw notFound("Sales channel");
   const productIds = prods.map((p) => p.id);
   const [variants, links] = await Promise.all([
     productIds.length
@@ -104,6 +104,34 @@ export async function loadChannelMenu(
   const catById = new Map(cats.map((c) => [c.id, c]));
   const defaultRates = settings.defaultTaxCategoryId ? (taxMap.get(settings.defaultTaxCategoryId) ?? []) : [];
 
+  const optionsByGroup = new Map<string, (typeof s.modifierOptions.$inferSelect)[]>();
+  for (const o of options) {
+    const list = optionsByGroup.get(o.groupId);
+    if (list) list.push(o);
+    else optionsByGroup.set(o.groupId, [o]);
+  }
+
+  const variantsByProduct = new Map<string, (typeof s.productVariants.$inferSelect)[]>();
+  for (const v of variants) {
+    const list = variantsByProduct.get(v.productId);
+    if (list) list.push(v);
+    else variantsByProduct.set(v.productId, [v]);
+  }
+
+  const linksByProduct = new Map<string, string[]>();
+  for (const l of links) {
+    const list = linksByProduct.get(l.productId);
+    if (list) list.push(l.groupId);
+    else linksByProduct.set(l.productId, [l.groupId]);
+  }
+
+  const variantOverrideDisplayName = new Map<string, string>();
+  for (const o of overrides as (OverrideRow & { displayName?: string | null })[]) {
+    if (o.itemType === "variant" && o.displayName && !variantOverrideDisplayName.has(o.itemId)) {
+      variantOverrideDisplayName.set(o.itemId, o.displayName);
+    }
+  }
+
   const groupMap = new Map(
     groups.map((g) => [
       g.id,
@@ -112,12 +140,10 @@ export async function loadChannelMenu(
         name: g.name,
         minSelect: g.minSelect,
         maxSelect: g.maxSelect,
-        options: options
-          .filter((o) => o.groupId === g.id)
-          .map((o) => {
-            const r = resolveModifierPrice(o.id, o.pricePaise, overrides, ctx);
-            return { id: o.id, name: o.name, pricePaise: r.pricePaise, available: r.available && o.isAvailable };
-          }),
+        options: (optionsByGroup.get(g.id) ?? []).map((o) => {
+          const r = resolveModifierPrice(o.id, o.pricePaise, overrides, ctx);
+          return { id: o.id, name: o.name, pricePaise: r.pricePaise, available: r.available && o.isAvailable };
+        }),
       } satisfies MenuGroup,
     ]),
   );
@@ -125,32 +151,36 @@ export async function loadChannelMenu(
   const products: MenuProduct[] = prods
     .filter((p) => !p.categoryId || catById.has(p.categoryId))
     .map((p) => {
-      const productOverrideName = overrides.find((o) => o.itemType === "variant" && variants.some((v) => v.id === o.itemId && v.productId === p.id)) as
-        | (OverrideRow & { displayName?: string | null })
-        | undefined;
-      const vs: MenuVariant[] = variants
-        .filter((v) => v.productId === p.id)
-        .map((v) => {
-          const r = resolveVariantPrice({ variantId: v.id, productId: p.id, categoryId: p.categoryId, basePricePaise: v.basePricePaise }, overrides, rules, ctx);
-          return {
-            id: v.id,
-            name: v.name,
-            sku: v.sku,
-            pricePaise: r.pricePaise,
-            basePricePaise: v.basePricePaise,
-            priceSource: r.source,
-            priceLabel: r.label,
-            available: r.available,
-            isDefault: v.isDefault,
-          };
-        });
+      const pVariants = variantsByProduct.get(p.id) ?? [];
+      let overrideName: string | undefined;
+      for (const v of pVariants) {
+        const dn = variantOverrideDisplayName.get(v.id);
+        if (dn) {
+          overrideName = dn;
+          break;
+        }
+      }
+      const vs: MenuVariant[] = pVariants.map((v) => {
+        const r = resolveVariantPrice({ variantId: v.id, productId: p.id, categoryId: p.categoryId, basePricePaise: v.basePricePaise }, overrides, rules, ctx);
+        return {
+          id: v.id,
+          name: v.name,
+          sku: v.sku,
+          pricePaise: r.pricePaise,
+          basePricePaise: v.basePricePaise,
+          priceSource: r.source,
+          priceLabel: r.label,
+          available: r.available,
+          isDefault: v.isDefault,
+        };
+      });
       const taxCategoryId = p.taxCategoryId ?? settings.defaultTaxCategoryId;
       const available = p.isAvailable && vs.some((v) => v.available);
       return {
         id: p.id,
         categoryId: p.categoryId,
         name: p.name,
-        displayName: productOverrideName?.displayName ?? p.name,
+        displayName: overrideName ?? p.name,
         description: p.description,
         imageUrl: p.imageUrl,
         kind: p.kind,
@@ -167,9 +197,8 @@ export async function loadChannelMenu(
         available,
         unavailableReason: available ? null : (p.unavailableReason ?? (p.isAvailable ? "Not sold on this channel" : "Unavailable")),
         variants: vs,
-        modifierGroups: links
-          .filter((l) => l.productId === p.id)
-          .map((l) => groupMap.get(l.groupId))
+        modifierGroups: (linksByProduct.get(p.id) ?? [])
+          .map((gid) => groupMap.get(gid))
           .filter((g): g is MenuGroup => !!g),
       };
     })

@@ -37,9 +37,11 @@ export const metadata = { title: "POS" };
 
 export default async function PosPage() {
   const actor = await requirePermission("pos.operate");
-  const settings = await getSettings(db, actor.businessId);
-  const pos = await getChannelByCode(db, actor.businessId, "pos");
-  const [menu, channels, cashSession, directUpi] = await Promise.all([
+  const [settings, pos] = await Promise.all([
+    getSettings(db, actor.businessId),
+    getChannelByCode(db, actor.businessId, "pos"),
+  ]);
+  const [menu, channels, cashSession, directUpi, kpis] = await Promise.all([
     loadChannelMenu(db, actor.businessId, pos.id),
     db
       .select({ id: s.salesChannels.id, name: s.salesChannels.name, code: s.salesChannels.code, kind: s.salesChannels.kind })
@@ -48,8 +50,8 @@ export default async function PosPage() {
       .orderBy(s.salesChannels.sortOrder),
     openCashSessionId(db, actor.businessId),
     getDirectUpiConfig(db, actor.businessId),
+    todayKpis(actor, settings.timezone, settings.laborCostSource),
   ]);
-  const kpis = await todayKpis(actor, settings.timezone, settings.laborCostSource);
   // Kiosk and QR channels are customer-driven; staff POS sells on POS, catering and (manual entry) marketplaces.
   const posChannels = channels.filter((c) => c.code !== "kiosk" && c.code !== "qr");
   return (
