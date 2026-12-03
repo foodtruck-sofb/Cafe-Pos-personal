@@ -2,19 +2,23 @@ import { ilike, or, eq, and, sql } from "drizzle-orm";
 import { db } from "@/server/db/client";
 import * as s from "@/server/db/schema";
 import { getActor } from "@/server/auth/context";
+import { AppError, errorHeaders, httpStatus, logError } from "@/server/errors";
+import { enforceRateLimit } from "@/server/rate-limit";
 
 export async function GET(req: Request) {
   const actor = await getActor();
   if (!actor) return Response.json({ results: [] }, { status: 401 });
 
   const { searchParams } = new URL(req.url);
-  const q = searchParams.get("q")?.trim() ?? "";
+  const q = (searchParams.get("q")?.trim() ?? "").slice(0, 100);
   if (q.length < 2) return Response.json({ results: [] });
 
-  const pattern = `%${q}%`;
+  const escaped = q.replace(/[%_\\]/g, "\\$&");
+  const pattern = `%${escaped}%`;
   const results: { type: string; label: string; sub?: string; href: string }[] = [];
 
   try {
+    await enforceRateLimit(db, `search:${actor.userId ?? actor.businessId}`, 120, 60);
     // 1. Search Orders
     if (actor.permissions.has("orders.view") || actor.isOwner) {
       const orders = await db
@@ -192,7 +196,8 @@ export async function GET(req: Request) {
       }
     }
   } catch (err) {
-    console.error("Global search error:", err);
+    if (err instanceof AppError) return Response.json({ error: err.message, results: [] }, { status: httpStatus(err), headers: errorHeaders(err) });
+    logError("api.search", err);
   }
 
   return Response.json({ results });

@@ -1,9 +1,11 @@
+import { BrandLogo } from "@/components/ui/brand-logo";
+
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="theme-vault grid min-h-dvh lg:grid-cols-[1fr_1.1fr]">
       <section className="relative hidden overflow-hidden m-3 rounded-[2rem] bg-[#151515] p-12 text-white lg:flex lg:flex-col lg:justify-between">
         <div className="flex items-center gap-3">
-          <div className="grid size-10 place-items-center rounded-xl bg-lime-300 font-bold text-[#151515]">FT</div>
+          <BrandLogo size={40} className="rounded-xl" />
           <span className="text-lg font-semibold">Food Truck Manager</span>
         </div>
         <div className="max-w-md">

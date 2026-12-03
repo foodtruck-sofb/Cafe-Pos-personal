@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox, Field, Input, Select } from "@/components/ui/form";
+import { PasswordInput } from "@/components/ui/password-input";
 import { Notice } from "@/components/ui/layout";
 import { useAction } from "@/components/ui/client";
 import { forgotPasswordAction, loginAction, mfaAction, resetPasswordAction, setupAction } from "./actions";
@@ -173,7 +174,16 @@ export function SetupForm({ needsToken }: { needsToken: boolean }) {
         </Field>
       </div>
       <Field label="Password" required hint="At least 10 characters." error={fieldErrors.ownerPassword}>
-        {(p) => <Input {...p} type="password" required autoComplete="new-password" value={f.ownerPassword} onChange={(e) => set("ownerPassword", e.target.value)} />}
+        {(p) => (
+          <PasswordInput
+            {...p}
+            required
+            autoComplete="new-password"
+            value={f.ownerPassword}
+            onValueChange={(v) => set("ownerPassword", v)}
+            allowGenerate
+          />
+        )}
       </Field>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Time zone" error={fieldErrors.timezone}>

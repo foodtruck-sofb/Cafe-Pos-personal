@@ -4,6 +4,7 @@ export class AppError extends Error {
     message: string,
     public readonly code: "validation" | "unauthorized" | "forbidden" | "not_found" | "conflict" | "rate_limited" | "unavailable" = "validation",
     public readonly fieldErrors?: Record<string, string[]>,
+    public readonly retryAfterSeconds?: number,
   ) {
     super(message);
     this.name = "AppError";
@@ -17,6 +18,13 @@ export const conflict = (message: string) => new AppError(message, "conflict");
 
 export function httpStatus(err: AppError): number {
   return { validation: 400, unauthorized: 401, forbidden: 403, not_found: 404, conflict: 409, rate_limited: 429, unavailable: 503 }[err.code];
+}
+
+export function errorHeaders(err: AppError): Record<string, string> | undefined {
+  if (err.code === "rate_limited" && err.retryAfterSeconds && err.retryAfterSeconds > 0) {
+    return { "Retry-After": String(Math.ceil(err.retryAfterSeconds)) };
+  }
+  return undefined;
 }
 
 /** Postgres unique-violation detection across drivers. */

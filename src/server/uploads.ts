@@ -1,5 +1,6 @@
 import "server-only";
 import fs from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import { randomToken } from "./crypto";
 import { invalid } from "./errors";
@@ -7,12 +8,17 @@ import type { Actor } from "./actor";
 
 /**
  * Storage adapter for uploads (menu images, invoice/receipt attachments).
- * By default, files are stored on local disk under UPLOAD_DIR.
+ * By default, files are stored on local disk under UPLOAD_DIR (falling back to os.tmpdir()/uploads
+ * on read-only serverless filesystems such as Vercel when UPLOAD_DIR is not set).
  * The S3 driver sends UNSIGNED requests (no SigV4), so it only works with a bucket that allows anonymous
  * read/write — and anyone can then read and overwrite the files. It refuses to run unless
  * S3_UNSIGNED_PUBLIC_BUCKET=1 acknowledges that. Persistent disk (UPLOAD_DIR on a volume) is the supported option.
  */
-export const UPLOAD_DIR = path.resolve(/*turbopackIgnore: true*/ process.env.UPLOAD_DIR ?? path.join(process.cwd(), "uploads"));
+const defaultUploadDir =
+  process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME
+    ? path.join(os.tmpdir(), "uploads")
+    : path.join(process.cwd(), "uploads");
+export const UPLOAD_DIR = path.resolve(/*turbopackIgnore: true*/ process.env.UPLOAD_DIR ?? defaultUploadDir);
 
 export type StorageDriver = "local" | "s3";
 

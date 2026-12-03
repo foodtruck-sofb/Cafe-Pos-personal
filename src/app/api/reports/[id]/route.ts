@@ -7,7 +7,7 @@ import { rangeFromParams } from "@/server/range";
 import { csvCell } from "@/server/report-format";
 import { generateCSV } from "@/server/services/data-exchange";
 import { audit } from "@/server/audit";
-import { AppError, httpStatus, logError } from "@/server/errors";
+import { AppError, errorHeaders, httpStatus, logError } from "@/server/errors";
 
 /** CSV export of a report. Requires reports.export; every export is audited. */
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -40,7 +40,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       },
     });
   } catch (err) {
-    if (err instanceof AppError) return NextResponse.json({ error: err.message }, { status: httpStatus(err) });
+    if (err instanceof AppError) return NextResponse.json({ error: err.message }, { status: httpStatus(err), headers: errorHeaders(err) });
     logError("report.export", err);
     return NextResponse.json({ error: "Export failed" }, { status: 500 });
   }

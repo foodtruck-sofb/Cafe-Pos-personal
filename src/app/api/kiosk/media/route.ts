@@ -1,10 +1,22 @@
 import { revalidatePath } from "next/cache";
 import { db } from "@/server/db/client";
 import { getActor } from "@/server/auth/context";
+import { enforceRateLimit } from "@/server/rate-limit";
 import { uploadMedia } from "@/server/services/kiosk/media";
-import { AppError, httpStatus, logError } from "@/server/errors";
+import { AppError, errorHeaders, httpStatus, logError } from "@/server/errors";
 
 const MAX_REQUEST_BYTES = 26 * 1024 * 1024;
+
+function isSameOrigin(req: Request): boolean {
+  const origin = req.headers.get("origin");
+  const host = req.headers.get("host");
+  if (!origin || !host) return false;
+  try {
+    return new URL(origin).host === host;
+  } catch {
+    return false;
+  }
+}
 
 /**
  * Kiosk Studio upload (multipart). A route handler rather than a server action because kiosk video
@@ -12,14 +24,14 @@ const MAX_REQUEST_BYTES = 26 * 1024 * 1024;
  */
 export async function POST(req: Request) {
   // Same-origin only (the session cookie is SameSite=Lax; this closes the remaining gap).
-  const origin = req.headers.get("origin");
-  if (!origin || new URL(origin).host !== req.headers.get("host")) return Response.json({ error: "Bad origin" }, { status: 403 });
+  if (!isSameOrigin(req)) return Response.json({ error: "Bad origin" }, { status: 403 });
   const actor = await getActor();
   if (!actor) return Response.json({ error: "Your session has expired. Please sign in again." }, { status: 401 });
   if (!actor.isOwner && !actor.permissions.has("kiosk.content")) return Response.json({ error: "You don't have permission to do that." }, { status: 403 });
   const length = Number(req.headers.get("content-length") ?? 0);
   if (length > MAX_REQUEST_BYTES) return Response.json({ error: "File is too large (max 25 MB)." }, { status: 413 });
   try {
+    await enforceRateLimit(db, `kiosk-media-upload:${actor.userId ?? actor.businessId}`, 30, 60);
     const form = await req.formData();
     const file = form.get("file");
     if (!(file instanceof File)) return Response.json({ error: "Choose a file." }, { status: 400 });
@@ -31,7 +43,7 @@ export async function POST(req: Request) {
     revalidatePath("/kiosk-studio/media");
     return Response.json({ id: row.id, name: row.name });
   } catch (err) {
-    if (err instanceof AppError) return Response.json({ error: err.message }, { status: httpStatus(err) });
+    if (err instanceof AppError) return Response.json({ error: err.message }, { status: httpStatus(err), headers: errorHeaders(err) });
     logError("kiosk media upload", err);
     return Response.json({ error: "Upload failed. Please try again." }, { status: 500 });
   }

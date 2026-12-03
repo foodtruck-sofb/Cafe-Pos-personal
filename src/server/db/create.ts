@@ -35,7 +35,14 @@ export function resolveTarget(): DbTarget {
  */
 export function createDb(target: DbTarget = resolveTarget()): Db {
   if (target.kind === "postgres") {
-    const pool = new Pool({ connectionString: target.url, max: Number(process.env.DB_POOL_MAX ?? 10) });
+    const isServerless = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
+    const max = Number(process.env.DB_POOL_MAX ?? (isServerless ? 1 : 10));
+    const pool = new Pool({
+      connectionString: target.url,
+      max,
+      idleTimeoutMillis: isServerless ? 5000 : 10000,
+      allowExitOnIdle: isServerless,
+    });
     return drizzlePg(pool, { schema });
   }
   if (target.dataDir) lockDataDir(target.dataDir);
