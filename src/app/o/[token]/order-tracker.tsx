@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, ChefHat, Clock, PackageCheck, Star } from "lucide-react";
+import Link from "next/link";
+import { Award, Check, ChefHat, Clock, Copy, ExternalLink, PackageCheck, Share2, Star } from "lucide-react";
 import type { PublicOrderStatus } from "@/server/services/public-ordering";
 import { formatMoney } from "@/lib/money";
 import { cn } from "@/lib/cn";
@@ -21,6 +22,8 @@ export function OrderTracker({ token, initial }: { token: string; initial: Publi
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState("");
   const [sent, setSent] = useState(false);
+  const [submittedRating, setSubmittedRating] = useState(0);
+  const [copiedRef, setCopiedRef] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -197,8 +200,12 @@ export function OrderTracker({ token, initial }: { token: string; initial: Publi
             disabled={!rating}
             onClick={async () => {
               const r = await feedbackAction({ token, rating, comment });
-              if (r.ok) setSent(true);
-              else setError(r.error);
+              if (r.ok) {
+                setSubmittedRating(rating);
+                setSent(true);
+              } else {
+                setError(r.error);
+              }
             }}
             className="mt-3 h-12 w-full rounded-2xl bg-brand-700 font-bold text-white shadow-md transition-all hover:bg-brand-800 disabled:opacity-40 disabled:cursor-not-allowed ft-press"
           >
@@ -207,10 +214,91 @@ export function OrderTracker({ token, initial }: { token: string; initial: Publi
         </section>
       ) : null}
       {sent ? (
-        <div className="mt-6 rounded-2xl bg-emerald-50 p-4 text-center text-sm font-bold text-emerald-800 border border-emerald-200">
-          ✨ Thank you for supporting our food truck!
+        <div className="mt-6 space-y-3 rounded-2xl bg-emerald-50 p-4 text-center text-sm font-bold text-emerald-800 border border-emerald-200">
+          <p>✨ Thank you for supporting {s.businessName}!</p>
+          {submittedRating >= 4 && (s.googleReviewUrl || s.instagramHandle) ? (
+            <div className="space-y-2 pt-1 text-xs font-normal text-emerald-900">
+              <p>Loved your meal? Help others discover us:</p>
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                {s.googleReviewUrl ? (
+                  <a
+                    href={s.googleReviewUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-3.5 py-2 font-bold text-white shadow-xs hover:bg-emerald-800"
+                  >
+                    <span>Post Google Review</span>
+                    <ExternalLink className="size-3.5" />
+                  </a>
+                ) : null}
+                {s.instagramHandle ? (
+                  <span className="inline-flex items-center gap-1 rounded-xl border border-emerald-300 bg-white px-3 py-2 font-semibold text-emerald-800">
+                    Tag {s.instagramHandle} on Instagram
+                  </span>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
         </div>
       ) : null}
+
+      {/* Loyalty & Viral WhatsApp Referral Card */}
+      {(s.loyaltyPointsBalance !== null && s.loyaltyPointsBalance !== undefined) || s.referralCode ? (
+        <section className="mt-6 rounded-3xl border border-brand-200 bg-gradient-to-br from-brand-50 to-surface p-5 shadow-sm">
+          {s.loyaltyPointsEarned ? (
+            <div className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-brand-700 px-3 py-1 text-xs font-bold text-white">
+              <Award className="size-3.5" />
+              <span>+{s.loyaltyPointsEarned} pts earned on this order!</span>
+            </div>
+          ) : null}
+          {s.loyaltyPointsBalance !== null && s.loyaltyPointsBalance !== undefined ? (
+            <p className="text-sm font-bold text-brand-950">
+              Your Rewards Balance: <span className="text-brand-700">{s.loyaltyPointsBalance} pts</span>
+            </p>
+          ) : null}
+          {s.referralCode ? (
+            <div className="mt-3 space-y-2.5 border-t border-brand-200/70 pt-3">
+              <p className="text-xs font-bold uppercase tracking-wider text-brand-800">
+                Invite Friends · Earn +{s.referralBonusPoints ?? 50} pts
+              </p>
+              <p className="text-xs text-ink-secondary">
+                Share your code <strong className="font-mono text-brand-900">{s.referralCode}</strong> with friends. When they order, you both earn bonus points!
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <a
+                  href={`https://wa.me/?text=${encodeURIComponent(`Try ${s.businessName}! Use my referral code ${s.referralCode} when ordering at ${typeof window !== "undefined" ? window.location.origin : ""}/order?ref=${s.referralCode}`)}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-emerald-700"
+                >
+                  <Share2 className="size-3.5" />
+                  <span>Share on WhatsApp</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(s.referralCode ?? "");
+                    setCopiedRef(true);
+                    setTimeout(() => setCopiedRef(false), 2000);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-brand-300 bg-white px-3.5 py-2.5 text-xs font-bold text-brand-900 hover:bg-brand-50"
+                >
+                  <Copy className="size-3.5" />
+                  <span>{copiedRef ? "Copied!" : s.referralCode}</span>
+                </button>
+              </div>
+            </div>
+          ) : null}
+        </section>
+      ) : null}
+
+      <div className="mt-6 flex items-center justify-center gap-4 text-xs font-semibold text-muted">
+        <Link href="/order" className="hover:text-brand-800 underline underline-offset-4">Order More</Link>
+        <span>·</span>
+        <Link href="/rewards" className="hover:text-brand-800 underline underline-offset-4">My Rewards</Link>
+        <span>·</span>
+        <Link href="/" className="hover:text-brand-800 underline underline-offset-4">Home</Link>
+      </div>
     </main>
   );
 }

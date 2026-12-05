@@ -1,0 +1,433 @@
+import { z } from "zod";
+
+export const WebsiteNavItemSchema = z.object({
+  id: z.string().min(1),
+  label: z.string().trim().min(1).max(40),
+  href: z.string().trim().min(1).max(120),
+  enabled: z.boolean().default(true),
+});
+
+export const WebsiteSectionItemSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().trim().max(120).default(""),
+  description: z.string().trim().max(500).default(""),
+  badge: z.string().trim().max(40).default(""),
+  icon: z.string().trim().max(30).default("sparkles"),
+  imageUrl: z.string().trim().max(300).default(""),
+});
+
+export const WebsiteSectionTypeSchema = z.enum([
+  "hero",
+  "truck_status",
+  "menu_highlights",
+  "combos_offers",
+  "nutrition_stats",
+  "testimonials",
+  "referral_banner",
+  "faq",
+  "rich_text",
+  "cta_banner",
+]);
+
+export const WebsiteSectionSchema = z.object({
+  id: z.string().min(1),
+  type: WebsiteSectionTypeSchema,
+  enabled: z.boolean().default(true),
+  eyebrow: z.string().trim().max(80).default(""),
+  title: z.string().trim().max(160).default(""),
+  subtitle: z.string().trim().max(360).default(""),
+  body: z.string().trim().max(2500).default(""),
+  ctaLabel: z.string().trim().max(50).default(""),
+  ctaHref: z.string().trim().max(140).default(""),
+  secondaryCtaLabel: z.string().trim().max(50).default(""),
+  secondaryCtaHref: z.string().trim().max(140).default(""),
+  imageUrl: z.string().trim().max(300).default(""),
+  items: z.array(WebsiteSectionItemSchema).default([]),
+});
+
+export const CustomWebsitePageSchema = z.object({
+  id: z.string().min(1),
+  slug: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Use lowercase letters, numbers, and hyphens only")
+    .min(2)
+    .max(50),
+  title: z.string().trim().min(1).max(100),
+  seoDescription: z.string().trim().max(200).default(""),
+  isPublished: z.boolean().default(true),
+  showInNav: z.boolean().default(true),
+  sections: z.array(WebsiteSectionSchema).default([]),
+});
+
+export const WebsiteConfigSchema = z.object({
+  brand: z.object({
+    siteTitle: z.string().trim().min(1).max(80),
+    tagline: z.string().trim().max(160),
+    logoUrl: z.string().trim().max(300).default(""),
+    heroImageUrl: z.string().trim().max(300).default(""),
+    primaryColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).default("#194432"),
+    accentColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).default("#d97706"),
+    footerTagline: z.string().trim().max(240).default(""),
+    copyrightText: z.string().trim().max(120).default(""),
+  }),
+  announcementBar: z.object({
+    enabled: z.boolean().default(true),
+    text: z.string().trim().max(180).default(""),
+    ctaLabel: z.string().trim().max(40).default(""),
+    ctaHref: z.string().trim().max(140).default("/offers"),
+  }),
+  contact: z.object({
+    phone: z.string().trim().max(30).default(""),
+    whatsappNumber: z.string().trim().max(30).default(""),
+    email: z.string().trim().max(100).default(""),
+    address: z.string().trim().max(200).default(""),
+    instagramHandle: z.string().trim().max(60).default(""),
+    instagramUrl: z.string().trim().max(200).default(""),
+    googleMapsUrl: z.string().trim().max(300).default(""),
+    googleReviewUrl: z.string().trim().max(300).default(""),
+    cateringEmail: z.string().trim().max(100).default(""),
+  }),
+  navigation: z.array(WebsiteNavItemSchema).default([]),
+  homeSections: z.array(WebsiteSectionSchema).default([]),
+  pages: z.object({
+    order: z.object({
+      enabled: z.boolean().default(true),
+      title: z.string().trim().max(100).default("Order Fresh Pickup"),
+      subtitle: z.string().trim().max(220).default("Skip the line — order ahead and pick up hot at the truck."),
+      showNutritionBadges: z.boolean().default(true),
+      showComboUpsells: z.boolean().default(true),
+      showCouponBox: z.boolean().default(true),
+      showLoyaltyRedemption: z.boolean().default(true),
+      showReorderBar: z.boolean().default(true),
+      comboUpsellTitle: z.string().trim().max(100).default("Make it a Combo & Save"),
+      comboUpsellSubtitle: z.string().trim().max(160).default("Pair your meal with a fresh drink or crispy fries."),
+      dealNudgeThresholdPaise: z.number().int().min(0).max(500000).default(29900),
+      dealNudgeText: z.string().trim().max(160).default("Orders over ₹299 qualify for bonus loyalty points & combo savings!"),
+    }),
+    locations: z.object({
+      enabled: z.boolean().default(true),
+      title: z.string().trim().max(100).default("Find the Truck"),
+      subtitle: z.string().trim().max(220).default("Catch us live at our daily pitches, gyms, and weekend pop-ups."),
+      todaySpotlightTitle: z.string().trim().max(80).default("Live Pitches & Spots"),
+      upcomingTitle: z.string().trim().max(80).default("Upcoming Events & Pop-Ups"),
+      cateringTitle: z.string().trim().max(100).default("Book the Truck for Your Event"),
+      cateringBody: z.string().trim().max(500).default("Office lunches, gym competitions, college fests, and private parties — custom high-protein and crowd-favorite menus."),
+      cateringCtaLabel: z.string().trim().max(50).default("Inquire on WhatsApp"),
+    }),
+    offers: z.object({
+      enabled: z.boolean().default(true),
+      title: z.string().trim().max(100).default("Deals, Passes & Referrals"),
+      subtitle: z.string().trim().max(220).default("Save on every bowl with active promo codes, prepaid meal passes, and friend referrals."),
+      couponsTitle: z.string().trim().max(80).default("Active Promo Codes"),
+      passesTitle: z.string().trim().max(80).default("Prepaid Protein Meal Passes"),
+      referralTitle: z.string().trim().max(100).default("Invite Friends, Earn Free Meals"),
+      referralBody: z.string().trim().max(300).default("Share your personal referral code on WhatsApp. When your friend places their first order, you both earn bonus points!"),
+      referralBonusPoints: z.number().int().min(0).max(5000).default(50),
+    }),
+    rewards: z.object({
+      enabled: z.boolean().default(true),
+      title: z.string().trim().max(100).default("Rewards & Punch Card"),
+      subtitle: z.string().trim().max(220).default("Enter your phone number to check your points, meal passes, punch card stamps, and 1-tap reorder."),
+      punchCardTarget: z.number().int().min(2).max(20).default(5),
+      punchCardRewardText: z.string().trim().max(140).default("Every 5th order unlocks a FREE drink or bonus reward at the counter!"),
+      howItWorksSteps: z
+        .array(
+          z.object({
+            id: z.string().min(1),
+            title: z.string().trim().max(80),
+            description: z.string().trim().max(200),
+          }),
+        )
+        .default([]),
+    }),
+  }),
+  customPages: z.array(CustomWebsitePageSchema).default([]),
+});
+
+export type WebsiteConfig = z.infer<typeof WebsiteConfigSchema>;
+export type WebsiteSection = z.infer<typeof WebsiteSectionSchema>;
+export type WebsiteSectionItem = z.infer<typeof WebsiteSectionItemSchema>;
+export type CustomWebsitePage = z.infer<typeof CustomWebsitePageSchema>;
+export type WebsiteNavItem = z.infer<typeof WebsiteNavItemSchema>;
+
+export function defaultWebsiteConfig(businessName = "Green Fork Kitchen"): WebsiteConfig {
+  return {
+    brand: {
+      siteTitle: businessName,
+      tagline: "High-Protein Bowls, Freshly Grilled Chicken & Street-Style Classics",
+      logoUrl: "",
+      heroImageUrl: "",
+      primaryColor: "#194432",
+      accentColor: "#d97706",
+      footerTagline: "Macro-counted healthy meals & crowd-favorite comfort food, cooked fresh to order.",
+      copyrightText: `© ${new Date().getFullYear()} ${businessName}. All rights reserved.`,
+    },
+    announcementBar: {
+      enabled: true,
+      text: "New! Grab a 5-Meal Protein Pass & save on your daily bowls",
+      ctaLabel: "View Passes",
+      ctaHref: "/offers",
+    },
+    contact: {
+      phone: "",
+      whatsappNumber: "",
+      email: "",
+      address: "",
+      instagramHandle: "@greenfork",
+      instagramUrl: "",
+      googleMapsUrl: "",
+      googleReviewUrl: "",
+      cateringEmail: "",
+    },
+    navigation: [
+      { id: "nav-home", label: "Home", href: "/", enabled: true },
+      { id: "nav-order", label: "Order Menu", href: "/order", enabled: true },
+      { id: "nav-locations", label: "Find Us", href: "/find-us", enabled: true },
+      { id: "nav-offers", label: "Offers & Passes", href: "/offers", enabled: true },
+      { id: "nav-rewards", label: "My Rewards", href: "/rewards", enabled: true },
+    ],
+    homeSections: [
+      {
+        id: "sec-hero",
+        type: "hero",
+        enabled: true,
+        eyebrow: "Macro-Verified · Fresh Off The Grill",
+        title: "Real Protein. Zero Compromise.",
+        subtitle: "Skip the wait — order fresh Protein Bowls, Grilled Chicken, Salads, Fries & Rolls straight from your phone and pick up hot at the truck.",
+        body: "",
+        ctaLabel: "Order Pickup Now",
+        ctaHref: "/order",
+        secondaryCtaLabel: "Find Truck Today",
+        secondaryCtaHref: "/find-us",
+        imageUrl: "",
+        items: [
+          { id: "stat-1", title: "40g+ Protein", description: "Per signature bowl", badge: "Macro Checked", icon: "dumbbell", imageUrl: "" },
+          { id: "stat-2", title: "Under 10 Min", description: "Freshly grilled pickup", badge: "Fast Prep", icon: "clock", imageUrl: "" },
+          { id: "stat-3", title: "Earn Rewards", description: "Points on every order", badge: "Loyalty", icon: "award", imageUrl: "" },
+        ],
+      },
+      {
+        id: "sec-truck",
+        type: "truck_status",
+        enabled: true,
+        eyebrow: "Live Schedule",
+        title: "Where to Find Us Today",
+        subtitle: "Check our active truck pitches, timings, and upcoming pop-up events.",
+        body: "",
+        ctaLabel: "View All Locations",
+        ctaHref: "/find-us",
+        secondaryCtaLabel: "",
+        secondaryCtaHref: "",
+        imageUrl: "",
+        items: [],
+      },
+      {
+        id: "sec-menu",
+        type: "menu_highlights",
+        enabled: true,
+        eyebrow: "Freshly Prepared",
+        title: "Fan-Favorite Bowls & Street Classics",
+        subtitle: "Whether you're hitting your daily protein goal or craving loaded fries & rolls, we cook every order fresh.",
+        body: "",
+        ctaLabel: "Explore Full Menu",
+        ctaHref: "/order",
+        secondaryCtaLabel: "",
+        secondaryCtaHref: "",
+        imageUrl: "",
+        items: [],
+      },
+      {
+        id: "sec-offers",
+        type: "combos_offers",
+        enabled: true,
+        eyebrow: "Save More",
+        title: "Active Deals & Meal Passes",
+        subtitle: "Lock in daily savings with prepaid Protein Passes or apply a promo code at checkout.",
+        body: "",
+        ctaLabel: "See All Offers",
+        ctaHref: "/offers",
+        secondaryCtaLabel: "Check My Rewards",
+        secondaryCtaHref: "/rewards",
+        imageUrl: "",
+        items: [],
+      },
+      {
+        id: "sec-why",
+        type: "nutrition_stats",
+        enabled: true,
+        eyebrow: "Why Customers Love Us",
+        title: "Built for Daily Fuel & Zero Guesswork",
+        subtitle: "Transparent ingredients, weighed portions, and a kitchen you can trust.",
+        body: "",
+        ctaLabel: "Order Now",
+        ctaHref: "/order",
+        secondaryCtaLabel: "",
+        secondaryCtaHref: "",
+        imageUrl: "",
+        items: [
+          { id: "why-1", title: "Weighed Protein Portions", description: "Every chicken thigh, drumstick, and protein bowl is portioned consistently for accurate macros.", badge: "Macro-Friendly", icon: "flame", imageUrl: "" },
+          { id: "why-2", title: "Live Order Tracking", description: "Watch your ticket move from kitchen prep to Ready-to-Collect in real time on your phone.", badge: "Zero Waiting", icon: "clock", imageUrl: "" },
+          { id: "why-3", title: "Punch Card & Points", description: "Every rupee earns loyalty points and punch card stamps toward free drinks and bowls.", badge: "Rewards", icon: "gift", imageUrl: "" },
+        ],
+      },
+      {
+        id: "sec-testimonials",
+        type: "testimonials",
+        enabled: true,
+        eyebrow: "Community Love",
+        title: "What Regulars Say",
+        subtitle: "Real feedback from gym-goers, office teams, and foodies.",
+        body: "",
+        ctaLabel: "",
+        ctaHref: "",
+        secondaryCtaLabel: "",
+        secondaryCtaHref: "",
+        imageUrl: "",
+        items: [
+          { id: "rev-1", title: "Aarav M.", description: "Finally a food truck where I can hit 45g protein after the gym without eating bland food. The grilled chicken bowl is unbeatable.", badge: "5★ Regular", icon: "star", imageUrl: "" },
+          { id: "rev-2", title: "Sneha K.", description: "Ordering via QR before walking out of the office saves me 15 minutes every lunch break. Always hot and ready!", badge: "5★ Lunch Pickup", icon: "star", imageUrl: "" },
+          { id: "rev-3", title: "Rohan D.", description: "Loaded fries + masala maggi for cheat day, protein bowls all week. Best combo in town.", badge: "5★ Fan", icon: "star", imageUrl: "" },
+        ],
+      },
+      {
+        id: "sec-referral",
+        type: "referral_banner",
+        enabled: true,
+        eyebrow: "Refer & Earn",
+        title: "Share With Friends, Eat Free Together",
+        subtitle: "Get your personal referral link in My Rewards. Every friend who orders unlocks bonus points for both of you.",
+        body: "",
+        ctaLabel: "Get My Referral Link",
+        ctaHref: "/rewards",
+        secondaryCtaLabel: "",
+        secondaryCtaHref: "",
+        imageUrl: "",
+        items: [],
+      },
+      {
+        id: "sec-faq",
+        type: "faq",
+        enabled: true,
+        eyebrow: "Quick Answers",
+        title: "Frequently Asked Questions",
+        subtitle: "",
+        body: "",
+        ctaLabel: "",
+        ctaHref: "",
+        secondaryCtaLabel: "",
+        secondaryCtaHref: "",
+        imageUrl: "",
+        items: [
+          { id: "faq-1", title: "How do I pick up my online order?", description: "Place your order on the website, pay via UPI or at the counter, and show your pickup ticket number on your live tracker screen.", badge: "Pickup", icon: "help", imageUrl: "" },
+          { id: "faq-2", title: "Are protein & calorie counts accurate?", description: "Yes! Our Healthy Menu items list verified protein grams and calories based on weighed cooked portions.", badge: "Nutrition", icon: "help", imageUrl: "" },
+          { id: "faq-3", title: "How do Meal Passes work?", description: "Reserve a 5-Meal or 10-Meal Pass on the Offers page, pay once at the counter or UPI, and redeem meals anytime using your phone number.", badge: "Passes", icon: "help", imageUrl: "" },
+        ],
+      },
+    ],
+    pages: {
+      order: {
+        enabled: true,
+        title: "Order Fresh Pickup",
+        subtitle: "Customize your bowl, apply promo codes or loyalty points, and track prep live.",
+        showNutritionBadges: true,
+        showComboUpsells: true,
+        showCouponBox: true,
+        showLoyaltyRedemption: true,
+        showReorderBar: true,
+        comboUpsellTitle: "Complete Your Meal",
+        comboUpsellSubtitle: "Add a chilled drink or crispy side in 1 tap.",
+        dealNudgeThresholdPaise: 29900,
+        dealNudgeText: "Spend ₹299+ to maximize your loyalty points and unlock combo value!",
+      },
+      locations: {
+        enabled: true,
+        title: "Find the Truck",
+        subtitle: "Check where we are parked today, view timings, or book us for your next event.",
+        todaySpotlightTitle: "Active Truck Pitches",
+        upcomingTitle: "Upcoming Pop-Ups & Events",
+        cateringTitle: "Book Us for Catering & Pop-Ups",
+        cateringBody: "Hosting a fitness event, corporate lunch, or college fest? We bring the full grill and macro-friendly menu to your venue.",
+        cateringCtaLabel: "Message Us on WhatsApp",
+      },
+      offers: {
+        enabled: true,
+        title: "Deals, Passes & Referrals",
+        subtitle: "Save on every order with promo codes, prepaid protein meal passes, and friend referrals.",
+        couponsTitle: "Active Promo Codes",
+        passesTitle: "Prepaid Meal Passes",
+        referralTitle: "Refer Friends & Earn Points",
+        referralBody: "Share your personal referral code on WhatsApp. When a friend orders with your code, you both earn bonus points!",
+        referralBonusPoints: 50,
+      },
+      rewards: {
+        enabled: true,
+        title: "My Rewards & Punch Card",
+        subtitle: "Enter your phone number to view your points, punch card stamps, meal passes, and 1-tap reorder.",
+        punchCardTarget: 5,
+        punchCardRewardText: "Complete 5 orders to unlock a FREE drink or bonus reward!",
+        howItWorksSteps: [
+          { id: "step-1", title: "Order with Your Phone", description: "Enter your mobile number whenever you order at the counter, kiosk, QR, or website." },
+          { id: "step-2", title: "Collect Points & Stamps", description: "Every order adds loyalty points and moves your punch card one step closer to a freebie." },
+          { id: "step-3", title: "Redeem & Refer", description: "Use points directly at checkout and share your referral code on WhatsApp for bonus rewards." },
+        ],
+      },
+    },
+    customPages: [
+      {
+        id: "page-about",
+        slug: "about",
+        title: "Our Story & Kitchen Standards",
+        seoDescription: "Learn how we craft high-protein bowls and street classics fresh every day.",
+        isPublished: true,
+        showInNav: true,
+        sections: [
+          {
+            id: "about-hero",
+            type: "rich_text",
+            enabled: true,
+            eyebrow: "About Us",
+            title: "Freshly Grilled. Macro-Transparent. Zero Shortcuts.",
+            subtitle: "We started with one simple idea: fast street food shouldn't force you to choose between taste and your fitness goals.",
+            body: "Every morning we prep fresh marinades, weigh our chicken and protein portions, and fire up the grill. Whether you're grabbing a 45g protein bowl after a workout or sharing loaded fries with friends, everything is cooked to order.",
+            ctaLabel: "Order Now",
+            ctaHref: "/order",
+            secondaryCtaLabel: "Find Our Truck",
+            secondaryCtaHref: "/find-us",
+            imageUrl: "",
+            items: [],
+          },
+        ],
+      },
+    ],
+  };
+}
+
+/** Merges stored JSON config with defaults so partial/older configs never crash the site. */
+export function mergeWebsiteConfig(raw: unknown, businessName = "Green Fork Kitchen"): WebsiteConfig {
+  const defaults = defaultWebsiteConfig(businessName);
+  if (!raw || typeof raw !== "object") return defaults;
+  const r = raw as Partial<WebsiteConfig>;
+  return {
+    brand: { ...defaults.brand, ...(r.brand ?? {}) },
+    announcementBar: { ...defaults.announcementBar, ...(r.announcementBar ?? {}) },
+    contact: { ...defaults.contact, ...(r.contact ?? {}) },
+    navigation: Array.isArray(r.navigation) && r.navigation.length ? r.navigation : defaults.navigation,
+    homeSections: Array.isArray(r.homeSections) && r.homeSections.length ? r.homeSections : defaults.homeSections,
+    pages: {
+      order: { ...defaults.pages.order, ...(r.pages?.order ?? {}) },
+      locations: { ...defaults.pages.locations, ...(r.pages?.locations ?? {}) },
+      offers: { ...defaults.pages.offers, ...(r.pages?.offers ?? {}) },
+      rewards: {
+        ...defaults.pages.rewards,
+        ...(r.pages?.rewards ?? {}),
+        howItWorksSteps:
+          Array.isArray(r.pages?.rewards?.howItWorksSteps) && r.pages.rewards.howItWorksSteps.length
+            ? r.pages.rewards.howItWorksSteps
+            : defaults.pages.rewards.howItWorksSteps,
+      },
+    },
+    customPages: Array.isArray(r.customPages) ? r.customPages : defaults.customPages,
+  };
+}

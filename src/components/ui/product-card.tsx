@@ -103,6 +103,25 @@ export function ProductCard({
           {product.description && (
             <p className={cn("mt-1 text-muted leading-relaxed line-clamp-2", desc)}>{product.description}</p>
           )}
+          {(product.proteinGrams || product.calories || product.dietaryLabels.length > 0) && (
+            <div className="mt-2 flex flex-wrap gap-1">
+              {product.proteinGrams ? (
+                <span className="inline-flex items-center rounded-md bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-800 border border-emerald-200/70">
+                  {product.proteinGrams}g protein
+                </span>
+              ) : null}
+              {product.calories ? (
+                <span className="inline-flex items-center rounded-md bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-900 border border-amber-200/70">
+                  {product.calories} kcal
+                </span>
+              ) : null}
+              {product.dietaryLabels.slice(0, 2).map((lbl) => (
+                <span key={lbl} className="inline-flex items-center rounded-md bg-canvas px-1.5 py-0.5 text-[10px] font-medium text-muted border border-line">
+                  {lbl}
+                </span>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 

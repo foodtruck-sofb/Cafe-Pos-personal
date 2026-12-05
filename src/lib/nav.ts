@@ -89,6 +89,7 @@ export const NAV: NavGroup[] = [
       { label: "Delivery Integrations", href: "/integrations", icon: Plug, permission: "integrations.manage", keywords: "swiggy zomato aggregator sync online order api" },
       { label: "Self-Service Kiosks", href: "/devices?tab=kiosks", icon: Tablet, permission: "devices.manage", keywords: "customer kiosk terminal self order tablet" },
       { label: "Kiosk Studio", href: "/kiosk-studio", icon: MonitorPlay, permission: "kiosk.content", keywords: "kiosk content campaigns banners media playlist attract theme publish" },
+      { label: "Website Studio", href: "/website-studio", icon: Monitor, permission: "website.manage", keywords: "customer website cms pages sections meal passes loyalty branding" },
       { label: "QR Table/Counter Ordering", href: "/devices?tab=qr", icon: QrCode, permission: "devices.manage", keywords: "qr code contactless table mobile menu" },
       { label: "Devices & Printers", href: "/devices", icon: Monitor, permission: "devices.manage", keywords: "thermal printer kitchen receipt pos hardware" },
       { label: "Notifications", href: "/notifications", icon: Bell, keywords: "alerts stock stockout system unread" },

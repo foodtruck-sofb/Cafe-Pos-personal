@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, CheckCircle2, Clock, ChevronRight, RotateCcw, ShieldCheck, Type, Utensils, Contrast } from "lucide-react";
+import { ArrowLeft, Award, CheckCircle2, Clock, ChevronRight, Plus, RotateCcw, ShieldCheck, Sparkles, Tag, Type, Utensils, Contrast, X } from "lucide-react";
 import type { ChannelMenu, MenuProduct } from "@/server/services/menu";
 import { calculateOrder } from "@/lib/order-calc";
 import { formatMoney } from "@/lib/money";
@@ -27,7 +27,22 @@ export type PlaceOrderInput = {
   customerPhone?: string;
   marketingConsent: boolean;
   notes?: string;
+  couponCode?: string;
+  loyaltyPointsToRedeem?: number;
+  referralCode?: string;
 };
+
+export type CustomerLoyaltySummary = {
+  firstName: string;
+  pointsBalance: number;
+  pointsValuePaise: number;
+  loyaltyEnabled: boolean;
+  referralCode: string | null;
+};
+
+export type CouponPreviewResult =
+  | { ok: true; code: string; name: string; discountPaise: number }
+  | { ok: false; error: string };
 
 type Mode = "kiosk" | "qr";
 type Step = "welcome" | "menu" | "review" | "done";
@@ -55,6 +70,17 @@ export function CustomerOrderApp({
   directUpi,
   placeOrder,
   onDone,
+  showCouponBox = false,
+  showComboUpsells = true,
+  showLoyaltyRedemption = false,
+  onPreviewCoupon,
+  onLookupCustomer,
+  dealNudgeThresholdPaise = 0,
+  dealNudgeText,
+  comboUpsellTitle = "Complete Your Meal",
+  comboUpsellSubtitle = "Add a chilled drink or side in 1 tap.",
+  initialReferralCode = "",
+  initialCart,
 }: {
   mode: Mode;
   menu: ChannelMenu;
@@ -67,9 +93,20 @@ export function CustomerOrderApp({
   directUpi?: DirectUpiDetails | null;
   placeOrder: (input: PlaceOrderInput) => Promise<PlaceOrderResult>;
   onDone?: (token: string) => void;
+  showCouponBox?: boolean;
+  showComboUpsells?: boolean;
+  showLoyaltyRedemption?: boolean;
+  onPreviewCoupon?: (code: string, subtotalPaise: number, phone?: string) => Promise<CouponPreviewResult>;
+  onLookupCustomer?: (phone: string) => Promise<CustomerLoyaltySummary | null>;
+  dealNudgeThresholdPaise?: number;
+  dealNudgeText?: string;
+  comboUpsellTitle?: string;
+  comboUpsellSubtitle?: string;
+  initialReferralCode?: string;
+  initialCart?: CartLine[];
 }) {
   const [step, setStep] = useState<Step>(mode === "kiosk" ? "welcome" : "menu");
-  const [cart, setCart] = useState<CartLine[]>([]);
+  const [cart, setCart] = useState<CartLine[]>(initialCart ?? []);
   // Keys currently playing the exit animation before unmount.
   const [removingKeys, setRemovingKeys] = useState<Set<string>>(new Set());
   const [categoryId, setCategoryId] = useState(menu.categories[0]?.id ?? "");
@@ -78,6 +115,14 @@ export function CustomerOrderApp({
   const [phone, setPhone] = useState("");
   const [consent, setConsent] = useState(false);
   const [notes, setNotes] = useState("");
+  const [couponInput, setCouponInput] = useState("");
+  const [appliedCoupon, setAppliedCoupon] = useState<{ code: string; name: string; discountPaise: number } | null>(null);
+  const [couponError, setCouponError] = useState<string | null>(null);
+  const [checkingCoupon, setCheckingCoupon] = useState(false);
+  const [referralCode, setReferralCode] = useState(initialReferralCode);
+  const [loyaltyInfo, setLoyaltyInfo] = useState<CustomerLoyaltySummary | null>(null);
+  const [redeemPoints, setRedeemPoints] = useState(false);
+  const [lookingUpLoyalty, setLookingUpLoyalty] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<{ orderNumber: string; totalPaise: number; status: string; token: string } | null>(null);
@@ -104,6 +149,11 @@ export function CustomerOrderApp({
     setPhone("");
     setConsent(false);
     setNotes("");
+    setCouponInput("");
+    setAppliedCoupon(null);
+    setCouponError(null);
+    setLoyaltyInfo(null);
+    setRedeemPoints(false);
     setError(null);
     setResult(null);
     setSelected(null);
@@ -138,18 +188,48 @@ export function CustomerOrderApp({
     return () => clearTimeout(t);
   }, [step, mode]);
 
+  const loyaltyDiscountPaise = redeemPoints && loyaltyInfo?.loyaltyEnabled ? loyaltyInfo.pointsValuePaise : 0;
+  const orderDiscountPaise = (appliedCoupon?.discountPaise ?? 0) + loyaltyDiscountPaise;
+
   const totals = useMemo(
     () =>
       cart.length
         ? calculateOrder({
             lines: cart.map((l) => ({ key: l.key, quantity: l.quantity, unitPricePaise: l.unitPricePaise, rates: l.rates })),
             charges: menu.channel.packagingChargePaise ? [{ key: "pk", name: "Packaging", amountPaise: menu.channel.packagingChargePaise, rates: menu.chargeTaxRates }] : [],
+            orderDiscountPaise,
             pricesIncludeTax: menu.pricesIncludeTax,
             roundToRupee: menu.roundToRupee,
           })
         : null,
-    [cart, menu],
+    [cart, menu, orderDiscountPaise],
   );
+
+  const upsellSuggestions = useMemo(() => {
+    if (!showComboUpsells) return [];
+    const inCartProductIds = new Set(cart.map((c) => c.productId));
+    const candidates: MenuProduct[] = [];
+    for (const cat of menu.categories) {
+      for (const p of cat.products) {
+        if (!p.available || inCartProductIds.has(p.id)) continue;
+        if (p.variants.length === 1 && p.modifierGroups.every((g) => g.minSelect === 0)) {
+          const isAddon = /drink|side|fries|egg|salad|shake|beverage|cooler/i.test(cat.name) || /drink|fries|cola|water|shake|egg/i.test(p.displayName);
+          if (isAddon) candidates.push(p);
+        }
+      }
+    }
+    if (candidates.length < 3) {
+      for (const cat of menu.categories) {
+        for (const p of cat.products) {
+          if (!p.available || inCartProductIds.has(p.id) || candidates.some((c) => c.id === p.id)) continue;
+          if (p.variants.length === 1 && p.modifierGroups.every((g) => g.minSelect === 0)) candidates.push(p);
+          if (candidates.length >= 3) break;
+        }
+        if (candidates.length >= 3) break;
+      }
+    }
+    return candidates.slice(0, 3);
+  }, [cart, menu.categories, showComboUpsells]);
   const count = cart.reduce((a, l) => a + l.quantity, 0);
 
   const addLine = (line: Omit<CartLine, "key">) => {
@@ -206,6 +286,9 @@ export function CustomerOrderApp({
         customerPhone: phone.trim() || undefined,
         marketingConsent: consent,
         notes: notes.trim() || undefined,
+        couponCode: appliedCoupon?.code || undefined,
+        loyaltyPointsToRedeem: redeemPoints && loyaltyInfo ? loyaltyInfo.pointsBalance : undefined,
+        referralCode: referralCode.trim() || undefined,
       });
       if (res.ok) {
         setResult({ orderNumber: res.data.orderNumber, totalPaise: res.data.totalPaise, status: res.data.status, token: res.data.publicToken });
@@ -445,6 +528,26 @@ export function CustomerOrderApp({
 
           <h1 className="mb-4 text-2xl font-extrabold tracking-tight text-ink font-[family-name:var(--font-display)]">Review Your Order</h1>
 
+          {/* Deal Nudge Banner */}
+          {dealNudgeThresholdPaise > 0 && totals.subtotalPaise < dealNudgeThresholdPaise && dealNudgeText ? (
+            <div className="mb-4 rounded-xl border border-amber-300/70 bg-amber-50 p-3.5 text-xs text-amber-950">
+              <div className="flex items-center justify-between font-bold">
+                <span className="flex items-center gap-1.5">
+                  <Sparkles className="size-3.5 text-amber-600" />
+                  Add {fmt(dealNudgeThresholdPaise - totals.subtotalPaise)} more
+                </span>
+                <span>{Math.min(100, Math.round((totals.subtotalPaise / dealNudgeThresholdPaise) * 100))}%</span>
+              </div>
+              <p className="mt-1 text-amber-800">{dealNudgeText}</p>
+              <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-amber-200">
+                <div
+                  className="h-full rounded-full bg-amber-500 transition-all"
+                  style={{ width: `${Math.min(100, Math.round((totals.subtotalPaise / dealNudgeThresholdPaise) * 100))}%` }}
+                />
+              </div>
+            </div>
+          ) : null}
+
           {/* Cart items */}
           <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface shadow-sm">
             {cart.map((l) => (
@@ -463,6 +566,158 @@ export function CustomerOrderApp({
             )}
           </ul>
 
+          {/* 1-Tap Combo Upsells */}
+          {upsellSuggestions.length > 0 ? (
+            <div className="mt-5 rounded-xl border border-brand-200 bg-brand-50/50 p-4">
+              <p className="text-xs font-extrabold uppercase tracking-wider text-brand-800">{comboUpsellTitle}</p>
+              <p className="text-xs text-muted">{comboUpsellSubtitle}</p>
+              <div className="mt-3 grid gap-2 sm:grid-cols-3">
+                {upsellSuggestions.map((u) => {
+                  const v = u.variants[0];
+                  return (
+                    <button
+                      key={u.id}
+                      type="button"
+                      onClick={() =>
+                        addLine({
+                          productId: u.id,
+                          variantId: v.id,
+                          name: u.displayName,
+                          variantName: null,
+                          unitPricePaise: v.pricePaise,
+                          modifierOptionIds: [],
+                          modifierNames: [],
+                          quantity: 1,
+                          rates: u.taxRates,
+                        })
+                      }
+                      className="flex items-center justify-between gap-2 rounded-xl border border-line bg-surface px-3 py-2.5 text-left text-xs shadow-2xs transition hover:border-brand-400 hover:bg-brand-50 ft-press"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate font-bold text-ink">{u.displayName}</p>
+                        <p className="font-semibold text-brand-700">{fmt(v.pricePaise)}</p>
+                      </div>
+                      <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-brand-700 text-white">
+                        <Plus className="size-4" />
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : null}
+
+          {/* Promo Code & Loyalty Points */}
+          {(showCouponBox && onPreviewCoupon) || (showLoyaltyRedemption && onLookupCustomer) ? (
+            <div className="mt-5 space-y-3 rounded-xl border border-line bg-surface p-4 shadow-sm">
+              {showCouponBox && onPreviewCoupon ? (
+                <div>
+                  <p className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-muted">
+                    <Tag className="size-3.5 text-brand-700" /> Promo Code
+                  </p>
+                  {appliedCoupon ? (
+                    <div className="flex items-center justify-between rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 py-2.5 text-xs">
+                      <div>
+                        <span className="font-mono font-bold text-emerald-900">{appliedCoupon.code}</span>
+                        <span className="ml-2 text-emerald-700">({appliedCoupon.name} · -{fmt(appliedCoupon.discountPaise)})</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAppliedCoupon(null);
+                          setCouponInput("");
+                        }}
+                        className="text-emerald-800 hover:text-red-600"
+                        aria-label="Remove coupon"
+                      >
+                        <X className="size-4" />
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="flex gap-2">
+                      <input
+                        value={couponInput}
+                        onChange={(e) => {
+                          setCouponInput(e.target.value.toUpperCase());
+                          setCouponError(null);
+                        }}
+                        placeholder="Enter promo code"
+                        className="h-10 flex-1 rounded-xl border border-line bg-white px-3 text-sm font-mono uppercase focus:border-brand-500 focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        disabled={!couponInput.trim() || checkingCoupon}
+                        onClick={async () => {
+                          setCheckingCoupon(true);
+                          setCouponError(null);
+                          try {
+                            const r = await onPreviewCoupon(couponInput.trim(), totals.subtotalPaise, phone.trim() || undefined);
+                            if (r.ok) setAppliedCoupon({ code: r.code, name: r.name, discountPaise: r.discountPaise });
+                            else setCouponError(r.error);
+                          } finally {
+                            setCheckingCoupon(false);
+                          }
+                        }}
+                        className="h-10 rounded-xl bg-brand-800 px-4 text-xs font-bold text-white hover:bg-brand-900 disabled:opacity-40"
+                      >
+                        {checkingCoupon ? "Checking…" : "Apply"}
+                      </button>
+                    </div>
+                  )}
+                  {couponError ? <p className="mt-1 text-xs font-medium text-red-600">{couponError}</p> : null}
+                </div>
+              ) : null}
+
+              {showLoyaltyRedemption && onLookupCustomer ? (
+                <div className="border-t border-line/70 pt-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-muted">
+                      <Award className="size-3.5 text-amber-600" /> Loyalty Rewards
+                    </p>
+                    {phone.trim().length >= 7 ? (
+                      <button
+                        type="button"
+                        disabled={lookingUpLoyalty}
+                        onClick={async () => {
+                          setLookingUpLoyalty(true);
+                          try {
+                            const info = await onLookupCustomer(phone.trim());
+                            setLoyaltyInfo(info);
+                          } finally {
+                            setLookingUpLoyalty(false);
+                          }
+                        }}
+                        className="text-xs font-bold text-brand-700 hover:underline"
+                      >
+                        {lookingUpLoyalty ? "Checking…" : loyaltyInfo ? "Refresh Points" : "Check My Points"}
+                      </button>
+                    ) : (
+                      <span className="text-[11px] text-muted">Enter phone below to check points</span>
+                    )}
+                  </div>
+                  {loyaltyInfo ? (
+                    <div className="mt-2 flex items-center justify-between rounded-xl bg-amber-50/80 px-3 py-2 text-xs">
+                      <span>
+                        Hi <strong>{loyaltyInfo.firstName}</strong> · <strong>{loyaltyInfo.pointsBalance} pts</strong> ({fmt(loyaltyInfo.pointsValuePaise)})
+                      </span>
+                      {loyaltyInfo.loyaltyEnabled && loyaltyInfo.pointsBalance > 0 ? (
+                        <label className="flex items-center gap-1.5 font-bold text-brand-900">
+                          <input
+                            type="checkbox"
+                            checked={redeemPoints}
+                            onChange={(e) => setRedeemPoints(e.target.checked)}
+                            className="size-4 accent-brand-700"
+                          />
+                          Redeem
+                        </label>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+
           {/* Order total summary */}
           <div className="mt-5 rounded-xl border border-line bg-surface p-5 shadow-sm">
             <h2 className="mb-3 text-sm font-bold uppercase tracking-wider text-muted">Order Total Summary</h2>
@@ -471,6 +726,12 @@ export function CustomerOrderApp({
                 <dt className="text-muted">Subtotal</dt>
                 <dd className="font-medium text-ink">{fmt(totals.subtotalPaise)}</dd>
               </div>
+              {totals.discountPaise > 0 ? (
+                <div className="flex justify-between text-emerald-700">
+                  <dt>Discount{appliedCoupon ? ` (${appliedCoupon.code})` : ""}</dt>
+                  <dd className="font-semibold">-{fmt(totals.discountPaise)}</dd>
+                </div>
+              ) : null}
               {totals.chargesPaise ? (
                 <div className="flex justify-between">
                   <dt className="text-muted">Packaging</dt>
@@ -542,6 +803,20 @@ export function CustomerOrderApp({
                 className={cn("w-full rounded-xl border border-line bg-white px-4 font-medium transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200", big ? "h-16 text-lg" : "h-12 text-sm")}
               />
             </label>
+
+            {mode === "qr" ? (
+              <label className="block">
+                <span className="mb-1.5 block text-sm font-bold text-ink">Friend&apos;s Referral Code (optional)</span>
+                <input
+                  value={referralCode}
+                  onChange={(e) => setReferralCode(e.target.value.toUpperCase())}
+                  maxLength={20}
+                  placeholder="e.g. AB12CD3"
+                  className="h-11 w-full rounded-xl border border-line bg-white px-4 font-mono text-sm uppercase transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
+                />
+                <span className="mt-1 block text-xs text-muted">Enter a friend&apos;s code + your phone number to earn bonus points together.</span>
+              </label>
+            ) : null}
           </div>
 
           {error ? (

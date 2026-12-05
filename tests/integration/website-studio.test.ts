@@ -1,0 +1,109 @@
+import { describe, expect, it } from "vitest";
+import { freshDb, setupBusiness } from "../helpers/db";
+import { menuFixture } from "../helpers/fixtures";
+import { defaultWebsiteConfig } from "@/lib/website-config";
+import {
+  activateMealPass,
+  getPublicWebsiteBundle,
+  getWebsiteConfig,
+  lookupCustomerPortalByPhone,
+  placeWebsiteOrder,
+  redeemMealPassPunch,
+  requestPublicMealPass,
+  saveMealPassPlan,
+  saveWebsiteConfig,
+} from "@/server/services/website";
+import { upsertCustomerByPhone } from "@/server/services/customers";
+
+describe("Customer Website CMS, Meal Passes & Growth", () => {
+  it("saves website config, custom pages, and loads public bundle safely", async () => {
+    const db = await freshDb();
+    const { businessId, owner } = await setupBusiness(db);
+    await menuFixture(db, owner);
+
+    const cfg = defaultWebsiteConfig("Green Fork Test");
+    cfg.brand.siteTitle = "Green Fork Custom";
+    cfg.customPages.push({
+      id: "pg-1",
+      slug: "nutrition",
+      title: "Nutrition Guide",
+      seoDescription: "Macros and ingredients",
+      isPublished: true,
+      showInNav: true,
+      sections: [],
+    });
+
+    await saveWebsiteConfig(db, owner, cfg);
+    const loaded = await getWebsiteConfig(db, businessId);
+    expect(loaded.brand.siteTitle).toBe("Green Fork Custom");
+    expect(loaded.customPages.some((p) => p.slug === "nutrition")).toBe(true);
+
+    const bundle = await getPublicWebsiteBundle(db);
+    expect(bundle).not.toBeNull();
+    expect(bundle!.config.brand.siteTitle).toBe("Green Fork Custom");
+  });
+
+  it("manages meal pass plans, public reservation, activation, and punch redemption", async () => {
+    const db = await freshDb();
+    const { businessId, owner } = await setupBusiness(db);
+
+    const plan = await saveMealPassPlan(db, owner, {
+      name: "5-Meal Protein Pass",
+      mealsCount: 5,
+      pricePaise: 99900,
+      savingsText: "Save ₹150",
+      isActive: true,
+      sortOrder: 0,
+    });
+
+    const reserved = await requestPublicMealPass(db, businessId, "127.0.0.1", {
+      planId: plan.id,
+      customerName: "Rohan",
+      customerPhone: "9876543210",
+    });
+    expect(reserved.pass.status).toBe("pending_payment");
+    expect(reserved.pass.remainingMeals).toBe(5);
+
+    const activated = await activateMealPass(db, owner, reserved.pass.id);
+    expect(activated.status).toBe("active");
+
+    const afterPunch = await redeemMealPassPunch(db, owner, reserved.pass.id);
+    expect(afterPunch.remainingMeals).toBe(4);
+  });
+
+  it("places a website order with referral bonus and looks up customer portal", async () => {
+    const db = await freshDb();
+    const { businessId, owner } = await setupBusiness(db);
+    const { variant } = await menuFixture(db, owner);
+
+    const referrerId = await upsertCustomerByPhone(db, businessId, {
+      phone: "9111111111",
+      name: "Referrer",
+      marketingConsent: true,
+      consentSource: "pos",
+    });
+    const portalBefore = await lookupCustomerPortalByPhone(db, businessId, "9111111111");
+    expect(portalBefore?.referralCode).toBeTruthy();
+    expect(referrerId).toBeTruthy();
+
+    const order = await placeWebsiteOrder(db, {
+      businessId,
+      ip: "127.0.0.1",
+      order: {
+        idempotencyKey: "web-order-test-12345",
+        items: [{ variantId: variant.id, quantity: 1, modifierOptionIds: [] }],
+        customerName: "New Friend",
+        customerPhone: "9222222222",
+        marketingConsent: true,
+        referralCode: portalBefore!.referralCode!,
+      },
+    });
+    expect(order.orderNumber).toBeTruthy();
+
+    const referrerAfter = await lookupCustomerPortalByPhone(db, businessId, "9111111111");
+    const refereeAfter = await lookupCustomerPortalByPhone(db, businessId, "9222222222");
+    expect(referrerAfter!.pointsBalance).toBe(50);
+    expect(refereeAfter!.pointsBalance).toBe(50);
+    expect(refereeAfter!.punchProgress).toBe(1);
+  });
+});
