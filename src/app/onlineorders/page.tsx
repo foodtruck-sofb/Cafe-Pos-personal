@@ -3,6 +3,7 @@ import { db } from "@/server/db/client";
 import { hasAnyUser } from "@/server/services/setup";
 import { getPublicWebsiteBundle } from "@/server/services/website";
 import { SiteShell } from "@/components/site/site-shell";
+import { buildSearchCatalog } from "@/lib/website-search";
 import { OfflineScreen } from "@/components/site/offline-screen";
 import { HomeStorefront } from "@/components/site/home-storefront";
 import { TasteHouseStorefront } from "@/components/site/tastehouse-storefront";
@@ -29,7 +30,10 @@ export default async function OnlineOrdersHome() {
   };
 
   return (
-    <SiteShell config={bundle.config}>
+    <SiteShell
+      config={bundle.config}
+      searchCatalog={buildSearchCatalog(bundle.menu, bundle.settings.currency, bundle.settings.locale)}
+    >
       {bundle.config.brand.layoutTemplate === "tastehouse" ? (
         <TasteHouseStorefront
           config={bundle.config}

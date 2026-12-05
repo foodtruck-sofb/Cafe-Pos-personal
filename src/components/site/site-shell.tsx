@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  ArrowRight,
   Award,
   Bell,
   Camera,
@@ -17,25 +18,87 @@ import {
   Phone,
   Search,
   ShoppingBag,
+  Sparkles,
   Tag,
   UserRound,
   UtensilsCrossed,
   X,
 } from "lucide-react";
 import { isDarkHex, type WebsiteConfig } from "@/lib/website-config";
+import { formatMoney } from "@/lib/money";
 import { cn } from "@/lib/cn";
+
+export type SiteSearchItem = {
+  id: string;
+  name: string;
+  categoryId: string;
+  categoryName: string;
+  pricePaise: number;
+  proteinGrams?: number | null;
+  imageUrl?: string | null;
+  keywords: string;
+};
+
+export type SiteSearchCatalog = {
+  items: SiteSearchItem[];
+  categories: { id: string; name: string }[];
+  currency: string;
+  locale: string;
+};
 
 export function SiteShell({
   config,
+  searchCatalog,
   children,
 }: {
   config: WebsiteConfig;
+  searchCatalog?: SiteSearchCatalog;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [headerSearch, setHeaderSearch] = useState("");
+  const [searchFocused, setSearchFocused] = useState(false);
+  const [activeIdx, setActiveIdx] = useState(-1);
+  const searchBoxRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const onDocClick = (e: MouseEvent) => {
+      if (searchBoxRef.current && !searchBoxRef.current.contains(e.target as Node)) {
+        setSearchFocused(false);
+      }
+    };
+    document.addEventListener("mousedown", onDocClick);
+    return () => document.removeEventListener("mousedown", onDocClick);
+  }, []);
+
+  const searchResults = useMemo(() => {
+    if (!searchCatalog) return { categories: [], items: [] };
+    const q = headerSearch.trim().toLowerCase();
+    if (!q) {
+      return {
+        categories: searchCatalog.categories.slice(0, 5),
+        items: searchCatalog.items.slice(0, 4),
+      };
+    }
+    const tokens = q.split(/\s+/).filter(Boolean);
+    const matchedCats = searchCatalog.categories
+      .filter((c) => tokens.every((t) => c.name.toLowerCase().includes(t)))
+      .slice(0, 3);
+    const matchedItems = searchCatalog.items
+      .map((item) => {
+        const hay = `${item.name} ${item.categoryName} ${item.keywords}`.toLowerCase();
+        if (!tokens.every((t) => hay.includes(t))) return null;
+        const starts = item.name.toLowerCase().startsWith(q) ? 2 : item.name.toLowerCase().includes(q) ? 1 : 0;
+        return { item, score: starts };
+      })
+      .filter((x): x is { item: SiteSearchItem; score: number } => x !== null)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 6)
+      .map((x) => x.item);
+    return { categories: matchedCats, items: matchedItems };
+  }, [headerSearch, searchCatalog]);
 
   const isTasteHouse = config.brand.layoutTemplate === "tastehouse";
   const effectiveBg = isTasteHouse ? "#f9f8f6" : config.brand.backgroundColor;
@@ -107,30 +170,155 @@ export function SiteShell({
               </span>
             </Link>
 
-            {/* Centered Search Bar */}
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                router.push(headerSearch.trim() ? `/onlineorders/order?q=${encodeURIComponent(headerSearch.trim())}` : "/onlineorders/order");
-              }}
-              className="hidden flex-1 max-w-md items-center rounded-full border border-stone-200 bg-stone-50 p-1 pl-4 md:flex"
-            >
-              <Search className="size-4 text-stone-400 shrink-0" />
-              <input
-                value={headerSearch}
-                onChange={(e) => setHeaderSearch(e.target.value)}
-                placeholder={config.brand.searchPlaceholder}
-                className="h-8 flex-1 bg-transparent px-3 text-xs font-medium text-stone-800 placeholder:text-stone-400 focus:outline-none"
-              />
-              <button
-                type="submit"
-                aria-label="Search menu"
-                className="grid size-8 shrink-0 place-items-center rounded-full text-white transition hover:opacity-90"
-                style={{ backgroundColor: effectivePrimary }}
+            {/* Smart Autocomplete Search Bar */}
+            <div ref={searchBoxRef} className="relative hidden flex-1 max-w-md md:block">
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  setSearchFocused(false);
+                  if (activeIdx >= 0 && searchResults.items[activeIdx]) {
+                    const picked = searchResults.items[activeIdx];
+                    router.push(`/onlineorders/order?q=${encodeURIComponent(picked.name)}`);
+                    return;
+                  }
+                  router.push(
+                    headerSearch.trim()
+                      ? `/onlineorders/order?q=${encodeURIComponent(headerSearch.trim())}`
+                      : "/onlineorders/order",
+                  );
+                }}
+                className="flex items-center rounded-full border border-stone-200 bg-stone-50 p-1 pl-4 focus-within:border-orange-400 focus-within:bg-white focus-within:ring-2 focus-within:ring-orange-100"
               >
-                <Search className="size-3.5" />
-              </button>
-            </form>
+                <Search className="size-4 text-stone-400 shrink-0" />
+                <input
+                  value={headerSearch}
+                  onFocus={() => {
+                    setSearchFocused(true);
+                    setActiveIdx(-1);
+                  }}
+                  onChange={(e) => {
+                    setHeaderSearch(e.target.value);
+                    setSearchFocused(true);
+                    setActiveIdx(-1);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape") setSearchFocused(false);
+                    else if (e.key === "ArrowDown") {
+                      e.preventDefault();
+                      setActiveIdx((i) => Math.min(searchResults.items.length - 1, i + 1));
+                    } else if (e.key === "ArrowUp") {
+                      e.preventDefault();
+                      setActiveIdx((i) => Math.max(-1, i - 1));
+                    }
+                  }}
+                  placeholder={config.brand.searchPlaceholder}
+                  className="h-8 flex-1 bg-transparent px-3 text-xs font-medium text-stone-800 placeholder:text-stone-400 focus:outline-none"
+                />
+                {headerSearch ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setHeaderSearch("");
+                      setActiveIdx(-1);
+                    }}
+                    aria-label="Clear search"
+                    className="mr-1 rounded-full p-1 text-stone-400 hover:text-stone-700"
+                  >
+                    <X className="size-3.5" />
+                  </button>
+                ) : null}
+                <button
+                  type="submit"
+                  aria-label="Search menu"
+                  className="grid size-8 shrink-0 place-items-center rounded-full text-white transition hover:opacity-90"
+                  style={{ backgroundColor: effectivePrimary }}
+                >
+                  <Search className="size-3.5" />
+                </button>
+              </form>
+
+              {/* Smart Suggestions Dropdown */}
+              {searchFocused && searchCatalog ? (
+                <div className="absolute inset-x-0 top-12 z-50 overflow-hidden rounded-2xl border border-stone-200 bg-white p-2 shadow-xl">
+                  {searchResults.categories.length > 0 ? (
+                    <div className="mb-2 border-b border-stone-100 px-2 pb-2">
+                      <p className="mb-1.5 text-[10px] font-extrabold uppercase tracking-wider text-stone-400">
+                        {headerSearch.trim() ? "Matching Categories" : "Popular Categories"}
+                      </p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {searchResults.categories.map((cat) => (
+                          <button
+                            key={cat.id}
+                            type="button"
+                            onClick={() => {
+                              setSearchFocused(false);
+                              router.push(`/onlineorders/order?category=${cat.id}`);
+                            }}
+                            className="inline-flex items-center gap-1 rounded-full border border-stone-200 bg-stone-50 px-2.5 py-1 text-[11px] font-bold text-stone-700 hover:border-orange-300 hover:bg-orange-50"
+                          >
+                            <Sparkles className="size-3 text-orange-500" />
+                            <span>{cat.name}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ) : null}
+
+                  {searchResults.items.length > 0 ? (
+                    <div className="space-y-0.5">
+                      <p className="px-2 py-1 text-[10px] font-extrabold uppercase tracking-wider text-stone-400">
+                        {headerSearch.trim() ? "Matching Dishes" : "Quick Picks"}
+                      </p>
+                      {searchResults.items.map((item, idx) => (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => {
+                            setSearchFocused(false);
+                            setHeaderSearch(item.name);
+                            router.push(`/onlineorders/order?q=${encodeURIComponent(item.name)}`);
+                          }}
+                          className={cn(
+                            "flex w-full items-center justify-between gap-3 rounded-xl px-2.5 py-2 text-left transition",
+                            activeIdx === idx ? "bg-orange-50" : "hover:bg-stone-50",
+                          )}
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            {item.imageUrl ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img src={item.imageUrl} alt={item.name} className="size-9 shrink-0 rounded-lg object-cover" />
+                            ) : (
+                              <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-orange-50 text-orange-500">
+                                <UtensilsCrossed className="size-4" />
+                              </span>
+                            )}
+                            <div className="min-w-0">
+                              <p className="truncate text-xs font-bold text-stone-900">{item.name}</p>
+                              <p className="truncate text-[10px] text-stone-500">
+                                {item.categoryName}
+                                {item.proteinGrams ? ` · ${item.proteinGrams}g protein` : ""}
+                              </p>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0">
+                            {item.pricePaise > 0 ? (
+                              <span className="text-xs font-extrabold text-stone-900">
+                                {formatMoney(item.pricePaise, searchCatalog.currency, searchCatalog.locale)}
+                              </span>
+                            ) : null}
+                            <ArrowRight className="size-3.5 text-stone-400" />
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="px-3 py-4 text-center text-xs text-stone-500">
+                      No dishes match &ldquo;{headerSearch}&rdquo;. Try another keyword!
+                    </div>
+                  )}
+                </div>
+              ) : null}
+            </div>
 
             {/* Right Utility Icons */}
             <div className="flex items-center gap-3 shrink-0">

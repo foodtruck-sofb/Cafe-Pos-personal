@@ -4,6 +4,7 @@ import { db } from "@/server/db/client";
 import { hasAnyUser } from "@/server/services/setup";
 import { getPublicWebsiteBundle } from "@/server/services/website";
 import { SiteShell } from "@/components/site/site-shell";
+import { buildSearchCatalog } from "@/lib/website-search";
 import { OfflineScreen } from "@/components/site/offline-screen";
 import { WebOrderClient } from "./web-order-client";
 
@@ -35,7 +36,10 @@ export default async function OrderPage({
   }
 
   return (
-    <SiteShell config={bundle.config}>
+    <SiteShell
+      config={bundle.config}
+      searchCatalog={buildSearchCatalog(bundle.menu, bundle.settings.currency, bundle.settings.locale)}
+    >
       <div className="px-4 py-6 text-center" style={{ borderBottom: "1px solid var(--site-border)" }}>
         <h1 className="font-display text-2xl font-extrabold sm:text-3xl">{bundle.config.pages.order.title}</h1>
         {bundle.config.pages.order.subtitle ? (
