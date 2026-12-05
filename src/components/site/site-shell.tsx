@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Camera, MapPin, Menu, MessageCircle, Phone, ShoppingBag, Utensils, X } from "lucide-react";
+import { Award, Camera, Home, MapPin, Menu, MessageCircle, Phone, ShoppingBag, Tag, Utensils, UtensilsCrossed, X } from "lucide-react";
 import type { WebsiteConfig } from "@/lib/website-config";
 import { cn } from "@/lib/cn";
 
@@ -141,7 +141,38 @@ export function SiteShell({
       </header>
 
       {/* Main Content */}
-      <main className="flex-1">{children}</main>
+      <main className="flex-1 pb-20 md:pb-0">{children}</main>
+
+      {/* Mobile Bottom Navigation Bar (App-style) */}
+      <nav
+        aria-label="Bottom navigation"
+        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-line bg-surface/95 px-2 py-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom,0px))] shadow-lg backdrop-blur-md md:hidden"
+      >
+        {[
+          { href: "/onlineorders", label: "Home", icon: Home },
+          { href: "/onlineorders/order", label: "Menu", icon: UtensilsCrossed },
+          { href: "/onlineorders/offers", label: "Offers", icon: Tag },
+          { href: "/onlineorders/find-us", label: "Find Us", icon: MapPin },
+          { href: "/onlineorders/rewards", label: "Rewards", icon: Award },
+        ].map((item) => {
+          const Icon = item.icon;
+          const active = pathname === item.href;
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={cn(
+                "flex flex-col items-center justify-center gap-0.5 rounded-xl py-1 text-[10px] font-bold transition",
+                active ? "text-brand-800" : "text-muted",
+              )}
+              style={active ? { color: config.brand.accentColor } : undefined}
+            >
+              <Icon className="size-4" />
+              <span>{item.label}</span>
+            </Link>
+          );
+        })}
+      </nav>
 
       {/* Footer */}
       <footer className="border-t border-line bg-brand-950 text-brand-100">

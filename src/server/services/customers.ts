@@ -16,17 +16,26 @@ export function normalizePhone(phone: string): string {
 export async function upsertCustomerByPhone(
   tx: DbOrTx,
   businessId: string,
-  c: { phone: string; name?: string; marketingConsent: boolean; consentSource: string },
+  c: { phone: string; name?: string; email?: string; birthday?: string; marketingConsent: boolean; consentSource: string },
 ): Promise<string> {
   const phone = normalizePhone(c.phone);
   const [existing] = await tx
-    .select({ id: s.customers.id, name: s.customers.name, consent: s.customers.marketingConsent, anonymizedAt: s.customers.anonymizedAt })
+    .select({
+      id: s.customers.id,
+      name: s.customers.name,
+      email: s.customers.email,
+      birthday: s.customers.birthday,
+      consent: s.customers.marketingConsent,
+      anonymizedAt: s.customers.anonymizedAt,
+    })
     .from(s.customers)
     .where(and(eq(s.customers.businessId, businessId), eq(s.customers.phone, phone)))
     .limit(1);
   if (existing) {
     const patch: Partial<typeof s.customers.$inferInsert> = {};
     if (c.name && !existing.name) patch.name = c.name;
+    if (c.email && !existing.email) patch.email = c.email;
+    if (c.birthday && !existing.birthday) patch.birthday = c.birthday;
     if (c.marketingConsent && !existing.consent) Object.assign(patch, { marketingConsent: true, consentAt: new Date(), consentSource: c.consentSource, unsubscribedAt: null });
     if (Object.keys(patch).length) await tx.update(s.customers).set(patch).where(eq(s.customers.id, existing.id));
     return existing.id;
@@ -37,6 +46,8 @@ export async function upsertCustomerByPhone(
       businessId,
       phone,
       name: c.name ?? null,
+      email: c.email ?? null,
+      birthday: c.birthday ?? null,
       marketingConsent: c.marketingConsent,
       consentAt: c.marketingConsent ? new Date() : null,
       consentSource: c.marketingConsent ? c.consentSource : null,

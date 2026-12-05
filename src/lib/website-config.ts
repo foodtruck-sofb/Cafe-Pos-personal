@@ -142,6 +142,10 @@ export const WebsiteConfigSchema = z.object({
     accentColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).default("#d97706"),
     footerTagline: z.string().trim().max(240).default(""),
     copyrightText: z.string().trim().max(120).default(""),
+    greetingText: z.string().trim().max(80).default("Hey, Food Lover! 👋"),
+    searchPlaceholder: z.string().trim().max(80).default("Search bowls, chicken, fries, drinks..."),
+    popularTitle: z.string().trim().max(60).default("Popular Picks"),
+    bestSellingTitle: z.string().trim().max(60).default("Best Selling"),
   }),
   announcementBar: z.object({
     enabled: z.boolean().default(true),
@@ -245,6 +249,10 @@ export function defaultWebsiteConfig(businessName = "Green Fork Kitchen"): Websi
       accentColor: "#d97706",
       footerTagline: "Macro-counted healthy meals & crowd-favorite comfort food, cooked fresh to order.",
       copyrightText: `© ${new Date().getFullYear()} ${businessName}. All rights reserved.`,
+      greetingText: "Hey, Food Lover! 👋",
+      searchPlaceholder: "Search bowls, chicken, fries, drinks...",
+      popularTitle: "Popular Picks",
+      bestSellingTitle: "Best Selling",
     },
     announcementBar: {
       enabled: true,

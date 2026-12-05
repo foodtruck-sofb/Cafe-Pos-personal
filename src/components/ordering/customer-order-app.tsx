@@ -25,6 +25,8 @@ export type PlaceOrderInput = {
   items: { variantId: string; quantity: number; modifierOptionIds: string[]; notes?: string }[];
   customerName: string;
   customerPhone?: string;
+  customerEmail?: string;
+  customerBirthday?: string;
   marketingConsent: boolean;
   notes?: string;
   couponCode?: string;
@@ -81,6 +83,10 @@ export function CustomerOrderApp({
   comboUpsellSubtitle = "Add a chilled drink or side in 1 tap.",
   initialReferralCode = "",
   initialCart,
+  initialCategoryId,
+  collectFullCustomerDetails = false,
+  razorpayEnabled = false,
+  onRazorpayPay,
 }: {
   mode: Mode;
   menu: ChannelMenu;
@@ -104,16 +110,29 @@ export function CustomerOrderApp({
   comboUpsellSubtitle?: string;
   initialReferralCode?: string;
   initialCart?: CartLine[];
+  initialCategoryId?: string;
+  collectFullCustomerDetails?: boolean;
+  razorpayEnabled?: boolean;
+  onRazorpayPay?: (publicToken: string) => Promise<void>;
 }) {
   const [step, setStep] = useState<Step>(mode === "kiosk" ? "welcome" : "menu");
   const [cart, setCart] = useState<CartLine[]>(initialCart ?? []);
   // Keys currently playing the exit animation before unmount.
   const [removingKeys, setRemovingKeys] = useState<Set<string>>(new Set());
-  const [categoryId, setCategoryId] = useState(menu.categories[0]?.id ?? "");
+  const [categoryId, setCategoryId] = useState(
+    initialCategoryId && menu.categories.some((c) => c.id === initialCategoryId)
+      ? initialCategoryId
+      : menu.categories[0]?.id ?? "",
+  );
   const [selected, setSelected] = useState<MenuProduct | null>(null);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
-  const [consent, setConsent] = useState(false);
+  const [email, setEmail] = useState("");
+  const [birthday, setBirthday] = useState("");
+  const [paymentChoice, setPaymentChoice] = useState<"online" | "counter">(
+    razorpayEnabled || directUpi ? "online" : "counter",
+  );
+  const [consent, setConsent] = useState(collectFullCustomerDetails);
   const [notes, setNotes] = useState("");
   const [couponInput, setCouponInput] = useState("");
   const [appliedCoupon, setAppliedCoupon] = useState<{ code: string; name: string; discountPaise: number } | null>(null);
@@ -147,7 +166,9 @@ export function CustomerOrderApp({
     setRemovingKeys(new Set());
     setName("");
     setPhone("");
-    setConsent(false);
+    setEmail("");
+    setBirthday("");
+    setConsent(collectFullCustomerDetails);
     setNotes("");
     setCouponInput("");
     setAppliedCoupon(null);
@@ -276,6 +297,9 @@ export function CustomerOrderApp({
 
   const submit = async () => {
     if (!name.trim()) return setError("Please enter a name so we can call you when it's ready.");
+    if (collectFullCustomerDetails && phone.trim().replace(/[^\d]/g, "").length < 7) {
+      return setError("Please enter your mobile number so we can save your order & loyalty points.");
+    }
     setSubmitting(true);
     setError(null);
     try {
@@ -284,6 +308,8 @@ export function CustomerOrderApp({
         items: cart.map((l) => ({ variantId: l.variantId, quantity: l.quantity, modifierOptionIds: l.modifierOptionIds, notes: l.notes })),
         customerName: name.trim(),
         customerPhone: phone.trim() || undefined,
+        customerEmail: email.trim() || undefined,
+        customerBirthday: birthday.trim() || undefined,
         marketingConsent: consent,
         notes: notes.trim() || undefined,
         couponCode: appliedCoupon?.code || undefined,
@@ -291,6 +317,9 @@ export function CustomerOrderApp({
         referralCode: referralCode.trim() || undefined,
       });
       if (res.ok) {
+        if (paymentChoice === "online" && razorpayEnabled && onRazorpayPay && res.data.totalPaise > 0) {
+          await onRazorpayPay(res.data.publicToken);
+        }
         setResult({ orderNumber: res.data.orderNumber, totalPaise: res.data.totalPaise, status: res.data.status, token: res.data.publicToken });
         setConfetti(true);
         setStep("done");
@@ -768,7 +797,9 @@ export function CustomerOrderApp({
             {mode === "qr" ? (
               <>
                 <label className="block">
-                  <span className="mb-1.5 block text-sm font-bold text-ink">Mobile Number (optional)</span>
+                  <span className="mb-1.5 block text-sm font-bold text-ink">
+                    Mobile Number {collectFullCustomerDetails ? "*" : "(optional)"}
+                  </span>
                   <input
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
@@ -777,9 +808,37 @@ export function CustomerOrderApp({
                     placeholder="e.g. 9876543210"
                     className="h-12 w-full rounded-xl border border-line bg-white px-4 font-medium transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
                   />
-                  <span className="mt-1 block text-xs text-muted">Receive an SMS when your order is ready.</span>
+                  <span className="mt-1 block text-xs text-muted">
+                    Used to track your order, earn loyalty points, and manage your punch card.
+                  </span>
                 </label>
-                {phone.trim() ? (
+
+                {collectFullCustomerDetails ? (
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <label className="block">
+                      <span className="mb-1.5 block text-xs font-bold text-ink">Email Address (optional)</span>
+                      <input
+                        type="email"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        autoComplete="email"
+                        placeholder="you@example.com"
+                        className="h-11 w-full rounded-xl border border-line bg-white px-3.5 text-sm font-medium transition focus:border-brand-500 focus:outline-none"
+                      />
+                    </label>
+                    <label className="block">
+                      <span className="mb-1.5 block text-xs font-bold text-ink">Birthday (for birthday treats)</span>
+                      <input
+                        type="date"
+                        value={birthday}
+                        onChange={(e) => setBirthday(e.target.value)}
+                        className="h-11 w-full rounded-xl border border-line bg-white px-3.5 text-sm font-medium transition focus:border-brand-500 focus:outline-none"
+                      />
+                    </label>
+                  </div>
+                ) : null}
+
+                {(phone.trim() || collectFullCustomerDetails) ? (
                   <label className="flex items-start gap-2.5 text-xs text-muted">
                     <input
                       type="checkbox"
@@ -787,10 +846,46 @@ export function CustomerOrderApp({
                       onChange={(e) => setConsent(e.target.checked)}
                       className="mt-0.5 size-4 accent-brand-700"
                     />
-                    <span>Keep me informed of truck updates & loyalty rewards.</span>
+                    <span>Keep me informed of truck updates, special offers &amp; loyalty rewards.</span>
                   </label>
                 ) : null}
               </>
+            ) : null}
+
+            {mode === "qr" && (razorpayEnabled || directUpi) ? (
+              <div className="border-t border-line/70 pt-3">
+                <p className="mb-2 text-xs font-bold uppercase tracking-wider text-muted">Payment Method</p>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <button
+                    type="button"
+                    onClick={() => setPaymentChoice("online")}
+                    className={cn(
+                      "rounded-xl border p-3 text-left text-xs transition",
+                      paymentChoice === "online"
+                        ? "border-brand-700 bg-brand-50 font-bold text-brand-950"
+                        : "border-line bg-white text-ink",
+                    )}
+                  >
+                    <p className="font-bold">Pay Online Now</p>
+                    <p className="mt-0.5 text-[11px] text-muted">
+                      {razorpayEnabled ? "UPI, Cards, NetBanking (Razorpay)" : "Instant UPI QR / GPay / PhonePe"}
+                    </p>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPaymentChoice("counter")}
+                    className={cn(
+                      "rounded-xl border p-3 text-left text-xs transition",
+                      paymentChoice === "counter"
+                        ? "border-brand-700 bg-brand-50 font-bold text-brand-950"
+                        : "border-line bg-white text-ink",
+                    )}
+                  >
+                    <p className="font-bold">Pay at Pickup</p>
+                    <p className="mt-0.5 text-[11px] text-muted">Cash or UPI at the counter</p>
+                  </button>
+                </div>
+              </div>
             ) : null}
 
             <label className="block">
@@ -841,7 +936,15 @@ export function CustomerOrderApp({
                   <span className="flex items-center gap-2"><Spinner /> Sending to Kitchen…</span>
                 ) : (
                   <>
-                    <span>{payAtCounterOnly ? "Confirm & Pay at Counter" : "Place Order"}</span>
+                    <span>
+                      {paymentChoice === "online" && razorpayEnabled
+                        ? "Place Order & Pay Online"
+                        : paymentChoice === "online" && directUpi
+                          ? "Place Order & Pay via UPI"
+                          : payAtCounterOnly
+                            ? "Confirm & Pay at Counter"
+                            : "Place Order"}
+                    </span>
                     <span className="tabular text-brand-100">· {fmt(totals.totalPaise)}</span>
                   </>
                 )}

@@ -438,3 +438,35 @@ export async function getDirectUpiConfig(db: Db, businessId: string): Promise<Di
   return null;
 }
 
+export type RazorpayConfig = {
+  keyId: string;
+  keySecret: string;
+  webhookSecret?: string;
+};
+
+/** Retrieves configured Razorpay API credentials for online checkout, or null if not connected. */
+export async function getRazorpayConfig(db: Db, businessId: string): Promise<RazorpayConfig | null> {
+  const [conn] = await db
+    .select({
+      encryptedCredentials: s.providerConnections.encryptedCredentials,
+      status: s.providerConnections.status,
+    })
+    .from(s.providerConnections)
+    .where(and(eq(s.providerConnections.businessId, businessId), eq(s.providerConnections.provider, "razorpay")));
+
+  if (!conn || !conn.encryptedCredentials || conn.status === "disconnected") return null;
+  try {
+    const creds = JSON.parse(decryptSecret(conn.encryptedCredentials));
+    if (creds.keyId && creds.keySecret) {
+      return {
+        keyId: String(creds.keyId).trim(),
+        keySecret: String(creds.keySecret).trim(),
+        webhookSecret: creds.webhookSecret ? String(creds.webhookSecret).trim() : undefined,
+      };
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+

@@ -360,6 +360,40 @@ export function WebsiteStudioClient({
                   className="mt-1 h-10 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
                 />
               </label>
+              <div className="grid gap-3 sm:grid-cols-2 border-t border-line pt-3">
+                <label className="block text-xs font-bold text-ink">
+                  Storefront Greeting
+                  <input
+                    value={config.brand.greetingText}
+                    onChange={(e) => setConfig({ ...config, brand: { ...config.brand, greetingText: e.target.value } })}
+                    className="mt-1 h-10 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
+                  />
+                </label>
+                <label className="block text-xs font-bold text-ink">
+                  Search Bar Placeholder
+                  <input
+                    value={config.brand.searchPlaceholder}
+                    onChange={(e) => setConfig({ ...config, brand: { ...config.brand, searchPlaceholder: e.target.value } })}
+                    className="mt-1 h-10 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
+                  />
+                </label>
+                <label className="block text-xs font-bold text-ink">
+                  Popular Grid Heading
+                  <input
+                    value={config.brand.popularTitle}
+                    onChange={(e) => setConfig({ ...config, brand: { ...config.brand, popularTitle: e.target.value } })}
+                    className="mt-1 h-10 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
+                  />
+                </label>
+                <label className="block text-xs font-bold text-ink">
+                  Best Selling Heading
+                  <input
+                    value={config.brand.bestSellingTitle}
+                    onChange={(e) => setConfig({ ...config, brand: { ...config.brand, bestSellingTitle: e.target.value } })}
+                    className="mt-1 h-10 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
+                  />
+                </label>
+              </div>
             </CardBody>
           </Card>
 

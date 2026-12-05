@@ -94,6 +94,8 @@ describe("Customer Website CMS, Meal Passes & Growth", () => {
         items: [{ variantId: variant.id, quantity: 1, modifierOptionIds: [] }],
         customerName: "New Friend",
         customerPhone: "9222222222",
+        customerEmail: "friend@example.test",
+        customerBirthday: "1998-05-14",
         marketingConsent: true,
         referralCode: portalBefore!.referralCode!,
       },

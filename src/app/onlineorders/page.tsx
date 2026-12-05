@@ -4,6 +4,7 @@ import { hasAnyUser } from "@/server/services/setup";
 import { getPublicWebsiteBundle } from "@/server/services/website";
 import { SiteShell } from "@/components/site/site-shell";
 import { OfflineScreen } from "@/components/site/offline-screen";
+import { HomeStorefront } from "@/components/site/home-storefront";
 import { WebsiteSectionRenderer } from "@/components/site/section-renderer";
 
 export const dynamic = "force-dynamic";
@@ -28,9 +29,18 @@ export default async function OnlineOrdersHome() {
 
   return (
     <SiteShell config={bundle.config}>
-      {bundle.config.homeSections.map((sec) => (
-        <WebsiteSectionRenderer key={sec.id} section={sec} ctx={ctx} />
-      ))}
+      <HomeStorefront
+        config={bundle.config}
+        menu={bundle.menu}
+        currency={bundle.settings.currency}
+        locale={bundle.settings.locale}
+        coupons={bundle.coupons}
+      />
+      {bundle.config.homeSections
+        .filter((sec) => sec.type !== "hero")
+        .map((sec) => (
+          <WebsiteSectionRenderer key={sec.id} section={sec} ctx={ctx} />
+        ))}
     </SiteShell>
   );
 }

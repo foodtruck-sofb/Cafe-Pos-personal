@@ -38,6 +38,8 @@ export const CreateOrderInput = z.object({
       id: z.uuid().optional(),
       name: z.string().trim().max(80).optional(),
       phone: z.string().trim().regex(/^\+?[0-9 ]{7,16}$/, "Enter a valid phone number").optional(),
+      email: z.string().trim().email().max(120).optional(),
+      birthday: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
       marketingConsent: z.boolean().optional(),
     })
     .optional(),
@@ -184,6 +186,8 @@ export async function createOrder(db: Db, actor: Actor, rawInput: CreateOrderInp
         customerId = await upsertCustomerByPhone(tx, businessId, {
           phone: input.customer.phone,
           name: input.customer.name,
+          email: input.customer.email,
+          birthday: input.customer.birthday,
           marketingConsent: input.customer.marketingConsent ?? false,
           consentSource: ctx.source,
         });

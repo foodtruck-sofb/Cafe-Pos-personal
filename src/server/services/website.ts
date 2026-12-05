@@ -9,7 +9,10 @@ import { enforceRateLimit } from "../rate-limit";
 import { mergeWebsiteConfig, WebsiteConfigSchema, type WebsiteConfig } from "@/lib/website-config";
 import { getChannelByCode, getSettings } from "./business";
 import { loadChannelMenu } from "./menu";
-import { getDirectUpiConfig } from "./integrations/service";
+import { getDirectUpiConfig, getRazorpayConfig } from "./integrations/service";
+import { razorpayCreateOrder, verifyCheckoutSignature } from "./integrations/razorpay";
+import { refreshPaymentStatus } from "./payments";
+import { transitionOrder } from "./orders/lifecycle";
 import { evaluateCoupon } from "./promotions";
 import { normalizePhone, upsertCustomerByPhone } from "./customers";
 import { createOrder, OrderItemInput } from "./orders/create";
@@ -261,9 +264,10 @@ export async function getPublicWebsiteBundle(db: Db) {
     qrChannel = fallback ?? null;
   }
 
-  const [menu, directUpi, activeLocations, upcomingEvents, activeCoupons, plans, recentFeedback] = await Promise.all([
+  const [menu, directUpi, razorpayCfg, activeLocations, upcomingEvents, activeCoupons, plans, recentFeedback] = await Promise.all([
     qrChannel ? loadChannelMenu(db, businessId, qrChannel.id) : Promise.resolve(null),
     getDirectUpiConfig(db, businessId),
+    getRazorpayConfig(db, businessId),
     db.select().from(s.locations).where(and(eq(s.locations.businessId, businessId), eq(s.locations.isActive, true))).orderBy(asc(s.locations.name)),
     db
       .select({
@@ -335,6 +339,7 @@ export async function getPublicWebsiteBundle(db: Db) {
     config,
     menu,
     directUpi,
+    razorpayEnabled: Boolean(razorpayCfg),
     locations: activeLocations,
     events: upcomingEvents,
     coupons: activeCoupons,
@@ -491,6 +496,18 @@ export const WebOrderInput = z.object({
     .regex(/^\+?[0-9 ]{7,16}$/, "Enter a valid phone number")
     .optional()
     .or(z.literal("").transform(() => undefined)),
+  customerEmail: z
+    .string()
+    .trim()
+    .email("Enter a valid email")
+    .max(120)
+    .optional()
+    .or(z.literal("").transform(() => undefined)),
+  customerBirthday: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Enter a valid birthday")
+    .optional()
+    .or(z.literal("").transform(() => undefined)),
   marketingConsent: z.boolean().default(false),
   notes: z.string().trim().max(200).optional(),
   couponCode: z.string().trim().max(40).optional(),
@@ -517,7 +534,13 @@ export async function placeWebsiteOrder(
       idempotencyKey: `web:${o.idempotencyKey}`,
       channelId: channel.id,
       items: o.items,
-      customer: { name: o.customerName, phone: o.customerPhone, marketingConsent: o.marketingConsent },
+      customer: {
+        name: o.customerName,
+        phone: o.customerPhone,
+        email: o.customerEmail,
+        birthday: o.customerBirthday,
+        marketingConsent: o.marketingConsent,
+      },
       notes: o.notes,
       couponCode: o.couponCode || undefined,
       loyaltyPointsToRedeem: o.loyaltyPointsToRedeem,
@@ -566,4 +589,116 @@ export async function placeWebsiteOrder(
   }
 
   return created;
+}
+
+export async function createWebsiteRazorpayPaymentOrder(
+  db: Db,
+  businessId: string,
+  publicToken: string,
+) {
+  const creds = await getRazorpayConfig(db, businessId);
+  if (!creds) throw invalid("Online Razorpay checkout is not configured.");
+  const [order] = await db
+    .select()
+    .from(s.orders)
+    .where(and(eq(s.orders.businessId, businessId), eq(s.orders.publicToken, publicToken)))
+    .limit(1);
+  if (!order) throw notFound("Order");
+  const duePaise = order.totalPaise - order.paidPaise;
+  if (duePaise <= 0) throw invalid("This order is already paid.");
+
+  const settings = await getSettings(db, businessId);
+  const rzOrder = await razorpayCreateOrder(creds, {
+    amountPaise: duePaise,
+    currency: settings.currency,
+    receipt: order.orderNumber,
+    notes: { orderId: order.id, orderNumber: order.orderNumber },
+  });
+
+  await db.insert(s.payments).values({
+    businessId,
+    orderId: order.id,
+    method: "online",
+    provider: "razorpay",
+    providerOrderId: rzOrder.id,
+    amountPaise: duePaise,
+    currency: settings.currency,
+    status: "pending",
+    verification: "provider_api",
+    idempotencyKey: `razorpay-order:${rzOrder.id}`,
+  });
+
+  return {
+    keyId: creds.keyId,
+    razorpayOrderId: rzOrder.id,
+    amountPaise: duePaise,
+    currency: settings.currency,
+    orderNumber: order.orderNumber,
+    businessName: settings.displayName,
+    customerName: order.customerName ?? "Guest",
+    customerPhone: order.customerPhone ?? "",
+  };
+}
+
+export async function verifyWebsiteRazorpayPayment(
+  db: Db,
+  businessId: string,
+  input: {
+    publicToken: string;
+    razorpayOrderId: string;
+    razorpayPaymentId: string;
+    razorpaySignature: string;
+  },
+) {
+  const creds = await getRazorpayConfig(db, businessId);
+  if (!creds) throw invalid("Razorpay is not configured.");
+  const valid = verifyCheckoutSignature(
+    creds,
+    input.razorpayOrderId,
+    input.razorpayPaymentId,
+    input.razorpaySignature,
+  );
+  if (!valid) throw invalid("Payment signature verification failed.");
+
+  return db.transaction(async (tx) => {
+    const [order] = await tx
+      .select()
+      .from(s.orders)
+      .where(and(eq(s.orders.businessId, businessId), eq(s.orders.publicToken, input.publicToken)))
+      .for("update");
+    if (!order) throw notFound("Order");
+
+    const [already] = await tx
+      .select({ id: s.payments.id })
+      .from(s.payments)
+      .where(and(eq(s.payments.provider, "razorpay"), eq(s.payments.providerPaymentId, input.razorpayPaymentId)));
+    if (already) return { paid: true, status: order.status };
+
+    const [pending] = await tx
+      .select()
+      .from(s.payments)
+      .where(and(eq(s.payments.orderId, order.id), eq(s.payments.providerOrderId, input.razorpayOrderId), eq(s.payments.status, "pending")))
+      .limit(1);
+
+    if (pending) {
+      await tx
+        .update(s.payments)
+        .set({
+          status: "succeeded",
+          providerPaymentId: input.razorpayPaymentId,
+          reference: input.razorpayPaymentId,
+          verification: "provider_api",
+          succeededAt: new Date(),
+        })
+        .where(eq(s.payments.id, pending.id));
+    }
+
+    const st = await refreshPaymentStatus(tx, order.id);
+    if (order.status === "pending_payment" && st.status === "paid") {
+      await transitionOrder(tx, { kind: "provider", businessId, provider: "razorpay" }, order.id, "confirmed", {
+        reason: "Online payment verified via Razorpay Checkout",
+      });
+    }
+    return { paid: st.status === "paid", status: "confirmed" };
+  });
 }

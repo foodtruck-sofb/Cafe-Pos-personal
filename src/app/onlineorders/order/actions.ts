@@ -64,3 +64,35 @@ export async function lookupCustomerLoyaltyAction(phone: string): Promise<Custom
     return null;
   }
 }
+
+import {
+  createWebsiteRazorpayPaymentOrder,
+  verifyWebsiteRazorpayPayment,
+} from "@/server/services/website";
+
+export async function createRazorpayCheckoutAction(publicToken: string) {
+  try {
+    const businessId = await getPrimaryBusinessId(db);
+    if (!businessId) return { ok: false as const, error: "Store is not configured." };
+    const data = await createWebsiteRazorpayPaymentOrder(db, businessId, publicToken);
+    return { ok: true as const, data };
+  } catch (err) {
+    return toActionError(err);
+  }
+}
+
+export async function verifyRazorpayCheckoutAction(input: {
+  publicToken: string;
+  razorpayOrderId: string;
+  razorpayPaymentId: string;
+  razorpaySignature: string;
+}) {
+  try {
+    const businessId = await getPrimaryBusinessId(db);
+    if (!businessId) return { ok: false as const, error: "Store is not configured." };
+    const data = await verifyWebsiteRazorpayPayment(db, businessId, input);
+    return { ok: true as const, data };
+  } catch (err) {
+    return toActionError(err);
+  }
+}

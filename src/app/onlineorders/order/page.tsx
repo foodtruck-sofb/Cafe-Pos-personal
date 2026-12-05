@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 export default async function OrderPage({
   searchParams,
 }: {
-  searchParams: Promise<{ ref?: string }>;
+  searchParams: Promise<{ ref?: string; category?: string }>;
 }) {
   if (!(await hasAnyUser(db))) redirect("/setup");
   const bundle = await getPublicWebsiteBundle(db);
@@ -48,8 +48,10 @@ export default async function OrderPage({
         businessName={bundle.settings.displayName}
         sendsToKitchenBeforePayment={bundle.settings.qrSendToKitchenBeforePayment}
         directUpi={bundle.directUpi}
+        razorpayEnabled={bundle.razorpayEnabled}
         orderConfig={bundle.config.pages.order}
         initialReferralCode={sp.ref?.trim().toUpperCase() || ""}
+        initialCategoryId={sp.category || ""}
       />
     </SiteShell>
   );
