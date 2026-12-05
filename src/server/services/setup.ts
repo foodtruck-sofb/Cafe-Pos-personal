@@ -17,9 +17,14 @@ export type BootstrapInput = {
   gstPreset?: boolean;
 };
 
+let knownHasUsers = false;
+
 export async function hasAnyUser(db: DbOrTx): Promise<boolean> {
+  if (!process.env.VITEST && knownHasUsers) return true;
   const [row] = await db.select({ n: count() }).from(s.users);
-  return Number(row.n) > 0;
+  const exists = Number(row.n) > 0;
+  if (exists && !process.env.VITEST) knownHasUsers = true;
+  return exists;
 }
 
 export const DEFAULT_CHANNELS: (typeof s.salesChannels.$inferInsert & { businessId?: string })[] = [

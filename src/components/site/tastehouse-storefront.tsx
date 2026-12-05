@@ -111,7 +111,7 @@ export function TasteHouseStorefront({
     <div className="space-y-8">
       {/* 1. TasteHouse Hero Banner Slider */}
       {activeSlide ? (
-        <section className="relative overflow-hidden rounded-3xl border border-orange-200/70 bg-gradient-to-br from-[#fdf5ec] via-[#fcebd9] to-[#f8dec4] p-6 shadow-sm sm:p-10">
+        <section key={activeSlide.id} className="ft-hero-slide relative overflow-hidden rounded-3xl border border-orange-200/70 bg-gradient-to-br from-[#fdf5ec] via-[#fcebd9] to-[#f8dec4] p-6 shadow-sm sm:p-10">
           <div className="grid items-center gap-8 md:grid-cols-12">
             <div className="space-y-4 md:col-span-7">
               {activeSlide.eyebrow ? (
@@ -131,7 +131,7 @@ export function TasteHouseStorefront({
               <div className="flex flex-wrap items-center gap-3 pt-1">
                 <Link
                   href={activeSlide.ctaHref || activeSlide.bannerHref || "/onlineorders/order"}
-                  className="inline-flex items-center gap-2 rounded-full px-6 py-3 text-xs font-extrabold text-white shadow-md transition hover:opacity-95 sm:text-sm"
+                  className="ft-btn-spring inline-flex items-center gap-2 rounded-full px-6 py-3 text-xs font-extrabold text-white shadow-md hover:opacity-95 sm:text-sm"
                   style={{ backgroundColor: primary }}
                 >
                   <span>{activeSlide.ctaLabel || "Order Now"}</span>
@@ -181,7 +181,7 @@ export function TasteHouseStorefront({
               )}
 
               {featuredDish ? (
-                <div className="mt-3 flex items-center justify-between rounded-2xl border border-stone-200/80 bg-white/95 px-4 py-3 shadow-lg backdrop-blur-xs sm:absolute sm:-bottom-3 sm:left-4 sm:mt-0 sm:min-w-[210px]">
+                <div className="ft-hero-float mt-3 flex items-center justify-between rounded-2xl border border-stone-200/80 bg-white/95 px-4 py-3 shadow-lg backdrop-blur-xs sm:absolute sm:-bottom-3 sm:left-4 sm:mt-0 sm:min-w-[210px]">
                   <div>
                     <p className="text-xs font-extrabold text-stone-900">{featuredDish.displayName}</p>
                     <p className="text-[11px] text-stone-500">
@@ -238,11 +238,15 @@ export function TasteHouseStorefront({
           { icon: Clock, title: "Fast Pickup", sub: "Skip the line with QR & web" },
           { icon: ShieldCheck, title: "Secure Payment", sub: "UPI, Razorpay & counter pay" },
           { icon: Award, title: "Loyalty Rewards", sub: "Earn points on every order" },
-        ].map((perk) => {
+        ].map((perk, idx) => {
           const Icon = perk.icon;
           return (
-            <div key={perk.title} className="flex items-center gap-3 rounded-2xl border border-stone-200/80 bg-white p-4 shadow-2xs">
-              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-orange-50" style={{ color: primary }}>
+            <div
+              key={perk.title}
+              style={{ "--stagger-i": idx } as React.CSSProperties}
+              className="ft-stagger-in ft-card-lift group flex items-center gap-3 rounded-2xl border border-stone-200/80 bg-white p-4 shadow-2xs"
+            >
+              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-orange-50 transition-transform duration-200 group-hover:scale-110" style={{ color: primary }}>
                 <Icon className="size-5" />
               </span>
               <div>
@@ -272,10 +276,11 @@ export function TasteHouseStorefront({
                   key={cat.id}
                   type="button"
                   onClick={() => setActiveCatId(active ? "all" : cat.id)}
+                  style={{ "--stagger-i": idx } as React.CSSProperties}
                   className={cn(
-                    "flex flex-col items-center rounded-2xl border p-4 text-center transition hover:-translate-y-0.5 hover:shadow-sm",
+                    "ft-stagger-in ft-pill-spring flex flex-col items-center rounded-2xl border p-4 text-center hover:shadow-sm",
                     PASTEL_BG[idx % PASTEL_BG.length],
-                    active && "ring-2 ring-orange-500",
+                    active && "ring-2 ring-orange-500 scale-[1.02]",
                   )}
                 >
                   {firstImg ? (
@@ -319,7 +324,8 @@ export function TasteHouseStorefront({
               return (
                 <div
                   key={p.id}
-                  className="group flex flex-col justify-between rounded-2xl border border-stone-200/80 bg-white p-3 shadow-2xs transition hover:-translate-y-0.5 hover:shadow-md"
+                  style={{ "--stagger-i": idx } as React.CSSProperties}
+                  className="ft-stagger-in ft-card-lift group flex flex-col justify-between rounded-2xl border border-stone-200/80 bg-white p-3 shadow-2xs hover:shadow-md"
                 >
                   <div>
                     <div className="flex items-center justify-between">
@@ -331,8 +337,8 @@ export function TasteHouseStorefront({
                       >
                         {p.proteinGrams ? `${p.proteinGrams}g Protein` : idx === 0 ? "Bestseller" : "Popular"}
                       </span>
-                      <button type="button" onClick={() => toggleFav(p.id)} aria-label="Favorite" className="text-stone-400 hover:text-rose-500">
-                        <Heart className={cn("size-4", isFav && "fill-rose-500 text-rose-500")} />
+                      <button type="button" onClick={() => toggleFav(p.id)} aria-label="Favorite" className="ft-btn-spring text-stone-400 hover:text-rose-500">
+                        <Heart className={cn("size-4 transition-colors", isFav && "ft-heart-pop fill-rose-500 text-rose-500")} />
                       </button>
                     </div>
 
@@ -365,7 +371,7 @@ export function TasteHouseStorefront({
                     <Link
                       href={`/onlineorders/order?category=${p.categoryIdResolved}`}
                       aria-label={`Order ${p.displayName}`}
-                      className="grid size-7 place-items-center rounded-lg text-white shadow-xs transition hover:opacity-90"
+                      className="ft-btn-spring grid size-7 place-items-center rounded-lg text-white shadow-xs hover:opacity-90"
                       style={{ backgroundColor: primary }}
                     >
                       <Plus className="size-4" />

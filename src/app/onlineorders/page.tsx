@@ -1,21 +1,15 @@
 import { redirect } from "next/navigation";
 import { db } from "@/server/db/client";
-import { hasAnyUser } from "@/server/services/setup";
 import { getPublicWebsiteBundle } from "@/server/services/website";
-import { SiteShell } from "@/components/site/site-shell";
-import { buildSearchCatalog } from "@/lib/website-search";
-import { OfflineScreen } from "@/components/site/offline-screen";
 import { HomeStorefront } from "@/components/site/home-storefront";
 import { TasteHouseStorefront } from "@/components/site/tastehouse-storefront";
 import { WebsiteSectionRenderer } from "@/components/site/section-renderer";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
 
 export default async function OnlineOrdersHome() {
-  if (!(await hasAnyUser(db))) redirect("/setup");
   const bundle = await getPublicWebsiteBundle(db);
   if (!bundle) redirect("/setup");
-  if (!bundle.config.offlineMode.isLive) return <OfflineScreen config={bundle.config} />;
 
   const ctx = {
     config: bundle.config,
@@ -30,10 +24,7 @@ export default async function OnlineOrdersHome() {
   };
 
   return (
-    <SiteShell
-      config={bundle.config}
-      searchCatalog={buildSearchCatalog(bundle.menu, bundle.settings.currency, bundle.settings.locale)}
-    >
+    <>
       {bundle.config.brand.layoutTemplate === "tastehouse" ? (
         <TasteHouseStorefront
           config={bundle.config}
@@ -57,6 +48,6 @@ export default async function OnlineOrdersHome() {
         .map((sec) => (
           <WebsiteSectionRenderer key={sec.id} section={sec} ctx={ctx} />
         ))}
-    </SiteShell>
+    </>
   );
 }

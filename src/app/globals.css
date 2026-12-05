@@ -719,3 +719,130 @@ dialog::backdrop {
   background: #d9f99d;
   color: #151515;
 }
+
+/* ==========================================================================
+   Storefront Animations & Competitor-Inspired Micro-Interactions (GPU-only)
+   ========================================================================== */
+@keyframes ft-page-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+.ft-page-enter {
+  animation: ft-page-enter 220ms var(--ft-ease) both;
+}
+
+@keyframes ft-nav-shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(250%);
+  }
+}
+.ft-nav-shimmer {
+  animation: ft-nav-shimmer 1s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes ft-hero-slide {
+  from {
+    opacity: 0;
+    transform: scale(1.015);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+.ft-hero-slide {
+  animation: ft-hero-slide 420ms var(--ft-ease) both;
+}
+
+@keyframes ft-hero-float {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -5px, 0);
+  }
+}
+.ft-hero-float {
+  animation: ft-hero-float 3.8s ease-in-out infinite;
+}
+
+@keyframes ft-stagger-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+.ft-stagger-in {
+  animation: ft-stagger-in 340ms var(--ft-ease) both;
+  animation-delay: min(calc(var(--stagger-i, 0) * 40ms), 360ms);
+}
+
+@keyframes ft-heart-pop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.32); }
+  75% { transform: scale(0.92); }
+  100% { transform: scale(1); }
+}
+.ft-heart-pop {
+  animation: ft-heart-pop 320ms var(--ft-spring);
+}
+
+.ft-card-lift {
+  transition: transform 200ms var(--ft-ease), box-shadow 200ms var(--ft-ease), border-color 200ms ease;
+  will-change: transform;
+}
+.ft-card-lift:hover {
+  transform: translate3d(0, -4px, 0);
+}
+.ft-card-lift:active {
+  transform: translate3d(0, -1px, 0) scale(0.985);
+}
+
+.ft-pill-spring {
+  transition: transform 160ms var(--ft-spring), box-shadow 180ms ease, background-color 180ms ease;
+}
+.ft-pill-spring:hover {
+  transform: translate3d(0, -2px, 0);
+}
+.ft-pill-spring:active {
+  transform: scale(0.95);
+}
+
+.ft-btn-spring {
+  transition: transform 160ms var(--ft-spring), opacity 150ms ease, box-shadow 180ms ease;
+}
+.ft-btn-spring:hover {
+  transform: translate3d(0, -1px, 0);
+}
+.ft-btn-spring:active {
+  transform: scale(0.94);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ft-page-enter,
+  .ft-nav-shimmer,
+  .ft-hero-slide,
+  .ft-hero-float,
+  .ft-stagger-in,
+  .ft-heart-pop {
+    animation: none !important;
+  }
+  .ft-card-lift,
+  .ft-pill-spring,
+  .ft-btn-spring {
+    transition: none !important;
+  }
+}

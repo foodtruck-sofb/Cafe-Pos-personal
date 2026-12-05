@@ -61,7 +61,24 @@ export function SiteShell({
   const [headerSearch, setHeaderSearch] = useState("");
   const [searchFocused, setSearchFocused] = useState(false);
   const [activeIdx, setActiveIdx] = useState(-1);
+  const [pendingFromPath, setPendingFromPath] = useState<string | null>(null);
+  const navPending = pendingFromPath === pathname;
   const searchBoxRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const onLinkClick = (e: MouseEvent) => {
+      const a = (e.target as HTMLElement | null)?.closest("a[href]");
+      if (!a) return;
+      const href = a.getAttribute("href");
+      if (!href || href.startsWith("http") || href.startsWith("mailto:") || href.startsWith("#")) return;
+      if (href !== pathname && !e.metaKey && !e.ctrlKey && !e.shiftKey) {
+        setPendingFromPath(pathname);
+        setMobileOpen(false);
+      }
+    };
+    document.addEventListener("click", onLinkClick);
+    return () => document.removeEventListener("click", onLinkClick);
+  }, [pathname]);
 
   useEffect(() => {
     const onDocClick = (e: MouseEvent) => {
@@ -151,6 +168,11 @@ export function SiteShell({
         }
       >
         {/* TasteHouse Top Header */}
+        {navPending ? (
+          <div className="fixed inset-x-0 top-0 z-50 h-0.5 overflow-hidden bg-black/5">
+            <div className="h-full w-1/3 rounded-full ft-nav-shimmer" style={{ backgroundColor: effectivePrimary }} />
+          </div>
+        ) : null}
         <header className="sticky top-0 z-40 border-b border-stone-200/80 bg-white/95 backdrop-blur-md">
           <div className="mx-auto flex max-w-[1400px] items-center justify-between gap-4 px-4 py-3 sm:px-6">
             <Link href="/onlineorders" className="flex items-center gap-2.5 shrink-0">
@@ -404,7 +426,7 @@ export function SiteShell({
             ) : null}
           </aside>
 
-          <main className="min-w-0 flex-1">{children}</main>
+          <main key={pathname} className="min-w-0 flex-1 ft-page-enter">{children}</main>
         </div>
 
         {/* Mobile Bottom Navigation */}
@@ -516,6 +538,11 @@ export function SiteShell({
       }
     >
       {/* Announcement Bar */}
+      {navPending ? (
+        <div className="fixed inset-x-0 top-0 z-50 h-0.5 overflow-hidden bg-black/10">
+          <div className="h-full w-1/3 rounded-full ft-nav-shimmer" style={{ backgroundColor: config.brand.accentColor }} />
+        </div>
+      ) : null}
       {config.announcementBar.enabled && config.announcementBar.text ? (
         <div
           className="px-4 py-2 text-center text-xs font-semibold text-white"
@@ -648,7 +675,7 @@ export function SiteShell({
         ) : null}
       </header>
 
-      <main className="flex-1 pb-24 md:pb-10">{children}</main>
+      <main key={pathname} className="flex-1 pb-24 md:pb-10 ft-page-enter">{children}</main>
 
       <nav
         aria-label="Bottom navigation"

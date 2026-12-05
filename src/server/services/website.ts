@@ -1,3 +1,5 @@
+import { cache } from "react";
+import { revalidatePath } from "next/cache";
 import { and, asc, desc, eq, gte, inArray, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Db, DbOrTx } from "../db/create";
@@ -71,6 +73,11 @@ export async function saveWebsiteConfig(db: Db, actor: Actor, raw: unknown): Pro
     });
   });
   invalidateCachePrefix("website:");
+  try {
+    revalidatePath("/onlineorders", "layout");
+  } catch {
+    // Ignore outside Next.js request/action context (e.g. Vitest)
+  }
   return parsed;
 }
 
@@ -250,9 +257,9 @@ export async function requestPublicMealPass(
 
 /* ---------------- Public Website Bundle & Customer Portal ---------------- */
 
-export async function getPublicWebsiteBundle(db: Db) {
-  return cached("website:public-bundle", 20_000, () => loadPublicWebsiteBundleUncached(db));
-}
+export const getPublicWebsiteBundle = cache(async (db: Db) => {
+  return cached("website:public-bundle", 60_000, () => loadPublicWebsiteBundleUncached(db));
+});
 
 async function loadPublicWebsiteBundleUncached(db: Db) {
   const businessId = await getPrimaryBusinessId(db);
