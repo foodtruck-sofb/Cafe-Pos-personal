@@ -313,10 +313,11 @@ export function WebsiteStudioClient({
             <CardBody className="space-y-4">
               <div className="space-y-2 rounded-xl border border-line bg-canvas/50 p-3">
                 <p className="text-xs font-bold text-ink">Website Layout Template</p>
-                <div className="grid gap-2 sm:grid-cols-2">
+                <div className="grid gap-2 sm:grid-cols-3">
                   {[
-                    { id: "tastehouse" as const, name: "TasteHouse (Light Marketplace)", desc: "Left sidebar, search header, pastel categories, 5-col cards" },
-                    { id: "midnight_grill" as const, name: "Midnight Grill (Dark Editorial)", desc: "Sleek dark mode, top nav bar, bold hero & bento deals" },
+                    { id: "tastehouse" as const, name: "TasteHouse (Light)", desc: "Left sidebar, pastel categories, 5-col cards" },
+                    { id: "ember_grill" as const, name: "Ember & Grill", desc: "Charcoal hero, circular categories, app bottom bar" },
+                    { id: "midnight_grill" as const, name: "Midnight Grill (Dark)", desc: "Sleek dark mode, top nav bar, bento deals" },
                   ].map((tpl) => {
                     const active = config.brand.layoutTemplate === tpl.id;
                     return (
@@ -331,7 +332,9 @@ export function WebsiteStudioClient({
                               layoutTemplate: tpl.id,
                               ...(tpl.id === "tastehouse"
                                 ? { primaryColor: "#f97316", accentColor: "#ea580c", backgroundColor: "#f9f8f6", surfaceColor: "#ffffff", textColor: "#1c1917" }
-                                : { primaryColor: "#ea580c", accentColor: "#f59e0b", backgroundColor: "#0c0b0a", surfaceColor: "#171412", textColor: "#fafaf9" }),
+                                : tpl.id === "ember_grill"
+                                  ? { primaryColor: "#ea580c", accentColor: "#fb923c", backgroundColor: "#faf7f2", surfaceColor: "#ffffff", textColor: "#1c1917" }
+                                  : { primaryColor: "#ea580c", accentColor: "#f59e0b", backgroundColor: "#0c0b0a", surfaceColor: "#171412", textColor: "#fafaf9" }),
                             },
                           })
                         }

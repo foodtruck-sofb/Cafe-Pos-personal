@@ -3,9 +3,10 @@ import { db } from "@/server/db/client";
 import { getPublicWebsiteBundle } from "@/server/services/website";
 import { HomeStorefront } from "@/components/site/home-storefront";
 import { TasteHouseStorefront } from "@/components/site/tastehouse-storefront";
+import { EmberGrillStorefront } from "@/components/site/ember-grill-storefront";
 import { WebsiteSectionRenderer } from "@/components/site/section-renderer";
 
-export const revalidate = 60;
+export const dynamic = "force-dynamic";
 
 export default async function OnlineOrdersHome() {
   const bundle = await getPublicWebsiteBundle(db);
@@ -25,7 +26,16 @@ export default async function OnlineOrdersHome() {
 
   return (
     <>
-      {bundle.config.brand.layoutTemplate === "tastehouse" ? (
+      {bundle.config.brand.layoutTemplate === "ember_grill" ? (
+        <EmberGrillStorefront
+          config={bundle.config}
+          menu={bundle.menu}
+          currency={bundle.settings.currency}
+          locale={bundle.settings.locale}
+          coupons={bundle.coupons}
+          mealPassPlans={bundle.mealPassPlans}
+        />
+      ) : bundle.config.brand.layoutTemplate === "tastehouse" ? (
         <TasteHouseStorefront
           config={bundle.config}
           menu={bundle.menu}

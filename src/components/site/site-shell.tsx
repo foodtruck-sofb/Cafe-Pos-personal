@@ -18,6 +18,7 @@ import {
   Phone,
   Search,
   ShoppingBag,
+  SlidersHorizontal,
   Sparkles,
   Tag,
   UserRound,
@@ -117,7 +118,7 @@ export function SiteShell({
     return { categories: matchedCats, items: matchedItems };
   }, [headerSearch, searchCatalog]);
 
-  const isTasteHouse = config.brand.layoutTemplate === "tastehouse";
+  const isTasteHouse = config.brand.layoutTemplate === "tastehouse" || config.brand.layoutTemplate === "ember_grill";
   const effectiveBg = isTasteHouse ? "#f9f8f6" : config.brand.backgroundColor;
   const effectiveSurface = isTasteHouse ? "#ffffff" : config.brand.surfaceColor;
   const effectiveText = isTasteHouse ? "#1c1917" : config.brand.textColor;
@@ -174,7 +175,87 @@ export function SiteShell({
           </div>
         ) : null}
         <header className="sticky top-0 z-40 border-b border-stone-200/80 bg-white/95 backdrop-blur-md">
-          <div className="mx-auto flex max-w-[1400px] items-center justify-between gap-4 px-4 py-3 sm:px-6">
+          {/* Mobile App-Style Header (matching Ember & Grill layout) */}
+          <div className="flex items-center justify-between px-4 py-2.5 md:hidden">
+            <button
+              type="button"
+              onClick={() => setMobileOpen((v) => !v)}
+              aria-label="Toggle menu"
+              className="grid size-9 place-items-center rounded-xl text-stone-800 hover:bg-stone-100"
+            >
+              {mobileOpen ? <X className="size-5" /> : <Menu className="size-5" />}
+            </button>
+
+            <Link href="/onlineorders" className="flex flex-col items-center text-center">
+              <div className="flex items-center gap-1.5">
+                {config.brand.logoUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={config.brand.logoUrl} alt={config.brand.siteTitle} className="size-5 rounded-full object-cover" />
+                ) : (
+                  <Flame className="size-4" style={{ color: effectivePrimary }} />
+                )}
+                <span className="font-display text-sm font-extrabold uppercase tracking-wider text-stone-900">
+                  {config.brand.siteTitle}
+                </span>
+              </div>
+              {config.brand.tagline ? (
+                <span className="max-w-[190px] truncate text-[9px] font-bold uppercase tracking-widest text-stone-400">
+                  {config.brand.tagline}
+                </span>
+              ) : null}
+            </Link>
+
+            <div className="flex items-center gap-1.5">
+              <Link
+                href="/onlineorders/offers"
+                aria-label="Offers"
+                className="relative grid size-9 place-items-center rounded-xl text-stone-700 hover:bg-stone-100"
+              >
+                <Bell className="size-5" />
+                <span className="absolute top-1.5 right-1.5 size-2 rounded-full" style={{ backgroundColor: effectivePrimary }} />
+              </Link>
+              <Link
+                href="/onlineorders/order"
+                aria-label="Order Bag"
+                className="relative grid size-9 place-items-center rounded-xl text-stone-700 hover:bg-stone-100"
+              >
+                <ShoppingBag className="size-5" />
+              </Link>
+            </div>
+          </div>
+
+          {/* Mobile Search Row */}
+          <div className="flex items-center gap-2 px-4 pb-3 md:hidden">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                router.push(
+                  headerSearch.trim()
+                    ? `/onlineorders/order?q=${encodeURIComponent(headerSearch.trim())}`
+                    : "/onlineorders/order",
+                );
+              }}
+              className="flex flex-1 items-center rounded-full border border-stone-200 bg-stone-50 px-3.5 py-2 focus-within:border-orange-400 focus-within:bg-white"
+            >
+              <Search className="size-4 text-stone-400 shrink-0" />
+              <input
+                value={headerSearch}
+                onChange={(e) => setHeaderSearch(e.target.value)}
+                placeholder="Search your favorite meal..."
+                className="w-full bg-transparent px-2.5 text-xs text-stone-900 outline-none placeholder:text-stone-400"
+              />
+            </form>
+            <Link
+              href="/onlineorders/order"
+              aria-label="Filter menu"
+              className="grid size-9 shrink-0 place-items-center rounded-xl border border-stone-200 bg-white text-stone-700 shadow-2xs"
+            >
+              <SlidersHorizontal className="size-4" />
+            </Link>
+          </div>
+
+          {/* Desktop Header */}
+          <div className="mx-auto hidden max-w-[1400px] items-center justify-between gap-4 px-4 py-3 sm:px-6 md:flex">
             <Link href="/onlineorders" className="flex items-center gap-2.5 shrink-0">
               {config.brand.logoUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -426,26 +507,45 @@ export function SiteShell({
             ) : null}
           </aside>
 
-          <main key={pathname} className="min-w-0 flex-1 ft-page-enter">{children}</main>
+          <main className="min-w-0 flex-1 ft-page-enter">{children}</main>
         </div>
 
-        {/* Mobile Bottom Navigation */}
+        {/* Mobile Bottom Navigation with Elevated Center Order Button */}
         <nav
           aria-label="Bottom navigation"
-          className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-stone-200 bg-white/95 px-2 py-1.5 pb-[calc(0.45rem+env(safe-area-inset-bottom,0px))] shadow-xl backdrop-blur-md lg:hidden"
+          className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 items-end border-t border-stone-200 bg-white/95 px-2 pt-1.5 pb-[calc(0.45rem+env(safe-area-inset-bottom,0px))] shadow-xl backdrop-blur-md lg:hidden"
         >
           {[
-            { href: "/onlineorders", label: "Home", icon: Home },
-            { href: "/onlineorders/order", label: "Menu", icon: UtensilsCrossed },
-            { href: "/onlineorders/offers", label: "Offers", icon: Tag },
-            { href: "/onlineorders/find-us", label: "Find Us", icon: MapPin },
-            { href: "/onlineorders/rewards", label: "Rewards", icon: Award },
+            { href: "/onlineorders", label: "Home", icon: Home, center: false },
+            { href: "/onlineorders/order", label: "Menu", icon: LayoutGrid, center: false },
+            { href: "/onlineorders/order", label: "Order", icon: ShoppingBag, center: true },
+            { href: "/onlineorders/offers", label: "Offers", icon: Tag, center: false },
+            { href: "/onlineorders/rewards", label: "Rewards", icon: UserRound, center: false },
           ].map((item) => {
             const Icon = item.icon;
             const active = pathname === item.href;
+            if (item.center) {
+              return (
+                <Link
+                  key={item.label}
+                  href={item.href}
+                  className="-mt-5 flex flex-col items-center justify-center gap-0.5"
+                >
+                  <span
+                    className="ft-btn-spring grid size-12 place-items-center rounded-full text-white shadow-lg ring-4 ring-white"
+                    style={{ backgroundColor: effectivePrimary }}
+                  >
+                    <Icon className="size-5" />
+                  </span>
+                  <span className="text-[10px] font-extrabold" style={{ color: effectivePrimary }}>
+                    {item.label}
+                  </span>
+                </Link>
+              );
+            }
             return (
               <Link
-                key={item.href}
+                key={item.label}
                 href={item.href}
                 className="flex flex-col items-center justify-center gap-0.5 rounded-xl py-1 text-[10px] font-bold"
                 style={{ color: active ? effectivePrimary : "#78716c" }}
@@ -675,7 +775,7 @@ export function SiteShell({
         ) : null}
       </header>
 
-      <main key={pathname} className="flex-1 pb-24 md:pb-10 ft-page-enter">{children}</main>
+      <main className="flex-1 pb-24 md:pb-10 ft-page-enter">{children}</main>
 
       <nav
         aria-label="Bottom navigation"

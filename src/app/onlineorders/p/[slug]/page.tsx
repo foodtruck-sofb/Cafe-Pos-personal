@@ -3,7 +3,7 @@ import { db } from "@/server/db/client";
 import { getPublicWebsiteBundle } from "@/server/services/website";
 import { WebsiteSectionRenderer } from "@/components/site/section-renderer";
 
-export const revalidate = 60;
+export const dynamic = "force-dynamic";
 
 export default async function CustomSitePage({
   params,

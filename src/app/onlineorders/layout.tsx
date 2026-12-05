@@ -6,6 +6,8 @@ import { SiteShell } from "@/components/site/site-shell";
 import { buildSearchCatalog } from "@/lib/website-search";
 import { OfflineScreen } from "@/components/site/offline-screen";
 
+export const dynamic = "force-dynamic";
+
 export default async function OnlineOrdersLayout({ children }: { children: React.ReactNode }) {
   if (!(await hasAnyUser(db))) redirect("/setup");
   const bundle = await getPublicWebsiteBundle(db);

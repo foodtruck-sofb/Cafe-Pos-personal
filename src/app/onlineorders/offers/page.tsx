@@ -3,7 +3,7 @@ import { db } from "@/server/db/client";
 import { getPublicWebsiteBundle } from "@/server/services/website";
 import { OffersClient } from "./offers-client";
 
-export const revalidate = 60;
+export const dynamic = "force-dynamic";
 
 export default async function OffersPage() {
   const bundle = await getPublicWebsiteBundle(db);

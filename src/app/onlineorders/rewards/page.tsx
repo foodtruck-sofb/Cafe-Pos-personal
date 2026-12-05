@@ -3,7 +3,7 @@ import { db } from "@/server/db/client";
 import { getPublicWebsiteBundle } from "@/server/services/website";
 import { RewardsClient } from "./rewards-client";
 
-export const revalidate = 60;
+export const dynamic = "force-dynamic";
 
 export default async function RewardsPage() {
   const bundle = await getPublicWebsiteBundle(db);
