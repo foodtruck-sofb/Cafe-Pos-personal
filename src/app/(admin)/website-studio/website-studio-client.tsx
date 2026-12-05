@@ -25,7 +25,9 @@ import { useAction, useToast } from "@/components/ui/client";
 import { formatMoney } from "@/lib/money";
 import {
   defaultWebsiteConfig,
+  OFFLINE_TEMPLATES,
   type CustomWebsitePage,
+  type OfflineTemplate,
   type WebsiteConfig,
   type WebsiteSection,
 } from "@/lib/website-config";
@@ -91,7 +93,7 @@ export function WebsiteStudioClient({
 }) {
   const toast = useToast();
   const fmt = (p: number) => formatMoney(p, currency, locale);
-  const [tab, setTab] = useState<"brand" | "home" | "pages" | "custom" | "passes">("brand");
+  const [tab, setTab] = useState<"brand" | "home" | "pages" | "custom" | "passes" | "offline">("brand");
   const [config, setConfig] = useState<WebsiteConfig>(initialConfig);
   const [expandedSectionId, setExpandedSectionId] = useState<string | null>(initialConfig.homeSections[0]?.id ?? null);
   const [selectedCustomPageId, setSelectedCustomPageId] = useState<string | null>(initialConfig.customPages[0]?.id ?? null);
@@ -184,6 +186,33 @@ export function WebsiteStudioClient({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={savingConfig}
+            onClick={() => {
+              const nextLive = !config.offlineMode.isLive;
+              const nextConfig: WebsiteConfig = {
+                ...config,
+                offlineMode: { ...config.offlineMode, isLive: nextLive },
+              };
+              setConfig(nextConfig);
+              runSaveConfig(nextConfig);
+            }}
+            className={
+              config.offlineMode.isLive
+                ? "inline-flex h-10 items-center gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 text-xs font-extrabold text-emerald-900 hover:bg-emerald-100"
+                : "inline-flex h-10 items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3.5 text-xs font-extrabold text-amber-900 hover:bg-amber-100"
+            }
+          >
+            <span
+              className={
+                config.offlineMode.isLive
+                  ? "size-2 rounded-full bg-emerald-500 animate-pulse"
+                  : "size-2 rounded-full bg-amber-500"
+              }
+            />
+            <span>{config.offlineMode.isLive ? "Website: LIVE" : "Website: UNLIVE"}</span>
+          </button>
           <a
             href="/onlineorders"
             target="_blank"
@@ -216,6 +245,7 @@ export function WebsiteStudioClient({
           { id: "pages", label: "Built-in Pages", icon: Globe },
           { id: "custom", label: "Custom Pages", icon: FileText },
           { id: "passes", label: "Meal Passes", icon: Ticket },
+          { id: "offline", label: "Unlive / Coming Soon", icon: EyeOff },
         ].map((t) => {
           const Icon = t.icon;
           const active = tab === t.id;
@@ -1235,6 +1265,132 @@ export function WebsiteStudioClient({
               {customerPasses.length === 0 ? (
                 <p className="py-6 text-center text-sm text-muted">No customer meal passes reserved yet.</p>
               ) : null}
+            </CardBody>
+          </Card>
+        </div>
+      ) : null}
+      {/* TAB 6: UNLIVE / COMING SOON */}
+      {tab === "offline" ? (
+        <div className="grid gap-6 lg:grid-cols-2">
+          <Card>
+            <CardHeader
+              title="Unlive / Coming Soon Templates"
+              description="Choose a ready-made template shown to customers when the website is toggled Unlive"
+            />
+            <CardBody className="space-y-4">
+              <div className="grid gap-2.5 sm:grid-cols-2">
+                {(Object.keys(OFFLINE_TEMPLATES) as OfflineTemplate[]).map((key) => {
+                  const tpl = OFFLINE_TEMPLATES[key];
+                  const active = config.offlineMode.template === key;
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() =>
+                        setConfig({
+                          ...config,
+                          offlineMode: {
+                            ...config.offlineMode,
+                            template: key,
+                            badgeText: tpl.badgeText,
+                            headline: tpl.headline,
+                            subtitle: tpl.subtitle,
+                            reopenTimeText: tpl.reopenTimeText,
+                          },
+                        })
+                      }
+                      className={
+                        active
+                          ? "rounded-xl border-2 border-brand-700 bg-brand-50 p-3.5 text-left"
+                          : "rounded-xl border border-line bg-surface p-3.5 text-left hover:bg-canvas"
+                      }
+                    >
+                      <p className="text-sm font-bold text-ink">{tpl.label}</p>
+                      <p className="mt-1 line-clamp-2 text-xs text-muted">{tpl.headline}</p>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="space-y-3 border-t border-line pt-4">
+                <label className="block text-xs font-bold text-ink">
+                  Badge Text
+                  <input
+                    value={config.offlineMode.badgeText}
+                    onChange={(e) =>
+                      setConfig({ ...config, offlineMode: { ...config.offlineMode, badgeText: e.target.value } })
+                    }
+                    className="mt-1 h-10 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
+                  />
+                </label>
+                <label className="block text-xs font-bold text-ink">
+                  Headline
+                  <input
+                    value={config.offlineMode.headline}
+                    onChange={(e) =>
+                      setConfig({ ...config, offlineMode: { ...config.offlineMode, headline: e.target.value } })
+                    }
+                    className="mt-1 h-10 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
+                  />
+                </label>
+                <label className="block text-xs font-bold text-ink">
+                  Subtitle / Message
+                  <textarea
+                    value={config.offlineMode.subtitle}
+                    onChange={(e) =>
+                      setConfig({ ...config, offlineMode: { ...config.offlineMode, subtitle: e.target.value } })
+                    }
+                    rows={3}
+                    className="mt-1 w-full rounded-xl border border-line bg-white p-3 text-sm font-normal"
+                  />
+                </label>
+                <label className="block text-xs font-bold text-ink">
+                  Reopen / Launch Pill Text
+                  <input
+                    value={config.offlineMode.reopenTimeText}
+                    onChange={(e) =>
+                      setConfig({ ...config, offlineMode: { ...config.offlineMode, reopenTimeText: e.target.value } })
+                    }
+                    placeholder="e.g. Opening Today at 6:00 PM"
+                    className="mt-1 h-10 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
+                  />
+                </label>
+                <label className="flex items-center gap-2 text-xs font-semibold">
+                  <input
+                    type="checkbox"
+                    checked={config.offlineMode.showSocialLinks}
+                    onChange={(e) =>
+                      setConfig({ ...config, offlineMode: { ...config.offlineMode, showSocialLinks: e.target.checked } })
+                    }
+                    className="size-4 accent-brand-700"
+                  />
+                  Show WhatsApp, Instagram &amp; Google Maps buttons
+                </label>
+              </div>
+            </CardBody>
+          </Card>
+
+          <Card>
+            <CardHeader
+              title="Live Preview (Unlive Screen)"
+              description="What customers see at /onlineorders when toggled Unlive"
+            />
+            <CardBody>
+              <div className="rounded-2xl bg-gradient-to-br from-brand-950 via-brand-900 to-brand-800 p-8 text-center text-white shadow-md">
+                <p className="text-[11px] font-bold uppercase tracking-widest text-emerald-300">{config.brand.siteTitle}</p>
+                {config.offlineMode.badgeText ? (
+                  <span className="mt-2 inline-block rounded-full bg-amber-400/20 px-3 py-0.5 text-[11px] font-bold text-amber-200">
+                    {config.offlineMode.badgeText}
+                  </span>
+                ) : null}
+                <h3 className="mt-4 font-display text-2xl font-extrabold">{config.offlineMode.headline}</h3>
+                <p className="mt-2 text-xs leading-relaxed text-brand-100/90">{config.offlineMode.subtitle}</p>
+                {config.offlineMode.reopenTimeText ? (
+                  <span className="mt-4 inline-block rounded-xl border border-white/15 bg-white/10 px-3.5 py-1.5 text-xs font-bold">
+                    {config.offlineMode.reopenTimeText}
+                  </span>
+                ) : null}
+              </div>
             </CardBody>
           </Card>
         </div>

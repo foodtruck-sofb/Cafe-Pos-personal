@@ -3,6 +3,7 @@ import { db } from "@/server/db/client";
 import { hasAnyUser } from "@/server/services/setup";
 import { getPublicWebsiteBundle } from "@/server/services/website";
 import { SiteShell } from "@/components/site/site-shell";
+import { OfflineScreen } from "@/components/site/offline-screen";
 import { WebsiteSectionRenderer } from "@/components/site/section-renderer";
 
 export const dynamic = "force-dynamic";
@@ -15,6 +16,7 @@ export default async function CustomSitePage({
   if (!(await hasAnyUser(db))) redirect("/setup");
   const bundle = await getPublicWebsiteBundle(db);
   if (!bundle) redirect("/setup");
+  if (!bundle.config.offlineMode.isLive) return <OfflineScreen config={bundle.config} />;
 
   const { slug } = await params;
   const page = bundle.config.customPages.find((p) => p.slug === slug && p.isPublished);

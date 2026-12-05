@@ -106,4 +106,28 @@ describe("Customer Website CMS, Meal Passes & Growth", () => {
     expect(refereeAfter!.pointsBalance).toBe(50);
     expect(refereeAfter!.punchProgress).toBe(1);
   });
+
+  it("blocks public website orders when website is toggled unlive", async () => {
+    const db = await freshDb();
+    const { businessId, owner } = await setupBusiness(db);
+    const { variant } = await menuFixture(db, owner);
+
+    const cfg = defaultWebsiteConfig("Green Fork Test");
+    cfg.offlineMode.isLive = false;
+    cfg.offlineMode.template = "coming_soon";
+    await saveWebsiteConfig(db, owner, cfg);
+
+    await expect(
+      placeWebsiteOrder(db, {
+        businessId,
+        ip: "127.0.0.1",
+        order: {
+          idempotencyKey: "web-order-unlive-123",
+          items: [{ variantId: variant.id, quantity: 1, modifierOptionIds: [] }],
+          customerName: "Blocked",
+          marketingConsent: false,
+        },
+      }),
+    ).rejects.toThrow(/paused/i);
+  });
 });

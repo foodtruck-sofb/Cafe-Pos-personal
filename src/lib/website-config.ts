@@ -61,7 +61,70 @@ export const CustomWebsitePageSchema = z.object({
   sections: z.array(WebsiteSectionSchema).default([]),
 });
 
+export const OfflineTemplateSchema = z.enum([
+  "something_cooking",
+  "coming_soon",
+  "kitchen_upgrade",
+  "sold_out_today",
+]);
+
+export const OfflineModeSchema = z.object({
+  isLive: z.boolean().default(true),
+  template: OfflineTemplateSchema.default("something_cooking"),
+  badgeText: z.string().trim().max(60).default("Something's Cooking"),
+  headline: z.string().trim().max(140).default("Something Delicious is Cooking!"),
+  subtitle: z.string().trim().max(320).default("We're prepping fresh flavors behind the scenes. Check back soon for our live menu and online ordering."),
+  reopenTimeText: z.string().trim().max(100).default("Opening Soon"),
+  showSocialLinks: z.boolean().default(true),
+});
+
+export type OfflineTemplate = z.infer<typeof OfflineTemplateSchema>;
+export type OfflineModeConfig = z.infer<typeof OfflineModeSchema>;
+
+export const OFFLINE_TEMPLATES: Record<
+  OfflineTemplate,
+  { label: string; badgeText: string; headline: string; subtitle: string; reopenTimeText: string }
+> = {
+  something_cooking: {
+    label: "Something is Cooking",
+    badgeText: "Fire's On · Prepping Fresh",
+    headline: "Something Delicious is Cooking!",
+    subtitle: "We're firing up the grill and prepping something special. Online ordering will be live shortly!",
+    reopenTimeText: "Back Live Soon",
+  },
+  coming_soon: {
+    label: "Something New is Coming",
+    badgeText: "New Menu Drop",
+    headline: "Something New is Coming Soon",
+    subtitle: "We're crafting an all-new menu experience with fresh bowls, combos, and rewards. Stay tuned!",
+    reopenTimeText: "Launching Very Soon",
+  },
+  kitchen_upgrade: {
+    label: "Kitchen Break / Maintenance",
+    badgeText: "Quick Kitchen Break",
+    headline: "Refreshing the Kitchen",
+    subtitle: "We're taking a short pause to restock and prep fresh ingredients. We'll be right back!",
+    reopenTimeText: "Reopening Shortly",
+  },
+  sold_out_today: {
+    label: "Sold Out for Today",
+    badgeText: "Sold Out · Thank You!",
+    headline: "We Sold Out for Today!",
+    subtitle: "Thank you for the amazing love today! We're prepping fresh batches for our next service.",
+    reopenTimeText: "See You Tomorrow",
+  },
+};
+
 export const WebsiteConfigSchema = z.object({
+  offlineMode: OfflineModeSchema.default({
+    isLive: true,
+    template: "something_cooking",
+    badgeText: "Fire's On · Prepping Fresh",
+    headline: "Something Delicious is Cooking!",
+    subtitle: "We're firing up the grill and prepping something special. Online ordering will be live shortly!",
+    reopenTimeText: "Back Live Soon",
+    showSocialLinks: true,
+  }),
   brand: z.object({
     siteTitle: z.string().trim().min(1).max(80),
     tagline: z.string().trim().max(160),
@@ -154,6 +217,15 @@ export type WebsiteNavItem = z.infer<typeof WebsiteNavItemSchema>;
 
 export function defaultWebsiteConfig(businessName = "Green Fork Kitchen"): WebsiteConfig {
   return {
+    offlineMode: {
+      isLive: true,
+      template: "something_cooking",
+      badgeText: OFFLINE_TEMPLATES.something_cooking.badgeText,
+      headline: OFFLINE_TEMPLATES.something_cooking.headline,
+      subtitle: OFFLINE_TEMPLATES.something_cooking.subtitle,
+      reopenTimeText: OFFLINE_TEMPLATES.something_cooking.reopenTimeText,
+      showSocialLinks: true,
+    },
     brand: {
       siteTitle: businessName,
       tagline: "High-Protein Bowls, Freshly Grilled Chicken & Street-Style Classics",
@@ -410,6 +482,7 @@ export function mergeWebsiteConfig(raw: unknown, businessName = "Green Fork Kitc
   if (!raw || typeof raw !== "object") return defaults;
   const r = raw as Partial<WebsiteConfig>;
   return {
+    offlineMode: { ...defaults.offlineMode, ...(r.offlineMode ?? {}) },
     brand: { ...defaults.brand, ...(r.brand ?? {}) },
     announcementBar: { ...defaults.announcementBar, ...(r.announcementBar ?? {}) },
     contact: { ...defaults.contact, ...(r.contact ?? {}) },

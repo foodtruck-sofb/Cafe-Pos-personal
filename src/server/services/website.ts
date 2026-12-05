@@ -205,6 +205,8 @@ export async function requestPublicMealPass(
   ip: string | null,
   raw: { planId: string; customerName: string; customerPhone: string },
 ) {
+  const siteCfg = await getWebsiteConfig(db, businessId);
+  if (!siteCfg.offlineMode.isLive) throw invalid("Online ordering is currently paused. Check back soon!");
   await enforceRateLimit(db, `meal-pass:${ip ?? "unknown"}`, 6, 10 * 60, "Too many pass requests. Please ask at the counter.");
   const phone = normalizePhone(raw.customerPhone);
   if (phone.length < 7) throw invalid("Enter a valid phone number.");
@@ -500,6 +502,8 @@ export async function placeWebsiteOrder(
   db: Db,
   input: { businessId: string; ip: string | null; order: z.input<typeof WebOrderInput> },
 ) {
+  const siteCfg = await getWebsiteConfig(db, input.businessId);
+  if (!siteCfg.offlineMode.isLive) throw invalid("Online ordering is currently paused. Check back soon!");
   await enforceRateLimit(db, `web-order:${input.ip ?? "unknown"}`, 8, 10 * 60, "Too many orders from this device. Please order at the counter.");
   const o = WebOrderInput.parse(input.order);
   const settings = await getSettings(db, input.businessId);

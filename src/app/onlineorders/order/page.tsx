@@ -4,6 +4,7 @@ import { db } from "@/server/db/client";
 import { hasAnyUser } from "@/server/services/setup";
 import { getPublicWebsiteBundle } from "@/server/services/website";
 import { SiteShell } from "@/components/site/site-shell";
+import { OfflineScreen } from "@/components/site/offline-screen";
 import { WebOrderClient } from "./web-order-client";
 
 export const dynamic = "force-dynamic";
@@ -16,6 +17,7 @@ export default async function OrderPage({
   if (!(await hasAnyUser(db))) redirect("/setup");
   const bundle = await getPublicWebsiteBundle(db);
   if (!bundle) redirect("/setup");
+  if (!bundle.config.offlineMode.isLive) return <OfflineScreen config={bundle.config} />;
   const sp = await searchParams;
 
   if (!bundle.menu || !bundle.channelId || !bundle.config.pages.order.enabled) {

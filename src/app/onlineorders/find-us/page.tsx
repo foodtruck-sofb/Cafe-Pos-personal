@@ -5,6 +5,7 @@ import { db } from "@/server/db/client";
 import { hasAnyUser } from "@/server/services/setup";
 import { getPublicWebsiteBundle } from "@/server/services/website";
 import { SiteShell } from "@/components/site/site-shell";
+import { OfflineScreen } from "@/components/site/offline-screen";
 
 export const dynamic = "force-dynamic";
 
@@ -12,6 +13,7 @@ export default async function FindUsPage() {
   if (!(await hasAnyUser(db))) redirect("/setup");
   const bundle = await getPublicWebsiteBundle(db);
   if (!bundle) redirect("/setup");
+  if (!bundle.config.offlineMode.isLive) return <OfflineScreen config={bundle.config} />;
 
   const locCfg = bundle.config.pages.locations;
   const whatsappHref = bundle.config.contact.whatsappNumber
