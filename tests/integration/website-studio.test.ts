@@ -6,12 +6,14 @@ import {
   activateMealPass,
   getPublicWebsiteBundle,
   getWebsiteConfig,
+  joinPublicRewards,
   lookupCustomerPortalByPhone,
   placeWebsiteOrder,
   redeemMealPassPunch,
   requestPublicMealPass,
   saveMealPassPlan,
   saveWebsiteConfig,
+  validatePublicReferralCode,
 } from "@/server/services/website";
 import { upsertCustomerByPhone } from "@/server/services/customers";
 
@@ -105,8 +107,30 @@ describe("Customer Website CMS, Meal Passes & Growth", () => {
     const referrerAfter = await lookupCustomerPortalByPhone(db, businessId, "9111111111");
     const refereeAfter = await lookupCustomerPortalByPhone(db, businessId, "9222222222");
     expect(referrerAfter!.pointsBalance).toBe(50);
+    expect(referrerAfter!.referralCount).toBe(1);
+    expect(referrerAfter!.referralPointsEarned).toBe(50);
     expect(refereeAfter!.pointsBalance).toBe(50);
     expect(refereeAfter!.punchProgress).toBe(1);
+  });
+
+  it("lets new customers join rewards for a real referral code and validates codes", async () => {
+    const db = await freshDb();
+    const { businessId } = await setupBusiness(db);
+
+    const joined = await joinPublicRewards(db, businessId, "127.0.0.1", {
+      name: "Priya",
+      phone: "9333333333",
+    });
+    expect(joined?.referralCode).toBeTruthy();
+
+    const valid = await validatePublicReferralCode(db, businessId, joined!.referralCode!, "9444444444");
+    expect(valid.valid).toBe(true);
+
+    const selfRef = await validatePublicReferralCode(db, businessId, joined!.referralCode!, "9333333333");
+    expect(selfRef.valid).toBe(false);
+
+    const invalidCode = await validatePublicReferralCode(db, businessId, "BADCODE");
+    expect(invalidCode.valid).toBe(false);
   });
 
   it("blocks public website orders when website is toggled unlive", async () => {

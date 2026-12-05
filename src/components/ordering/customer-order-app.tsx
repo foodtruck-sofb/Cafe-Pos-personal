@@ -77,6 +77,7 @@ export function CustomerOrderApp({
   showLoyaltyRedemption = false,
   onPreviewCoupon,
   onLookupCustomer,
+  onValidateReferral,
   dealNudgeThresholdPaise = 0,
   dealNudgeText,
   comboUpsellTitle = "Complete Your Meal",
@@ -106,6 +107,7 @@ export function CustomerOrderApp({
   showLoyaltyRedemption?: boolean;
   onPreviewCoupon?: (code: string, subtotalPaise: number, phone?: string) => Promise<CouponPreviewResult>;
   onLookupCustomer?: (phone: string) => Promise<CustomerLoyaltySummary | null>;
+  onValidateReferral?: (code: string, phone?: string) => Promise<{ valid: true; referrerName: string; bonusPoints: number } | { valid: false; error: string }>;
   dealNudgeThresholdPaise?: number;
   dealNudgeText?: string;
   comboUpsellTitle?: string;
@@ -144,6 +146,9 @@ export function CustomerOrderApp({
   const [couponError, setCouponError] = useState<string | null>(null);
   const [checkingCoupon, setCheckingCoupon] = useState(false);
   const [referralCode, setReferralCode] = useState(initialReferralCode);
+  const [referralStatus, setReferralStatus] = useState<string | null>(null);
+  const [referralError, setReferralError] = useState<string | null>(null);
+  const [checkingReferral, setCheckingReferral] = useState(false);
   const [loyaltyInfo, setLoyaltyInfo] = useState<CustomerLoyaltySummary | null>(null);
   const [redeemPoints, setRedeemPoints] = useState(false);
   const [lookingUpLoyalty, setLookingUpLoyalty] = useState(false);
@@ -950,17 +955,51 @@ export function CustomerOrderApp({
             </label>
 
             {mode === "qr" ? (
-              <label className="block">
+              <div className="block">
                 <span className="mb-1.5 block text-sm font-bold text-ink">Friend&apos;s Referral Code (optional)</span>
-                <input
-                  value={referralCode}
-                  onChange={(e) => setReferralCode(e.target.value.toUpperCase())}
-                  maxLength={20}
-                  placeholder="e.g. AB12CD3"
-                  className="h-11 w-full rounded-xl border border-line bg-white px-4 font-mono text-sm uppercase transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
-                />
-                <span className="mt-1 block text-xs text-muted">Enter a friend&apos;s code + your phone number to earn bonus points together.</span>
-              </label>
+                <div className="flex gap-2">
+                  <input
+                    value={referralCode}
+                    onChange={(e) => {
+                      setReferralCode(e.target.value.toUpperCase());
+                      setReferralStatus(null);
+                      setReferralError(null);
+                    }}
+                    maxLength={20}
+                    placeholder="e.g. AB12CD3"
+                    className="h-11 flex-1 rounded-xl border border-line bg-white px-4 font-mono text-sm uppercase transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
+                  />
+                  {onValidateReferral ? (
+                    <button
+                      type="button"
+                      disabled={!referralCode.trim() || checkingReferral}
+                      onClick={async () => {
+                        setCheckingReferral(true);
+                        setReferralStatus(null);
+                        setReferralError(null);
+                        try {
+                          const r = await onValidateReferral(referralCode.trim(), phone.trim() || undefined);
+                          if (r.valid) {
+                            setReferralStatus(`✓ Valid referral from ${r.referrerName}! You both earn +${r.bonusPoints} pts.`);
+                          } else {
+                            setReferralError(r.error);
+                          }
+                        } finally {
+                          setCheckingReferral(false);
+                        }
+                      }}
+                      className="h-11 rounded-xl border border-line bg-canvas px-4 text-xs font-bold text-ink hover:bg-brand-50 disabled:opacity-40"
+                    >
+                      {checkingReferral ? "Checking…" : "Verify"}
+                    </button>
+                  ) : null}
+                </div>
+                {referralStatus ? <p className="mt-1 text-xs font-semibold text-emerald-700">{referralStatus}</p> : null}
+                {referralError ? <p className="mt-1 text-xs font-semibold text-red-600">{referralError}</p> : null}
+                {!referralStatus && !referralError ? (
+                  <span className="mt-1 block text-xs text-muted">Enter a friend&apos;s code + your phone number to earn bonus points together.</span>
+                ) : null}
+              </div>
             ) : null}
           </div>
 

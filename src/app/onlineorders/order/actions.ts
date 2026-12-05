@@ -96,3 +96,15 @@ export async function verifyRazorpayCheckoutAction(input: {
     return toActionError(err);
   }
 }
+
+import { validatePublicReferralCode } from "@/server/services/website";
+
+export async function validateReferralCodeAction(code: string, customerPhone?: string) {
+  try {
+    const businessId = await getPrimaryBusinessId(db);
+    if (!businessId) return { valid: false as const, error: "Store is not configured." };
+    return validatePublicReferralCode(db, businessId, code, customerPhone);
+  } catch {
+    return { valid: false as const, error: "Could not verify referral code." };
+  }
+}

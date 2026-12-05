@@ -10,6 +10,7 @@ import {
   lookupCustomerLoyaltyAction,
   placeWebsiteOrderAction,
   previewCouponAction,
+  validateReferralCodeAction,
   verifyRazorpayCheckoutAction,
 } from "./actions";
 
@@ -120,6 +121,7 @@ export function WebOrderClient({
       initialSearch={initialSearch}
       onPreviewCoupon={(code, subtotal, phone) => previewCouponAction(channelId, code, subtotal, phone)}
       onLookupCustomer={lookupCustomerLoyaltyAction}
+      onValidateReferral={validateReferralCodeAction}
       placeOrder={placeWebsiteOrderAction}
       onDone={(token) => router.push(`/o/${token}`)}
     />

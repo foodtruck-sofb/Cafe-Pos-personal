@@ -462,12 +462,24 @@ export async function lookupCustomerPortalByPhone(db: Db, businessId: string, ra
     .where(and(eq(s.customerMealPasses.customerId, cust.id), inArray(s.customerMealPasses.status, ["active", "pending_payment"])))
     .orderBy(desc(s.customerMealPasses.createdAt));
 
+  const [refStats] = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(s.customers)
+    .where(and(eq(s.customers.businessId, businessId), eq(s.customers.referredBy, cust.id)));
+
+  const [refPts] = await db
+    .select({ total: sql<number>`coalesce(sum(${s.loyaltyLedger.points}), 0)::int` })
+    .from(s.loyaltyLedger)
+    .where(and(eq(s.loyaltyLedger.customerId, cust.id), eq(s.loyaltyLedger.reason, "referral")));
+
   return {
     firstName: cust.name?.split(" ")[0] ?? "Guest",
     pointsBalance: cust.pointsBalance,
     pointsValuePaise: cust.pointsBalance * settings.loyaltyPointValuePaise,
     loyaltyEnabled: settings.loyaltyEnabled,
     referralCode: cust.referralCode,
+    referralCount: refStats?.count ?? 0,
+    referralPointsEarned: refPts?.total ?? 0,
     totalOrders,
     punchProgress: totalOrders % punchTarget,
     punchTarget,
@@ -511,6 +523,54 @@ export async function previewPublicCoupon(
       at: new Date(),
     }),
   );
+}
+
+export async function joinPublicRewards(
+  db: Db,
+  businessId: string,
+  ip: string | null,
+  raw: { name: string; phone: string },
+) {
+  await enforceRateLimit(db, `join-rewards:${ip ?? "unknown"}`, 10, 10 * 60, "Too many attempts. Please try again shortly.");
+  const phone = normalizePhone(raw.phone);
+  if (phone.length < 7) throw invalid("Enter a valid mobile number.");
+  const name = raw.name.trim();
+  if (!name) throw invalid("Enter your name.");
+
+  await db.transaction((tx) =>
+    upsertCustomerByPhone(tx, businessId, {
+      phone,
+      name,
+      marketingConsent: true,
+      consentSource: "website_rewards",
+    }),
+  );
+  return lookupCustomerPortalByPhone(db, businessId, phone);
+}
+
+export async function validatePublicReferralCode(
+  db: Db,
+  businessId: string,
+  code: string,
+  customerPhone?: string,
+): Promise<{ valid: true; referrerName: string; bonusPoints: number } | { valid: false; error: string }> {
+  const clean = code.trim().toUpperCase();
+  if (clean.length < 4) return { valid: false, error: "Enter a valid referral code." };
+  const [referrer] = await db
+    .select({ id: s.customers.id, name: s.customers.name, phone: s.customers.phone })
+    .from(s.customers)
+    .where(and(eq(s.customers.businessId, businessId), eq(s.customers.referralCode, clean), isNull(s.customers.anonymizedAt)))
+    .limit(1);
+  if (!referrer) return { valid: false, error: "Referral code not found." };
+  if (customerPhone && referrer.phone && normalizePhone(customerPhone) === referrer.phone) {
+    return { valid: false, error: "You cannot use your own referral code." };
+  }
+  const cfg = await getWebsiteConfig(db, businessId);
+  return {
+    valid: true,
+    referrerName: referrer.name?.split(" ")[0] ?? "a friend",
+    bonusPoints: cfg.pages.offers.referralBonusPoints,
+  };
 }
 
 export const WebOrderInput = z.object({

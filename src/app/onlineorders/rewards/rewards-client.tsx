@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Award, Check, Copy, Gift, Search, Share2, ShoppingBag, Stamp } from "lucide-react";
 import { formatMoney } from "@/lib/money";
 import type { WebsiteConfig } from "@/lib/website-config";
-import { lookupRewardsPortalAction } from "./actions";
+import { joinRewardsAction, lookupRewardsPortalAction } from "./actions";
 
 type PortalData = NonNullable<Awaited<ReturnType<typeof lookupRewardsPortalAction>>>;
 
@@ -27,6 +27,9 @@ export function RewardsClient({
   const [loading, setLoading] = useState(false);
   const [data, setData] = useState<PortalData | null>(null);
   const [searched, setSearched] = useState(false);
+  const [joinName, setJoinName] = useState("");
+  const [joining, setJoining] = useState(false);
+  const [joinError, setJoinError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
   const search = async (e: React.FormEvent) => {
@@ -67,12 +70,37 @@ export function RewardsClient({
       </form>
 
       {searched && !loading && !data ? (
-        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-center">
-          <p className="font-bold text-amber-950">No rewards profile found for that number yet.</p>
-          <p className="mt-1 text-sm text-amber-800">Place your first order with this mobile number to start earning points & punch card stamps!</p>
-          <Link href="/onlineorders/order" className="mt-4 inline-block rounded-xl bg-brand-800 px-5 py-2.5 text-sm font-bold text-white">
-            Order Now →
-          </Link>
+        <div className="rounded-3xl border border-amber-200 bg-amber-50 p-6 text-center space-y-4">
+          <div>
+            <p className="font-bold text-amber-950">No rewards profile found for that number yet.</p>
+            <p className="mt-1 text-sm text-amber-800">
+              Join free right now to get your personal referral code and start earning points!
+            </p>
+          </div>
+          <div className="mx-auto flex max-w-md flex-col gap-2 sm:flex-row">
+            <input
+              value={joinName}
+              onChange={(e) => setJoinName(e.target.value)}
+              placeholder="Your Name"
+              className="h-11 flex-1 rounded-xl border border-amber-300 bg-white px-3.5 text-sm text-stone-900"
+            />
+            <button
+              type="button"
+              disabled={joining || !joinName.trim()}
+              onClick={async () => {
+                setJoining(true);
+                setJoinError(null);
+                const r = await joinRewardsAction({ name: joinName.trim(), phone: phone.trim() });
+                setJoining(false);
+                if (r.ok) setData(r.data);
+                else setJoinError(r.error);
+              }}
+              className="h-11 rounded-xl bg-brand-800 px-5 text-xs font-bold text-white hover:bg-brand-900 disabled:opacity-40"
+            >
+              {joining ? "Creating…" : "Get My Referral Code"}
+            </button>
+          </div>
+          {joinError ? <p className="text-xs font-semibold text-red-600">{joinError}</p> : null}
         </div>
       ) : null}
 
@@ -159,6 +187,9 @@ export function RewardsClient({
                   </p>
                   <p className="mt-1 text-sm text-ink">
                     Your personal code: <strong className="font-mono text-brand-900">{data.referralCode}</strong>
+                  </p>
+                  <p className="mt-1 text-xs text-emerald-900">
+                    Friends referred: <strong>{data.referralCount}</strong> · Referral points earned: <strong>+{data.referralPointsEarned} pts</strong>
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
