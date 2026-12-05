@@ -105,6 +105,7 @@ export function WebOrderClient({
       razorpayEnabled={razorpayEnabled}
       onRazorpayPay={handleRazorpayPay}
       collectFullCustomerDetails
+      embeddedInSite
       showCouponBox={orderConfig.showCouponBox}
       showComboUpsells={orderConfig.showComboUpsells}
       showLoyaltyRedemption={orderConfig.showLoyaltyRedemption}

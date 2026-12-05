@@ -265,7 +265,7 @@ export async function getPublicWebsiteBundle(db: Db) {
   }
 
   const [menu, directUpi, razorpayCfg, activeLocations, upcomingEvents, activeCoupons, plans, recentFeedback] = await Promise.all([
-    qrChannel ? loadChannelMenu(db, businessId, qrChannel.id) : Promise.resolve(null),
+    qrChannel ? loadChannelMenu(db, businessId, qrChannel.id, { includeUnavailable: true }) : Promise.resolve(null),
     getDirectUpiConfig(db, businessId),
     getRazorpayConfig(db, businessId),
     db.select().from(s.locations).where(and(eq(s.locations.businessId, businessId), eq(s.locations.isActive, true))).orderBy(asc(s.locations.name)),

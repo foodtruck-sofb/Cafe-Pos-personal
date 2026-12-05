@@ -952,7 +952,10 @@ export function WebsiteStudioClient({
                             : "flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50/40 px-3 py-2 text-left text-xs"
                         }
                       >
-                        <span className="truncate font-semibold text-ink">{prod.displayName}</span>
+                        <span className="truncate font-semibold text-ink">
+                          {prod.displayName}
+                          {!prod.available ? <span className="ml-1 text-[10px] text-amber-700">(POS Off)</span> : null}
+                        </span>
                         <Badge tone={prodHidden ? "neutral" : "green"}>{prodHidden ? "Unlive" : "Live"}</Badge>
                       </button>
                     );

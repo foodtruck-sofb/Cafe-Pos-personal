@@ -36,10 +36,10 @@ export default async function OrderPage({
 
   return (
     <SiteShell config={bundle.config}>
-      <div className="border-b border-line bg-surface px-4 py-6 text-center">
-        <h1 className="font-display text-2xl font-extrabold text-ink sm:text-3xl">{bundle.config.pages.order.title}</h1>
+      <div className="px-4 py-6 text-center" style={{ borderBottom: "1px solid var(--site-border)" }}>
+        <h1 className="font-display text-2xl font-extrabold sm:text-3xl">{bundle.config.pages.order.title}</h1>
         {bundle.config.pages.order.subtitle ? (
-          <p className="mt-1 text-sm text-muted">{bundle.config.pages.order.subtitle}</p>
+          <p className="mt-1 text-sm" style={{ color: "var(--site-muted)" }}>{bundle.config.pages.order.subtitle}</p>
         ) : null}
       </div>
       <WebOrderClient

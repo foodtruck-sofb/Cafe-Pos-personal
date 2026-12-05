@@ -85,6 +85,7 @@ export function CustomerOrderApp({
   initialCart,
   initialCategoryId,
   collectFullCustomerDetails = false,
+  embeddedInSite = false,
   razorpayEnabled = false,
   onRazorpayPay,
 }: {
@@ -112,6 +113,7 @@ export function CustomerOrderApp({
   initialCart?: CartLine[];
   initialCategoryId?: string;
   collectFullCustomerDetails?: boolean;
+  embeddedInSite?: boolean;
   razorpayEnabled?: boolean;
   onRazorpayPay?: (publicToken: string) => Promise<void>;
 }) {
@@ -336,10 +338,18 @@ export function CustomerOrderApp({
   const big = mode === "kiosk" || large;
 
   return (
-    <div className={cn("flex min-h-dvh flex-col bg-canvas selection:bg-brand-100", big && "text-lg", contrast && "bg-white contrast-125")}>
+    <div
+      className={cn(
+        "flex flex-col selection:bg-brand-100",
+        embeddedInSite ? "min-h-[65dvh] bg-transparent" : "min-h-dvh bg-canvas",
+        big && "text-lg",
+        contrast && "bg-white contrast-125",
+      )}
+    >
       <span className="sr-only" role="status" aria-live="polite">{addedAnnouncement}</span>
-      {/* Header */}
-      <header className="sticky top-0 z-40 flex items-center justify-between border-b border-brand-900/30 bg-gradient-to-r from-brand-950 via-brand-900 to-brand-950 px-4 py-3 text-white shadow-lg ft-slide-down">
+      {/* Header (hidden when embedded inside SiteShell unless in review step) */}
+      {!embeddedInSite || step === "review" ? (
+      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-brand-900/30 bg-gradient-to-r from-brand-950 via-brand-900 to-brand-950 px-4 py-3 text-white shadow-lg ft-slide-down">
         <div className="flex items-center gap-3">
           {step === "review" ? (
             <button
@@ -387,11 +397,12 @@ export function CustomerOrderApp({
               className="flex items-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-3.5 py-2 text-xs font-semibold text-white ft-press transition hover:bg-white/20"
             >
               <RotateCcw className="size-3.5" />
-              Start over
+              start over
             </button>
           ) : null}
         </div>
       </header>
+      ) : null}
 
       {/* STEP 1: Welcome (kiosk) */}
       {step === "welcome" ? (
@@ -441,7 +452,7 @@ export function CustomerOrderApp({
             </div>
           ) : (
             <>
-              <nav aria-label="Categories" className="sticky top-0 z-20 flex gap-2 overflow-x-auto border-b border-line bg-surface/95 px-4 py-2.5 ft-slide-down">
+              <nav aria-label="Categories" className="mx-auto flex w-full max-w-6xl gap-2 overflow-x-auto px-4 py-4">
                 {menu.categories.map((c) => {
                   const isActive = category?.id === c.id;
                   return (
@@ -450,15 +461,16 @@ export function CustomerOrderApp({
                       onClick={() => setCategoryId(c.id)}
                       aria-pressed={isActive}
                       className={cn(
-                        "flex shrink-0 items-center gap-2 rounded-full px-5 font-medium ft-press transition-all active:scale-95 ft-card-hover",
-                        big ? "h-14 text-lg" : "h-11 text-sm",
+                        "flex shrink-0 items-center gap-2 rounded-full px-4 font-bold ft-press transition-all active:scale-95",
+                        big ? "h-14 text-lg" : "h-10 text-xs sm:text-sm",
                         isActive
-                          ? "bg-brand-700 text-white shadow-sm shadow-brand-700/20"
-                          : "border border-line bg-canvas text-ink hover:bg-brand-50 hover:border-brand-300",
+                          ? "bg-brand-700 text-white shadow-sm"
+                          : "border border-line bg-surface text-ink hover:bg-brand-50",
                       )}
+                      style={embeddedInSite && isActive ? { backgroundColor: "var(--site-primary)" } : undefined}
                     >
                       {c.name}
-                      <span className={cn("flex size-5 items-center justify-center rounded-full text-[11px] font-bold", isActive ? "bg-white/20 text-white" : "bg-surface text-muted border border-line")}>
+                      <span className={cn("flex size-5 items-center justify-center rounded-full text-[11px] font-bold", isActive ? "bg-white/20 text-white" : "bg-canvas text-muted border border-line")}>
                         {c.products.length}
                       </span>
                     </button>
@@ -466,7 +478,7 @@ export function CustomerOrderApp({
                 })}
               </nav>
 
-              <main className="flex-1 px-3 sm:px-4 pt-3 sm:pt-4 pb-44">
+              <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-2 pb-44">
                 {/* Decorative ingredient mascots above menu grid */}
                 {mode === "kiosk" && (
                   <div className="mb-3 flex justify-center gap-2 ft-reveal">
@@ -476,7 +488,7 @@ export function CustomerOrderApp({
                     <IngredientMascot type="bun" size="sm" className="ingredient-wiggle" style={{ animationDelay: "1.2s" }} />
                   </div>
                 )}
-                <ul className={cn("grid gap-3 sm:gap-4", mode === "kiosk" ? "grid-cols-1 min-[480px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5" : "grid-cols-1 min-[500px]:grid-cols-2")}>
+                <ul className={cn("grid gap-4", mode === "kiosk" ? "grid-cols-1 min-[480px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5" : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4")}>
                   {category?.products.map((p, index) => {
                     const price = Math.min(...p.variants.map((v) => v.pricePaise));
                     const hasOptions = p.variants.length > 1 || p.modifierGroups.length > 0;
