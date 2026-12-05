@@ -4,6 +4,8 @@ import { z } from "zod";
 import { db } from "@/server/db/client";
 import { action } from "@/server/actions/safe-action";
 import { WebsiteConfigSchema } from "@/lib/website-config";
+import { invalidateCachePrefix } from "@/server/cache";
+import { saveConnection } from "@/server/services/integrations/service";
 import {
   activateMealPass,
   deleteMealPassPlan,
@@ -12,6 +14,29 @@ import {
   saveMealPassPlan,
   saveWebsiteConfig,
 } from "@/server/services/website";
+
+export const saveWebsiteGatewayAction = action(
+  {
+    schema: z.object({
+      provider: z.enum(["direct_upi", "razorpay"]),
+      credentials: z.record(z.string(), z.string()),
+    }),
+    permission: "integrations.manage",
+    revalidate: ["/onlineorders/order", "/website-studio", "/integrations"],
+  },
+  async (input, actor) => {
+    const res = await saveConnection(db, actor, {
+      provider: input.provider,
+      credentials: input.credentials,
+      syncOrders: true,
+      syncMenu: false,
+      syncAvailability: false,
+      autoAcceptOrders: false,
+    });
+    invalidateCachePrefix("website:");
+    return res;
+  },
+);
 
 export const saveWebsiteConfigAction = action(
   {

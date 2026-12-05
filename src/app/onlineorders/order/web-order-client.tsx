@@ -41,6 +41,7 @@ export function WebOrderClient({
   directUpi,
   razorpayEnabled,
   orderConfig,
+  checkoutConfig,
   initialReferralCode,
   initialCategoryId,
   initialSearch,
@@ -52,6 +53,7 @@ export function WebOrderClient({
   directUpi?: DirectUpiDetails | null;
   razorpayEnabled: boolean;
   orderConfig: WebsiteConfig["pages"]["order"];
+  checkoutConfig: WebsiteConfig["checkout"];
   initialReferralCode?: string;
   initialCategoryId?: string;
   initialSearch?: string;
@@ -108,6 +110,7 @@ export function WebOrderClient({
       razorpayEnabled={razorpayEnabled}
       onRazorpayPay={handleRazorpayPay}
       collectFullCustomerDetails
+      checkoutConfig={checkoutConfig}
       embeddedInSite
       showCouponBox={orderConfig.showCouponBox}
       showComboUpsells={orderConfig.showComboUpsells}

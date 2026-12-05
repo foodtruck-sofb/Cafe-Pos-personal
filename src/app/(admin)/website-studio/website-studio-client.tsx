@@ -5,6 +5,7 @@ import {
   ArrowDown,
   ArrowUp,
   Check,
+  CreditCard,
   ExternalLink,
   Eye,
   EyeOff,
@@ -39,6 +40,7 @@ import {
   redeemMealPassPunchAction,
   saveMealPassPlanAction,
   saveWebsiteConfigAction,
+  saveWebsiteGatewayAction,
 } from "./actions";
 
 type PlanRow = {
@@ -84,6 +86,15 @@ export type StudioMenuCategory = {
   products: { id: string; displayName: string; available: boolean }[];
 };
 
+export type GatewayStatus = {
+  upiId: string;
+  payeeName: string;
+  merchantCode: string;
+  upiConnected: boolean;
+  razorpayKeyId: string;
+  razorpayConnected: boolean;
+};
+
 export function WebsiteStudioClient({
   initialConfig,
   businessName,
@@ -92,6 +103,7 @@ export function WebsiteStudioClient({
   plans,
   customerPasses,
   menuCategories,
+  gatewayStatus,
 }: {
   initialConfig: WebsiteConfig;
   businessName: string;
@@ -100,10 +112,11 @@ export function WebsiteStudioClient({
   plans: PlanRow[];
   customerPasses: CustomerPassRow[];
   menuCategories: StudioMenuCategory[];
+  gatewayStatus: GatewayStatus;
 }) {
   const toast = useToast();
   const fmt = (p: number) => formatMoney(p, currency, locale);
-  const [tab, setTab] = useState<"brand" | "sliders" | "menu" | "home" | "pages" | "custom" | "passes" | "offline">("brand");
+  const [tab, setTab] = useState<"brand" | "sliders" | "menu" | "home" | "pages" | "custom" | "passes" | "checkout" | "offline">("brand");
   const [config, setConfig] = useState<WebsiteConfig>(initialConfig);
   const [expandedSectionId, setExpandedSectionId] = useState<string | null>(initialConfig.homeSections[0]?.id ?? null);
   const [selectedCustomPageId, setSelectedCustomPageId] = useState<string | null>(initialConfig.customPages[0]?.id ?? null);
@@ -116,8 +129,20 @@ export function WebsiteStudioClient({
   const [planSavings, setPlanSavings] = useState("Save ₹150");
   const [planBadge, setPlanBadge] = useState("Popular");
 
+  // Payment gateway setup state
+  const [upiId, setUpiId] = useState(gatewayStatus.upiId);
+  const [payeeName, setPayeeName] = useState(gatewayStatus.payeeName);
+  const [merchantCode, setMerchantCode] = useState(gatewayStatus.merchantCode);
+  const [rzKeyId, setRzKeyId] = useState(gatewayStatus.razorpayKeyId);
+  const [rzKeySecret, setRzKeySecret] = useState("");
+  const [rzWebhookSecret, setRzWebhookSecret] = useState("");
+
   const { run: runSaveConfig, pending: savingConfig } = useAction(saveWebsiteConfigAction, {
     onSuccess: () => toast({ tone: "success", message: "Website changes saved & published live!" }),
+  });
+
+  const { run: runSaveGateway, pending: savingGateway } = useAction(saveWebsiteGatewayAction, {
+    onSuccess: () => toast({ tone: "success", message: "Payment gateway credentials saved & live!" }),
   });
 
   const { run: runSavePlan, pending: savingPlan } = useAction(saveMealPassPlanAction, {
@@ -257,6 +282,7 @@ export function WebsiteStudioClient({
           { id: "pages", label: "Built-in Pages", icon: Globe },
           { id: "custom", label: "Custom Pages", icon: FileText },
           { id: "passes", label: "Meal Passes", icon: Ticket },
+          { id: "checkout", label: "Checkout & Payments", icon: CreditCard },
           { id: "offline", label: "Unlive / Coming Soon", icon: EyeOff },
         ].map((t) => {
           const Icon = t.icon;
@@ -1731,6 +1757,245 @@ export function WebsiteStudioClient({
           </Card>
         </div>
       ) : null}
+      {/* TAB: CHECKOUT & PAYMENTS */}
+      {tab === "checkout" ? (
+        <div className="grid gap-6 lg:grid-cols-2">
+          <Card>
+            <CardHeader
+              title="Checkout Payment Methods & Form Fields"
+              description="Enable or disable COD / Pay at Pickup, Direct UPI, Razorpay, and customer fields (click Save & Publish to apply)"
+            />
+            <CardBody className="space-y-4">
+              <div className="space-y-2.5 rounded-xl border border-line bg-canvas/50 p-4">
+                <p className="text-xs font-bold uppercase tracking-wider text-muted">Payment Options on Website</p>
+                <label className="flex items-center justify-between gap-2 text-sm font-semibold">
+                  <span>Allow Cash / Pay at Pickup (COD)</span>
+                  <input
+                    type="checkbox"
+                    checked={config.checkout.allowPayAtCounter}
+                    onChange={(e) =>
+                      setConfig({
+                        ...config,
+                        checkout: { ...config.checkout, allowPayAtCounter: e.target.checked },
+                      })
+                    }
+                    className="size-4 accent-brand-700"
+                  />
+                </label>
+                <label className="flex items-center justify-between gap-2 text-sm font-semibold">
+                  <span>Allow Direct UPI QR / App Pay</span>
+                  <input
+                    type="checkbox"
+                    checked={config.checkout.allowDirectUpi}
+                    onChange={(e) =>
+                      setConfig({
+                        ...config,
+                        checkout: { ...config.checkout, allowDirectUpi: e.target.checked },
+                      })
+                    }
+                    className="size-4 accent-brand-700"
+                  />
+                </label>
+                <label className="flex items-center justify-between gap-2 text-sm font-semibold">
+                  <span>Allow Razorpay Online Gateway</span>
+                  <input
+                    type="checkbox"
+                    checked={config.checkout.allowRazorpay}
+                    onChange={(e) =>
+                      setConfig({
+                        ...config,
+                        checkout: { ...config.checkout, allowRazorpay: e.target.checked },
+                      })
+                    }
+                    className="size-4 accent-brand-700"
+                  />
+                </label>
+                <label className="block pt-2 text-xs font-bold text-ink">
+                  Default Selected Payment Method
+                  <select
+                    value={config.checkout.defaultPaymentMethod}
+                    onChange={(e) =>
+                      setConfig({
+                        ...config,
+                        checkout: { ...config.checkout, defaultPaymentMethod: e.target.value as "online" | "counter" },
+                      })
+                    }
+                    className="mt-1 h-10 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
+                  >
+                    <option value="online">Pay Online Now (Recommended)</option>
+                    <option value="counter">Pay at Pickup / COD</option>
+                  </select>
+                </label>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="block text-xs font-bold text-ink">
+                  Online Pay Label
+                  <input
+                    value={config.checkout.onlinePayLabel}
+                    onChange={(e) =>
+                      setConfig({ ...config, checkout: { ...config.checkout, onlinePayLabel: e.target.value } })
+                    }
+                    className="mt-1 h-9 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
+                  />
+                </label>
+                <label className="block text-xs font-bold text-ink">
+                  COD / Pickup Pay Label
+                  <input
+                    value={config.checkout.counterPayLabel}
+                    onChange={(e) =>
+                      setConfig({ ...config, checkout: { ...config.checkout, counterPayLabel: e.target.value } })
+                    }
+                    className="mt-1 h-9 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
+                  />
+                </label>
+              </div>
+
+              <div className="space-y-2 border-t border-line pt-3">
+                <p className="text-xs font-bold uppercase tracking-wider text-muted">Customer Fields at Checkout</p>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {[
+                    { key: "requirePhone", label: "Require Mobile Number" },
+                    { key: "collectEmail", label: "Show Email Address Field" },
+                    { key: "collectBirthday", label: "Show Birthday Field" },
+                    { key: "allowNotes", label: "Show Kitchen Notes" },
+                    { key: "allowReferralCode", label: "Show Referral Code Box" },
+                  ].map((f) => (
+                    <label key={f.key} className="flex items-center gap-2 text-xs font-semibold">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(config.checkout[f.key as keyof typeof config.checkout])}
+                        onChange={(e) =>
+                          setConfig({
+                            ...config,
+                            checkout: { ...config.checkout, [f.key]: e.target.checked },
+                          })
+                        }
+                        className="size-4 accent-brand-700"
+                      />
+                      {f.label}
+                    </label>
+                  ))}
+                </div>
+              </div>
+            </CardBody>
+          </Card>
+
+          <div className="space-y-6">
+            <Card>
+              <CardHeader
+                title="Direct UPI Gateway (Zero Fees)"
+                description="Customers get a live UPI QR & GPay/PhonePe/Paytm link"
+                actions={<Badge tone={gatewayStatus.upiConnected ? "green" : "neutral"}>{gatewayStatus.upiConnected ? "Connected" : "Not Set"}</Badge>}
+              />
+              <CardBody className="space-y-3">
+                <label className="block text-xs font-bold text-ink">
+                  UPI ID / VPA
+                  <input
+                    value={upiId}
+                    onChange={(e) => setUpiId(e.target.value)}
+                    placeholder="e.g. yourname@okhdfcbank or 9876543210@paytm"
+                    className="mt-1 h-10 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
+                  />
+                </label>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="block text-xs font-bold text-ink">
+                    Payee / Business Name
+                    <input
+                      value={payeeName}
+                      onChange={(e) => setPayeeName(e.target.value)}
+                      className="mt-1 h-10 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
+                    />
+                  </label>
+                  <label className="block text-xs font-bold text-ink">
+                    Merchant Code (optional)
+                    <input
+                      value={merchantCode}
+                      onChange={(e) => setMerchantCode(e.target.value)}
+                      placeholder="e.g. 5812"
+                      className="mt-1 h-10 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
+                    />
+                  </label>
+                </div>
+                <Button
+                  size="sm"
+                  variant="primary"
+                  disabled={savingGateway || !upiId.trim() || !payeeName.trim()}
+                  onClick={() =>
+                    runSaveGateway({
+                      provider: "direct_upi",
+                      credentials: {
+                        upiId: upiId.trim(),
+                        payeeName: payeeName.trim(),
+                        ...(merchantCode.trim() ? { merchantCode: merchantCode.trim() } : {}),
+                      },
+                    })
+                  }
+                >
+                  Save Direct UPI
+                </Button>
+              </CardBody>
+            </Card>
+
+            <Card>
+              <CardHeader
+                title="Razorpay Online Gateway"
+                description="Accept UPI, Credit/Debit Cards & NetBanking at checkout"
+                actions={<Badge tone={gatewayStatus.razorpayConnected ? "green" : "neutral"}>{gatewayStatus.razorpayConnected ? "Connected" : "Not Set"}</Badge>}
+              />
+              <CardBody className="space-y-3">
+                <label className="block text-xs font-bold text-ink">
+                  Razorpay Key ID
+                  <input
+                    value={rzKeyId}
+                    onChange={(e) => setRzKeyId(e.target.value)}
+                    placeholder="rzp_live_... or rzp_test_..."
+                    className="mt-1 h-10 w-full rounded-xl border border-line bg-white px-3 font-mono text-xs font-normal"
+                  />
+                </label>
+                <label className="block text-xs font-bold text-ink">
+                  Razorpay Key Secret
+                  <input
+                    type="password"
+                    value={rzKeySecret}
+                    onChange={(e) => setRzKeySecret(e.target.value)}
+                    placeholder="Enter Key Secret to update"
+                    className="mt-1 h-10 w-full rounded-xl border border-line bg-white px-3 font-mono text-xs font-normal"
+                  />
+                </label>
+                <label className="block text-xs font-bold text-ink">
+                  Webhook Secret (optional)
+                  <input
+                    type="password"
+                    value={rzWebhookSecret}
+                    onChange={(e) => setRzWebhookSecret(e.target.value)}
+                    placeholder="Webhook secret for /api/webhooks/razorpay"
+                    className="mt-1 h-10 w-full rounded-xl border border-line bg-white px-3 font-mono text-xs font-normal"
+                  />
+                </label>
+                <Button
+                  size="sm"
+                  variant="primary"
+                  disabled={savingGateway || !rzKeyId.trim() || !rzKeySecret.trim()}
+                  onClick={() =>
+                    runSaveGateway({
+                      provider: "razorpay",
+                      credentials: {
+                        keyId: rzKeyId.trim(),
+                        keySecret: rzKeySecret.trim(),
+                        ...(rzWebhookSecret.trim() ? { webhookSecret: rzWebhookSecret.trim() } : {}),
+                      },
+                    })
+                  }
+                >
+                  Save Razorpay Credentials
+                </Button>
+              </CardBody>
+            </Card>
+          </div>
+        </div>
+      ) : null}
+
       {/* TAB 6: UNLIVE / COMING SOON */}
       {tab === "offline" ? (
         <div className="grid gap-6 lg:grid-cols-2">

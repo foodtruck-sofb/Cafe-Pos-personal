@@ -1,6 +1,7 @@
 import { db } from "@/server/db/client";
 import { requirePermission } from "@/server/auth/context";
 import { getChannelByCode, getSettings } from "@/server/services/business";
+import { getDirectUpiConfig, getRazorpayConfig } from "@/server/services/integrations/service";
 import { loadChannelMenu } from "@/server/services/menu";
 import { getWebsiteConfig, listCustomerMealPasses, listMealPassPlans } from "@/server/services/website";
 import { WebsiteStudioClient } from "./website-studio-client";
@@ -9,11 +10,13 @@ export const dynamic = "force-dynamic";
 
 export default async function WebsiteStudioPage() {
   const actor = await requirePermission("website.manage");
-  const [settings, config, plans, customerPasses] = await Promise.all([
+  const [settings, config, plans, customerPasses, directUpi, razorpay] = await Promise.all([
     getSettings(db, actor.businessId),
     getWebsiteConfig(db, actor.businessId),
     listMealPassPlans(db, actor.businessId),
     listCustomerMealPasses(db, actor.businessId),
+    getDirectUpiConfig(db, actor.businessId),
+    getRazorpayConfig(db, actor.businessId),
   ]);
 
   let menuCategories: {
@@ -42,6 +45,14 @@ export default async function WebsiteStudioPage() {
       plans={plans}
       customerPasses={customerPasses}
       menuCategories={menuCategories}
+      gatewayStatus={{
+        upiId: directUpi?.upiId ?? "",
+        payeeName: directUpi?.payeeName ?? settings.displayName,
+        merchantCode: directUpi?.merchantCode ?? "",
+        upiConnected: Boolean(directUpi),
+        razorpayKeyId: razorpay?.keyId ?? "",
+        razorpayConnected: Boolean(razorpay),
+      }}
     />
   );
 }

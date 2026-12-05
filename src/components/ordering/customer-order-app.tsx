@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Award, CheckCircle2, Clock, ChevronRight, Plus, RotateCcw, Search, ShieldCheck, Sparkles, Tag, Type, Utensils, Contrast, X } from "lucide-react";
 import type { ChannelMenu, MenuProduct } from "@/server/services/menu";
+import type { WebsiteConfig } from "@/lib/website-config";
 import { calculateOrder } from "@/lib/order-calc";
 import { formatMoney } from "@/lib/money";
 import { cn } from "@/lib/cn";
@@ -87,6 +88,7 @@ export function CustomerOrderApp({
   initialCategoryId,
   initialSearch = "",
   collectFullCustomerDetails = false,
+  checkoutConfig,
   embeddedInSite = false,
   razorpayEnabled = false,
   onRazorpayPay,
@@ -117,6 +119,7 @@ export function CustomerOrderApp({
   initialCategoryId?: string;
   initialSearch?: string;
   collectFullCustomerDetails?: boolean;
+  checkoutConfig?: WebsiteConfig["checkout"];
   embeddedInSite?: boolean;
   razorpayEnabled?: boolean;
   onRazorpayPay?: (publicToken: string) => Promise<void>;
@@ -136,8 +139,18 @@ export function CustomerOrderApp({
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [birthday, setBirthday] = useState("");
+  const hasOnlinePay = razorpayEnabled || Boolean(directUpi);
+  const allowCounterPay = checkoutConfig ? checkoutConfig.allowPayAtCounter : true;
+  const requirePhone = checkoutConfig ? checkoutConfig.requirePhone : collectFullCustomerDetails;
+  const showEmail = checkoutConfig ? checkoutConfig.collectEmail : collectFullCustomerDetails;
+  const showBirthday = checkoutConfig ? checkoutConfig.collectBirthday : collectFullCustomerDetails;
+  const showNotes = checkoutConfig ? checkoutConfig.allowNotes : true;
+  const showReferral = checkoutConfig ? checkoutConfig.allowReferralCode : true;
+
   const [paymentChoice, setPaymentChoice] = useState<"online" | "counter">(
-    razorpayEnabled || directUpi ? "online" : "counter",
+    hasOnlinePay && (!allowCounterPay || checkoutConfig?.defaultPaymentMethod !== "counter")
+      ? "online"
+      : "counter",
   );
   const [consent, setConsent] = useState(collectFullCustomerDetails);
   const [notes, setNotes] = useState("");
@@ -320,7 +333,7 @@ export function CustomerOrderApp({
 
   const submit = async () => {
     if (!name.trim()) return setError("Please enter a name so we can call you when it's ready.");
-    if (collectFullCustomerDetails && phone.trim().replace(/[^\d]/g, "").length < 7) {
+    if (requirePhone && phone.trim().replace(/[^\d]/g, "").length < 7) {
       return setError("Please enter your mobile number so we can save your order & loyalty points.");
     }
     setSubmitting(true);
@@ -853,7 +866,7 @@ export function CustomerOrderApp({
               <>
                 <label className="block">
                   <span className="mb-1.5 block text-sm font-bold text-ink">
-                    Mobile Number {collectFullCustomerDetails ? "*" : "(optional)"}
+                    Mobile Number {requirePhone ? "*" : "(optional)"}
                   </span>
                   <input
                     value={phone}
@@ -868,28 +881,32 @@ export function CustomerOrderApp({
                   </span>
                 </label>
 
-                {collectFullCustomerDetails ? (
+                {(showEmail || showBirthday) ? (
                   <div className="grid gap-3 sm:grid-cols-2">
-                    <label className="block">
-                      <span className="mb-1.5 block text-xs font-bold text-ink">Email Address (optional)</span>
-                      <input
-                        type="email"
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        autoComplete="email"
-                        placeholder="you@example.com"
-                        className="h-11 w-full rounded-xl border border-line bg-white px-3.5 text-sm font-medium transition focus:border-brand-500 focus:outline-none"
-                      />
-                    </label>
-                    <label className="block">
-                      <span className="mb-1.5 block text-xs font-bold text-ink">Birthday (for birthday treats)</span>
-                      <input
-                        type="date"
-                        value={birthday}
-                        onChange={(e) => setBirthday(e.target.value)}
-                        className="h-11 w-full rounded-xl border border-line bg-white px-3.5 text-sm font-medium transition focus:border-brand-500 focus:outline-none"
-                      />
-                    </label>
+                    {showEmail ? (
+                      <label className="block">
+                        <span className="mb-1.5 block text-xs font-bold text-ink">Email Address (optional)</span>
+                        <input
+                          type="email"
+                          value={email}
+                          onChange={(e) => setEmail(e.target.value)}
+                          autoComplete="email"
+                          placeholder="you@example.com"
+                          className="h-11 w-full rounded-xl border border-line bg-white px-3.5 text-sm font-medium transition focus:border-brand-500 focus:outline-none"
+                        />
+                      </label>
+                    ) : null}
+                    {showBirthday ? (
+                      <label className="block">
+                        <span className="mb-1.5 block text-xs font-bold text-ink">Birthday (for birthday treats)</span>
+                        <input
+                          type="date"
+                          value={birthday}
+                          onChange={(e) => setBirthday(e.target.value)}
+                          className="h-11 w-full rounded-xl border border-line bg-white px-3.5 text-sm font-medium transition focus:border-brand-500 focus:outline-none"
+                        />
+                      </label>
+                    ) : null}
                   </div>
                 ) : null}
 
@@ -907,54 +924,60 @@ export function CustomerOrderApp({
               </>
             ) : null}
 
-            {mode === "qr" && (razorpayEnabled || directUpi) ? (
+            {mode === "qr" && (hasOnlinePay || allowCounterPay) ? (
               <div className="border-t border-line/70 pt-3">
                 <p className="mb-2 text-xs font-bold uppercase tracking-wider text-muted">Payment Method</p>
-                <div className="grid gap-2 sm:grid-cols-2">
-                  <button
-                    type="button"
-                    onClick={() => setPaymentChoice("online")}
-                    className={cn(
-                      "rounded-xl border p-3 text-left text-xs transition",
-                      paymentChoice === "online"
-                        ? "border-brand-700 bg-brand-50 font-bold text-brand-950"
-                        : "border-line bg-white text-ink",
-                    )}
-                  >
-                    <p className="font-bold">Pay Online Now</p>
-                    <p className="mt-0.5 text-[11px] text-muted">
-                      {razorpayEnabled ? "UPI, Cards, NetBanking (Razorpay)" : "Instant UPI QR / GPay / PhonePe"}
-                    </p>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPaymentChoice("counter")}
-                    className={cn(
-                      "rounded-xl border p-3 text-left text-xs transition",
-                      paymentChoice === "counter"
-                        ? "border-brand-700 bg-brand-50 font-bold text-brand-950"
-                        : "border-line bg-white text-ink",
-                    )}
-                  >
-                    <p className="font-bold">Pay at Pickup</p>
-                    <p className="mt-0.5 text-[11px] text-muted">Cash or UPI at the counter</p>
-                  </button>
+                <div className={cn("grid gap-2", hasOnlinePay && allowCounterPay ? "sm:grid-cols-2" : "grid-cols-1")}>
+                  {hasOnlinePay ? (
+                    <button
+                      type="button"
+                      onClick={() => setPaymentChoice("online")}
+                      className={cn(
+                        "rounded-xl border p-3 text-left text-xs transition",
+                        paymentChoice === "online"
+                          ? "border-brand-700 bg-brand-50 font-bold text-brand-950"
+                          : "border-line bg-white text-ink",
+                      )}
+                    >
+                      <p className="font-bold">{checkoutConfig?.onlinePayLabel || "Pay Online Now"}</p>
+                      <p className="mt-0.5 text-[11px] text-muted">
+                        {razorpayEnabled ? "UPI, Cards, NetBanking (Razorpay)" : "Instant UPI QR / GPay / PhonePe"}
+                      </p>
+                    </button>
+                  ) : null}
+                  {allowCounterPay ? (
+                    <button
+                      type="button"
+                      onClick={() => setPaymentChoice("counter")}
+                      className={cn(
+                        "rounded-xl border p-3 text-left text-xs transition",
+                        paymentChoice === "counter"
+                          ? "border-brand-700 bg-brand-50 font-bold text-brand-950"
+                          : "border-line bg-white text-ink",
+                      )}
+                    >
+                      <p className="font-bold">{checkoutConfig?.counterPayLabel || "Pay at Pickup"}</p>
+                      <p className="mt-0.5 text-[11px] text-muted">Cash or UPI at the counter</p>
+                    </button>
+                  ) : null}
                 </div>
               </div>
             ) : null}
 
-            <label className="block">
-              <span className="mb-1.5 block text-sm font-bold text-ink">Kitchen Instructions (optional)</span>
-              <input
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                maxLength={200}
-                placeholder="e.g. extra crispy, sauce on the side"
-                className={cn("w-full rounded-xl border border-line bg-white px-4 font-medium transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200", big ? "h-16 text-lg" : "h-12 text-sm")}
-              />
-            </label>
+            {showNotes ? (
+              <label className="block">
+                <span className="mb-1.5 block text-sm font-bold text-ink">Kitchen Instructions (optional)</span>
+                <input
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  maxLength={200}
+                  placeholder="e.g. extra crispy, sauce on the side"
+                  className={cn("w-full rounded-xl border border-line bg-white px-4 font-medium transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200", big ? "h-16 text-lg" : "h-12 text-sm")}
+                />
+              </label>
+            ) : null}
 
-            {mode === "qr" ? (
+            {mode === "qr" && showReferral ? (
               <div className="block">
                 <span className="mb-1.5 block text-sm font-bold text-ink">Friend&apos;s Referral Code (optional)</span>
                 <div className="flex gap-2">

@@ -54,6 +54,7 @@ export default async function OrderPage({
         directUpi={bundle.directUpi}
         razorpayEnabled={bundle.razorpayEnabled}
         orderConfig={bundle.config.pages.order}
+        checkoutConfig={bundle.config.checkout}
         initialReferralCode={sp.ref?.trim().toUpperCase() || ""}
         initialCategoryId={sp.category || ""}
         initialSearch={sp.q || ""}

@@ -245,6 +245,33 @@ export const WebsiteConfigSchema = z.object({
     }),
   }),
   customPages: z.array(CustomWebsitePageSchema).default([]),
+  checkout: z
+    .object({
+      allowPayAtCounter: z.boolean().default(true),
+      allowDirectUpi: z.boolean().default(true),
+      allowRazorpay: z.boolean().default(true),
+      defaultPaymentMethod: z.enum(["online", "counter"]).default("online"),
+      requirePhone: z.boolean().default(true),
+      collectEmail: z.boolean().default(true),
+      collectBirthday: z.boolean().default(true),
+      allowNotes: z.boolean().default(true),
+      allowReferralCode: z.boolean().default(true),
+      onlinePayLabel: z.string().trim().max(60).default("Pay Online Now"),
+      counterPayLabel: z.string().trim().max(60).default("Pay at Pickup (Cash / UPI)"),
+    })
+    .default({
+      allowPayAtCounter: true,
+      allowDirectUpi: true,
+      allowRazorpay: true,
+      defaultPaymentMethod: "online",
+      requirePhone: true,
+      collectEmail: true,
+      collectBirthday: true,
+      allowNotes: true,
+      allowReferralCode: true,
+      onlinePayLabel: "Pay Online Now",
+      counterPayLabel: "Pay at Pickup (Cash / UPI)",
+    }),
 });
 
 export type WebsiteConfig = z.infer<typeof WebsiteConfigSchema>;
@@ -551,6 +578,19 @@ export function defaultWebsiteConfig(businessName = "Green Fork Kitchen"): Websi
         ],
       },
     ],
+    checkout: {
+      allowPayAtCounter: true,
+      allowDirectUpi: true,
+      allowRazorpay: true,
+      defaultPaymentMethod: "online",
+      requirePhone: true,
+      collectEmail: true,
+      collectBirthday: true,
+      allowNotes: true,
+      allowReferralCode: true,
+      onlinePayLabel: "Pay Online Now",
+      counterPayLabel: "Pay at Pickup (Cash / UPI)",
+    },
   };
 }
 
@@ -620,6 +660,7 @@ export function mergeWebsiteConfig(raw: unknown, businessName = "Green Fork Kitc
         secondaryCtaHref: sec.secondaryCtaHref ? normalizeCustomerHref(sec.secondaryCtaHref) : sec.secondaryCtaHref,
       })),
     })),
+    checkout: { ...defaults.checkout, ...(r.checkout ?? {}) },
   };
 }
 
