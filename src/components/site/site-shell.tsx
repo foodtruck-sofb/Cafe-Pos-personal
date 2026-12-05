@@ -3,8 +3,22 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Award, Camera, Home, MapPin, Menu, MessageCircle, Phone, ShoppingBag, Tag, Utensils, UtensilsCrossed, X } from "lucide-react";
-import type { WebsiteConfig } from "@/lib/website-config";
+import {
+  Award,
+  Bell,
+  Camera,
+  Flame,
+  Home,
+  MapPin,
+  Menu,
+  MessageCircle,
+  Phone,
+  ShoppingBag,
+  Tag,
+  UtensilsCrossed,
+  X,
+} from "lucide-react";
+import { isDarkHex, type WebsiteConfig } from "@/lib/website-config";
 import { cn } from "@/lib/cn";
 
 export function SiteShell({
@@ -17,10 +31,15 @@ export function SiteShell({
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
 
+  const isDark = isDarkHex(config.brand.backgroundColor);
+  const borderCol = isDark ? "rgba(255,255,255,0.09)" : "rgba(0,0,0,0.09)";
+  const mutedCol = isDark ? "rgba(250,250,249,0.64)" : "rgba(28,25,23,0.62)";
+
   const navLinks = [
     ...config.navigation.filter((n) => n.enabled),
     ...config.customPages
       .filter((p) => p.isPublished && p.showInNav)
+      .slice(0, 2)
       .map((p) => ({ id: p.id, label: p.title, href: `/onlineorders/p/${p.slug}`, enabled: true })),
   ];
 
@@ -30,7 +49,7 @@ export function SiteShell({
 
   return (
     <div
-      className="flex min-h-dvh flex-col"
+      className="flex min-h-dvh flex-col antialiased selection:bg-amber-500/30"
       style={
         {
           backgroundColor: config.brand.backgroundColor,
@@ -40,6 +59,8 @@ export function SiteShell({
           "--site-bg": config.brand.backgroundColor,
           "--site-surface": config.brand.surfaceColor,
           "--site-text": config.brand.textColor,
+          "--site-border": borderCol,
+          "--site-muted": mutedCol,
         } as React.CSSProperties
       }
     >
@@ -47,13 +68,15 @@ export function SiteShell({
       {config.announcementBar.enabled && config.announcementBar.text ? (
         <div
           className="px-4 py-2 text-center text-xs font-semibold text-white"
-          style={{ backgroundColor: config.brand.primaryColor }}
+          style={{
+            background: `linear-gradient(90deg, ${config.brand.primaryColor}, ${config.brand.accentColor})`,
+          }}
         >
           <span>{config.announcementBar.text}</span>
           {config.announcementBar.ctaLabel && config.announcementBar.ctaHref ? (
             <Link
               href={config.announcementBar.ctaHref}
-              className="ml-2 inline-flex items-center rounded-full bg-white/15 px-2.5 py-0.5 font-bold text-white underline-offset-2 hover:bg-white/25"
+              className="ml-2 inline-flex items-center rounded-full bg-black/25 px-2.5 py-0.5 font-bold text-white hover:bg-black/40"
             >
               {config.announcementBar.ctaLabel} →
             </Link>
@@ -61,33 +84,41 @@ export function SiteShell({
         </div>
       ) : null}
 
-      {/* Sticky Header */}
+      {/* Crisp Single-Row Header */}
       <header
-        className="sticky top-0 z-40 border-b border-line/80 backdrop-blur-md"
-        style={{ backgroundColor: `${config.brand.surfaceColor}e8` }}
+        className="sticky top-0 z-40 backdrop-blur-xl"
+        style={{
+          backgroundColor: isDark ? "rgba(12, 11, 10, 0.86)" : "rgba(255, 255, 255, 0.88)",
+          borderBottom: `1px solid ${borderCol}`,
+        }}
       >
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
-          <Link href="/onlineorders" className="flex items-center gap-2.5 min-w-0">
+          {/* Brand Logo */}
+          <Link href="/onlineorders" className="flex items-center gap-2.5 shrink-0">
             {config.brand.logoUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={config.brand.logoUrl} alt={config.brand.siteTitle} className="size-9 rounded-xl object-cover border border-line" />
+              <img
+                src={config.brand.logoUrl}
+                alt={config.brand.siteTitle}
+                className="size-9 rounded-xl object-cover"
+                style={{ border: `1px solid ${borderCol}` }}
+              />
             ) : (
               <span
-                className="grid size-9 shrink-0 place-items-center rounded-xl text-white shadow-xs"
-                style={{ backgroundColor: config.brand.primaryColor }}
+                className="grid size-9 shrink-0 place-items-center rounded-xl text-white shadow-sm"
+                style={{
+                  background: `linear-gradient(135deg, ${config.brand.primaryColor}, ${config.brand.accentColor})`,
+                }}
               >
-                <Utensils className="size-4" />
+                <Flame className="size-4" />
               </span>
             )}
-            <div className="min-w-0">
-              <p className="truncate font-display text-base font-extrabold tracking-tight text-ink">
-                {config.brand.siteTitle}
-              </p>
-              <p className="hidden truncate text-[11px] text-muted sm:block">{config.brand.tagline}</p>
-            </div>
+            <span className="font-display text-base font-extrabold tracking-tight sm:text-lg whitespace-nowrap">
+              {config.brand.siteTitle}
+            </span>
           </Link>
 
-          {/* Desktop Nav */}
+          {/* Desktop Single-Line Nav */}
           <nav className="hidden items-center gap-1 md:flex" aria-label="Main navigation">
             {navLinks.map((item) => {
               const active = pathname === item.href;
@@ -96,9 +127,10 @@ export function SiteShell({
                   key={item.id}
                   href={item.href}
                   className={cn(
-                    "rounded-xl px-3 py-2 text-sm font-semibold transition-colors",
-                    active ? "bg-brand-50 text-brand-900" : "text-ink-secondary hover:bg-canvas hover:text-ink",
+                    "whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-bold uppercase tracking-wider transition",
+                    active ? "text-white shadow-xs" : "opacity-75 hover:opacity-100",
                   )}
+                  style={active ? { backgroundColor: config.brand.primaryColor } : undefined}
                 >
                   {item.label}
                 </Link>
@@ -106,20 +138,32 @@ export function SiteShell({
             })}
           </nav>
 
-          <div className="flex items-center gap-2">
+          {/* Right Quick Actions */}
+          <div className="flex items-center gap-2 shrink-0">
+            <Link
+              href="/onlineorders/offers"
+              aria-label="Offers & Deals"
+              className="hidden sm:grid size-9 place-items-center rounded-full transition hover:opacity-80"
+              style={{ backgroundColor: config.brand.surfaceColor, border: `1px solid ${borderCol}` }}
+            >
+              <Bell className="size-4" />
+            </Link>
             <Link
               href="/onlineorders/order"
-              className="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:opacity-95 sm:text-sm"
-              style={{ backgroundColor: config.brand.accentColor }}
+              className="inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-xs font-extrabold text-white shadow-md transition hover:opacity-95 whitespace-nowrap"
+              style={{
+                background: `linear-gradient(135deg, ${config.brand.primaryColor}, ${config.brand.accentColor})`,
+              }}
             >
-              <ShoppingBag className="size-4" />
+              <ShoppingBag className="size-3.5" />
               <span>Order Now</span>
             </Link>
             <button
               type="button"
               onClick={() => setMobileOpen((v) => !v)}
               aria-label="Toggle menu"
-              className="grid size-9 place-items-center rounded-xl border border-line bg-surface text-ink md:hidden"
+              className="grid size-9 place-items-center rounded-full md:hidden"
+              style={{ backgroundColor: config.brand.surfaceColor, border: `1px solid ${borderCol}` }}
             >
               {mobileOpen ? <X className="size-4" /> : <Menu className="size-4" />}
             </button>
@@ -128,33 +172,46 @@ export function SiteShell({
 
         {/* Mobile Nav Drawer */}
         {mobileOpen ? (
-          <nav className="border-t border-line bg-surface px-4 py-3 md:hidden" aria-label="Mobile navigation">
+          <nav
+            className="px-4 py-3 md:hidden"
+            style={{ backgroundColor: config.brand.surfaceColor, borderTop: `1px solid ${borderCol}` }}
+            aria-label="Mobile navigation"
+          >
             <div className="flex flex-col gap-1">
-              {navLinks.map((item) => (
-                <Link
-                  key={item.id}
-                  href={item.href}
-                  onClick={() => setMobileOpen(false)}
-                  className={cn(
-                    "rounded-xl px-3 py-2.5 text-sm font-semibold",
-                    pathname === item.href ? "bg-brand-50 text-brand-900" : "text-ink hover:bg-canvas",
-                  )}
-                >
-                  {item.label}
-                </Link>
-              ))}
+              {navLinks.map((item) => {
+                const active = pathname === item.href;
+                return (
+                  <Link
+                    key={item.id}
+                    href={item.href}
+                    onClick={() => setMobileOpen(false)}
+                    className="rounded-xl px-3 py-2.5 text-sm font-bold"
+                    style={
+                      active
+                        ? { backgroundColor: config.brand.primaryColor, color: "#ffffff" }
+                        : undefined
+                    }
+                  >
+                    {item.label}
+                  </Link>
+                );
+              })}
             </div>
           </nav>
         ) : null}
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 pb-20 md:pb-0">{children}</main>
+      <main className="flex-1 pb-24 md:pb-10">{children}</main>
 
       {/* Mobile Bottom Navigation Bar (App-style) */}
       <nav
         aria-label="Bottom navigation"
-        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-line bg-surface/95 px-2 py-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom,0px))] shadow-lg backdrop-blur-md md:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 px-2 py-1.5 pb-[calc(0.45rem+env(safe-area-inset-bottom,0px))] shadow-2xl backdrop-blur-xl md:hidden"
+        style={{
+          backgroundColor: isDark ? "rgba(20, 18, 16, 0.94)" : "rgba(255, 255, 255, 0.94)",
+          borderTop: `1px solid ${borderCol}`,
+        }}
       >
         {[
           { href: "/onlineorders", label: "Home", icon: Home },
@@ -169,32 +226,49 @@ export function SiteShell({
             <Link
               key={item.href}
               href={item.href}
-              className={cn(
-                "flex flex-col items-center justify-center gap-0.5 rounded-xl py-1 text-[10px] font-bold transition",
-                active ? "text-brand-800" : "text-muted",
-              )}
-              style={active ? { color: config.brand.accentColor } : undefined}
+              className="flex flex-col items-center justify-center gap-0.5 rounded-xl py-1 text-[10px] font-bold transition"
+              style={{ color: active ? config.brand.accentColor : mutedCol }}
             >
-              <Icon className="size-4" />
+              <span
+                className={cn("grid size-7 place-items-center rounded-full transition", active && "text-white")}
+                style={active ? { backgroundColor: config.brand.primaryColor } : undefined}
+              >
+                <Icon className="size-3.5" />
+              </span>
               <span>{item.label}</span>
             </Link>
           );
         })}
       </nav>
 
-      {/* Footer */}
-      <footer className="border-t border-line bg-brand-950 text-brand-100">
+      {/* Clean Editorial Footer */}
+      <footer
+        className="mt-10"
+        style={{
+          backgroundColor: isDark ? "#080706" : "#141210",
+          color: "#e7e5e4",
+          borderTop: `1px solid ${borderCol}`,
+        }}
+      >
         <div className="mx-auto grid max-w-6xl gap-8 px-4 py-12 sm:px-6 md:grid-cols-4">
           <div className="md:col-span-2 space-y-3">
-            <p className="font-display text-lg font-extrabold text-white">{config.brand.siteTitle}</p>
-            <p className="max-w-md text-sm text-brand-200/80">{config.brand.footerTagline || config.brand.tagline}</p>
+            <div className="flex items-center gap-2">
+              <span
+                className="grid size-8 place-items-center rounded-lg text-white"
+                style={{ backgroundColor: config.brand.primaryColor }}
+              >
+                <Flame className="size-4" />
+              </span>
+              <p className="font-display text-lg font-extrabold text-white">{config.brand.siteTitle}</p>
+            </div>
+            <p className="max-w-md text-sm text-stone-400">{config.brand.footerTagline || config.brand.tagline}</p>
             <div className="flex flex-wrap gap-2 pt-2">
               {whatsappHref ? (
                 <a
                   href={whatsappHref}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-500"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-emerald-500"
                 >
                   <MessageCircle className="size-3.5" /> WhatsApp
                 </a>
@@ -204,7 +278,7 @@ export function SiteShell({
                   href={config.contact.instagramUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/20"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-white/20"
                 >
                   <Camera className="size-3.5" /> {config.contact.instagramHandle || "Instagram"}
                 </a>
@@ -214,7 +288,7 @@ export function SiteShell({
                   href={config.contact.googleMapsUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/20"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-white/20"
                 >
                   <MapPin className="size-3.5" /> Directions
                 </a>
@@ -222,12 +296,12 @@ export function SiteShell({
             </div>
           </div>
 
-          <div className="space-y-2">
-            <p className="text-xs font-bold uppercase tracking-wider text-brand-300">Explore</p>
+          <div className="space-y-2.5">
+            <p className="text-xs font-bold uppercase tracking-wider text-stone-400">Quick Links</p>
             <ul className="space-y-1.5 text-sm">
               {navLinks.map((item) => (
                 <li key={item.id}>
-                  <Link href={item.href} className="text-brand-200 hover:text-white">
+                  <Link href={item.href} className="text-stone-300 hover:text-white">
                     {item.label}
                   </Link>
                 </li>
@@ -235,28 +309,32 @@ export function SiteShell({
             </ul>
           </div>
 
-          <div className="space-y-2">
-            <p className="text-xs font-bold uppercase tracking-wider text-brand-300">Visit &amp; Contact</p>
-            <ul className="space-y-1.5 text-sm text-brand-200">
+          <div className="space-y-2.5">
+            <p className="text-xs font-bold uppercase tracking-wider text-stone-400">Visit &amp; Order</p>
+            <ul className="space-y-1.5 text-sm text-stone-300">
               {config.contact.phone ? (
                 <li className="flex items-center gap-1.5">
-                  <Phone className="size-3.5 shrink-0" /> {config.contact.phone}
+                  <Phone className="size-3.5 shrink-0 text-stone-400" /> {config.contact.phone}
                 </li>
               ) : null}
               {config.contact.address ? (
                 <li className="flex items-start gap-1.5">
-                  <MapPin className="mt-0.5 size-3.5 shrink-0" /> <span>{config.contact.address}</span>
+                  <MapPin className="mt-0.5 size-3.5 shrink-0 text-stone-400" /> <span>{config.contact.address}</span>
                 </li>
               ) : null}
               <li className="pt-2">
-                <Link href="/onlineorders/order" className="text-xs font-semibold text-brand-200 underline underline-offset-4 hover:text-white">
+                <Link
+                  href="/onlineorders/order"
+                  className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold text-white"
+                  style={{ backgroundColor: config.brand.primaryColor }}
+                >
                   Order Pickup Online →
                 </Link>
               </li>
             </ul>
           </div>
         </div>
-        <div className="border-t border-white/10 px-4 py-4 text-center text-xs text-brand-300/70">
+        <div className="border-t border-white/10 px-4 py-4 text-center text-xs text-stone-500">
           {config.brand.copyrightText}
         </div>
       </footer>

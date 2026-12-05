@@ -307,7 +307,8 @@ export function WebsiteStudioClient({
                 <p className="text-xs font-bold text-ink">Quick Brand Color Presets</p>
                 <div className="flex flex-wrap gap-2">
                   {[
-                    { name: "Warm Terracotta (Ref)", primary: "#9a3412", accent: "#ea580c", bg: "#faf5ee", surface: "#ffffff", text: "#1c1917" },
+                    { name: "Midnight Grill (Dark Ref)", primary: "#ea580c", accent: "#f59e0b", bg: "#0c0b0a", surface: "#171412", text: "#fafaf9" },
+                    { name: "Warm Terracotta (Light)", primary: "#9a3412", accent: "#ea580c", bg: "#faf5ee", surface: "#ffffff", text: "#1c1917" },
                     { name: "Crispy Red & Gold", primary: "#991b1b", accent: "#ea580c", bg: "#fdf6f0", surface: "#ffffff", text: "#18181b" },
                     { name: "Forest Green & Amber", primary: "#194432", accent: "#d97706", bg: "#f8f6f0", surface: "#ffffff", text: "#111a15" },
                     { name: "Espresso Coffee", primary: "#3b2314", accent: "#d97706", bg: "#f7f3ee", surface: "#ffffff", text: "#1f140e" },

@@ -18,9 +18,9 @@ export default async function OffersPage() {
 
   return (
     <SiteShell config={bundle.config}>
-      <section className="border-b border-line bg-surface px-4 py-12 text-center sm:px-6">
-        <h1 className="font-display text-3xl font-extrabold text-ink sm:text-4xl">{cfg.title}</h1>
-        <p className="mx-auto mt-2 max-w-2xl text-sm text-muted sm:text-base">{cfg.subtitle}</p>
+      <section className="px-4 py-12 text-center sm:px-6" style={{ borderBottom: "1px solid var(--site-border)" }}>
+        <h1 className="font-display text-3xl font-extrabold sm:text-4xl">{cfg.title}</h1>
+        <p className="mx-auto mt-2 max-w-2xl text-sm sm:text-base" style={{ color: "var(--site-muted)" }}>{cfg.subtitle}</p>
       </section>
       <OffersClient
         offersConfig={cfg}

@@ -153,11 +153,11 @@ export const WebsiteConfigSchema = z.object({
     tagline: z.string().trim().max(160),
     logoUrl: z.string().trim().max(300).default(""),
     heroImageUrl: z.string().trim().max(300).default(""),
-    primaryColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).default("#194432"),
-    accentColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).default("#d97706"),
-    backgroundColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).default("#faf5ee"),
-    surfaceColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).default("#ffffff"),
-    textColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).default("#1c1917"),
+    primaryColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).default("#ea580c"),
+    accentColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).default("#f59e0b"),
+    backgroundColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).default("#0c0b0a"),
+    surfaceColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).default("#171412"),
+    textColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).default("#fafaf9"),
     footerTagline: z.string().trim().max(240).default(""),
     copyrightText: z.string().trim().max(120).default(""),
     greetingText: z.string().trim().max(80).default("Hey, Food Lover! 👋"),
@@ -270,11 +270,11 @@ export function defaultWebsiteConfig(businessName = "Green Fork Kitchen"): Websi
       tagline: "High-Protein Bowls, Freshly Grilled Chicken & Street-Style Classics",
       logoUrl: "",
       heroImageUrl: "",
-      primaryColor: "#194432",
-      accentColor: "#d97706",
-      backgroundColor: "#faf5ee",
-      surfaceColor: "#ffffff",
-      textColor: "#1c1917",
+      primaryColor: "#ea580c",
+      accentColor: "#f59e0b",
+      backgroundColor: "#0c0b0a",
+      surfaceColor: "#171412",
+      textColor: "#fafaf9",
       footerTagline: "Macro-counted healthy meals & crowd-favorite comfort food, cooked fresh to order.",
       copyrightText: `© ${new Date().getFullYear()} ${businessName}. All rights reserved.`,
       greetingText: "Hey, Food Lover! 👋",
@@ -317,7 +317,7 @@ export function defaultWebsiteConfig(businessName = "Green Fork Kitchen"): Websi
         ctaHref: "/onlineorders/order",
         bannerHref: "/onlineorders/order",
         imageUrl: "",
-        bgColor: "#194432",
+        bgColor: "#29150b",
       },
       {
         id: "slide-2",
@@ -329,7 +329,7 @@ export function defaultWebsiteConfig(businessName = "Green Fork Kitchen"): Websi
         ctaHref: "/onlineorders/offers",
         bannerHref: "/onlineorders/offers",
         imageUrl: "",
-        bgColor: "#9a3412",
+        bgColor: "#1f1610",
       },
     ],
     menuVisibility: {
@@ -619,4 +619,15 @@ export function mergeWebsiteConfig(raw: unknown, businessName = "Green Fork Kitc
       })),
     })),
   };
+}
+
+/** Returns true when a 6-digit hex color is dark (used for adaptive contrast on customer site). */
+export function isDarkHex(hex: string): boolean {
+  const clean = hex.replace("#", "");
+  if (clean.length !== 6) return true;
+  const r = Number.parseInt(clean.slice(0, 2), 16);
+  const g = Number.parseInt(clean.slice(2, 4), 16);
+  const b = Number.parseInt(clean.slice(4, 6), 16);
+  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  return luminance < 0.55;
 }

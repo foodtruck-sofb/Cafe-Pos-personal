@@ -2,8 +2,22 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Bell, ChevronLeft, ChevronRight, Flame, Heart, Plus, Search, ShoppingBag, Star, Tag, UtensilsCrossed } from "lucide-react";
-import type { WebsiteConfig } from "@/lib/website-config";
+import {
+  ArrowRight,
+  Award,
+  ChevronLeft,
+  ChevronRight,
+  Flame,
+  Heart,
+  Plus,
+  Search,
+  SlidersHorizontal,
+  Sparkles,
+  Star,
+  Tag,
+  UtensilsCrossed,
+} from "lucide-react";
+import { isDarkHex, type WebsiteConfig } from "@/lib/website-config";
 import type { ChannelMenu, MenuProduct } from "@/server/services/menu";
 import { formatMoney } from "@/lib/money";
 import { cn } from "@/lib/cn";
@@ -26,6 +40,10 @@ export function HomeStorefront({
   const [activeCatId, setActiveCatId] = useState<string>("all");
   const [favorites, setFavorites] = useState<string[]>([]);
   const [slideIdx, setSlideIdx] = useState(0);
+
+  const isDark = isDarkHex(config.brand.backgroundColor);
+  const borderCol = isDark ? "rgba(255,255,255,0.09)" : "rgba(0,0,0,0.08)";
+  const mutedCol = isDark ? "rgba(250,250,249,0.64)" : "rgba(28,25,23,0.62)";
 
   const heroSlides = useMemo(() => {
     const enabled = config.heroSlides.filter((s) => s.enabled);
@@ -53,7 +71,7 @@ export function HomeStorefront({
     if (heroSlides.length <= 1) return;
     const t = setInterval(() => {
       setSlideIdx((i) => (i + 1) % heroSlides.length);
-    }, 5000);
+    }, 5500);
     return () => clearInterval(t);
   }, [heroSlides.length]);
 
@@ -83,8 +101,7 @@ export function HomeStorefront({
     });
   }, [allProducts, activeCatId, search]);
 
-  const popularProducts = filteredProducts.slice(0, 6);
-  const bestSellingProducts = filteredProducts.slice(0, 4);
+  const popularProducts = filteredProducts.slice(0, 8);
   const topCoupon = coupons[0] ?? null;
 
   const toggleFav = (id: string) => {
@@ -92,59 +109,52 @@ export function HomeStorefront({
   };
 
   return (
-    <div className="mx-auto max-w-6xl space-y-8 px-4 pt-5 pb-8 sm:px-6">
-      {/* Top App Greeting + Search Bar */}
+    <div className="mx-auto max-w-6xl space-y-10 px-4 pt-6 pb-8 sm:px-6">
+      {/* Greeting + Search Bar */}
       <section className="space-y-4">
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <p className="text-xs font-semibold text-muted">{config.brand.greetingText}</p>
-            <h1 className="font-display text-xl font-extrabold tracking-tight text-ink sm:text-2xl">
+            <p className="text-xs font-bold uppercase tracking-widest" style={{ color: config.brand.accentColor }}>
+              {config.brand.greetingText}
+            </p>
+            <h1 className="mt-1 font-display text-2xl font-extrabold tracking-tight sm:text-3xl">
               {config.brand.tagline}
             </h1>
           </div>
-          <div className="flex items-center gap-2">
-            <Link
-              href="/onlineorders/offers"
-              aria-label="Active Offers"
-              className="relative grid size-10 place-items-center rounded-2xl border border-line bg-surface text-ink shadow-2xs hover:bg-brand-50"
-            >
-              <Bell className="size-4" />
-              {coupons.length > 0 ? (
-                <span
-                  className="absolute -top-1 -right-1 grid size-4 place-items-center rounded-full text-[10px] font-extrabold text-white"
-                  style={{ backgroundColor: config.brand.accentColor }}
-                >
-                  {coupons.length}
-                </span>
-              ) : null}
-            </Link>
-            <Link
-              href="/onlineorders/order"
-              aria-label="Order Bag"
-              className="grid size-10 place-items-center rounded-2xl border border-line bg-surface text-ink shadow-2xs hover:bg-brand-50"
-            >
-              <ShoppingBag className="size-4" />
-            </Link>
-          </div>
+          <Link
+            href="/onlineorders/rewards"
+            className="hidden sm:inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-bold transition hover:opacity-90"
+            style={{ backgroundColor: config.brand.surfaceColor, border: `1px solid ${borderCol}` }}
+          >
+            <Award className="size-4" style={{ color: config.brand.accentColor }} />
+            <span>Check My Rewards</span>
+          </Link>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2.5">
           <div className="relative flex-1">
-            <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted" />
+            <Search className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 opacity-50" />
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={config.brand.searchPlaceholder}
-              className="h-12 w-full rounded-2xl border border-line bg-surface pr-4 pl-10 text-sm font-medium text-ink shadow-2xs transition focus:border-brand-500 focus:outline-none"
+              className="h-12 w-full rounded-2xl pr-4 pl-11 text-sm font-medium transition focus:outline-none"
+              style={{
+                backgroundColor: config.brand.surfaceColor,
+                border: `1px solid ${borderCol}`,
+                color: config.brand.textColor,
+              }}
             />
           </div>
           <Link
             href="/onlineorders/order"
-            className="inline-flex h-12 shrink-0 items-center gap-1.5 rounded-2xl px-4 text-xs font-extrabold text-white shadow-sm transition hover:opacity-95 sm:px-5 sm:text-sm"
-            style={{ backgroundColor: config.brand.accentColor }}
+            aria-label="Filter and Order Menu"
+            className="grid size-12 shrink-0 place-items-center rounded-2xl text-white shadow-md transition hover:opacity-95"
+            style={{
+              background: `linear-gradient(135deg, ${config.brand.primaryColor}, ${config.brand.accentColor})`,
+            }}
           >
-            <span>Order Menu</span>
-            <ArrowRight className="size-4" />
+            <SlidersHorizontal className="size-4" />
           </Link>
         </div>
       </section>
@@ -152,42 +162,51 @@ export function HomeStorefront({
       {/* Hero Promo Slider Carousel */}
       {activeSlide ? (
         <section
-          className="relative overflow-hidden rounded-3xl p-6 text-white shadow-xl sm:p-9 transition-colors duration-500"
+          className="relative overflow-hidden rounded-3xl p-6 text-white shadow-2xl sm:p-10"
           style={{
-            background: `linear-gradient(135deg, ${activeSlide.bgColor || config.brand.primaryColor} 0%, #1c1917 100%)`,
+            background: `radial-gradient(circle at top right, ${config.brand.accentColor}38, transparent 55%), linear-gradient(135deg, ${activeSlide.bgColor || config.brand.primaryColor} 0%, #110e0c 100%)`,
+            border: "1px solid rgba(255,255,255,0.1)",
           }}
         >
-          <div className="grid items-center gap-6 md:grid-cols-12">
+          <div className="grid items-center gap-8 md:grid-cols-12">
             <div className="space-y-4 md:col-span-7">
               {activeSlide.eyebrow ? (
                 <span
-                  className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-white shadow-xs"
-                  style={{ backgroundColor: config.brand.accentColor }}
+                  className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-[11px] font-extrabold uppercase tracking-wider text-white shadow-sm"
+                  style={{ backgroundColor: config.brand.primaryColor }}
                 >
                   <Flame className="size-3.5" /> {activeSlide.eyebrow}
                 </span>
               ) : null}
               <Link href={activeSlide.bannerHref || activeSlide.ctaHref || "/onlineorders/order"} className="block group">
-                <h2 className="font-display text-3xl font-extrabold leading-tight tracking-tight text-white group-hover:underline sm:text-4xl lg:text-5xl">
+                <h2 className="font-display text-3xl font-extrabold leading-[1.1] tracking-tight text-white group-hover:opacity-90 sm:text-5xl">
                   {activeSlide.title}
                 </h2>
               </Link>
               {activeSlide.subtitle ? (
-                <p className="max-w-lg text-sm leading-relaxed text-white/85 sm:text-base">
+                <p className="max-w-lg text-sm leading-relaxed text-stone-200/90 sm:text-base">
                   {activeSlide.subtitle}
                 </p>
               ) : null}
-              <div className="flex flex-wrap gap-3 pt-1">
+              <div className="flex flex-wrap items-center gap-3 pt-2">
                 {activeSlide.ctaLabel ? (
                   <Link
                     href={activeSlide.ctaHref || activeSlide.bannerHref || "/onlineorders/order"}
-                    className="inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm font-extrabold text-white shadow-lg transition hover:opacity-95"
-                    style={{ backgroundColor: config.brand.accentColor }}
+                    className="inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm font-extrabold text-white shadow-lg transition hover:scale-[1.02]"
+                    style={{
+                      background: `linear-gradient(135deg, ${config.brand.primaryColor}, ${config.brand.accentColor})`,
+                    }}
                   >
                     <span>{activeSlide.ctaLabel}</span>
                     <ArrowRight className="size-4" />
                   </Link>
                 ) : null}
+                <Link
+                  href="/onlineorders/find-us"
+                  className="inline-flex items-center rounded-full border border-white/20 bg-white/10 px-5 py-3 text-xs font-bold uppercase tracking-wider text-white hover:bg-white/20"
+                >
+                  Find Truck
+                </Link>
               </div>
             </div>
 
@@ -200,29 +219,40 @@ export function HomeStorefront({
                 <img
                   src={activeSlide.imageUrl || config.brand.heroImageUrl}
                   alt={activeSlide.title}
-                  className="aspect-[4/3] w-full rounded-2xl border border-white/15 object-cover shadow-2xl transition hover:scale-[1.01]"
+                  className="aspect-[4/3] w-full rounded-2xl border border-white/15 object-cover shadow-2xl transition duration-300 hover:scale-[1.02]"
                 />
               ) : (
-                <div className="grid grid-cols-2 gap-2.5">
-                  {allProducts.slice(0, 4).map((p) => (
-                    <div
-                      key={p.id}
-                      className="rounded-2xl border border-white/15 bg-white/10 p-3 backdrop-blur-xs transition hover:bg-white/15"
-                    >
-                      <p className="truncate text-xs font-bold text-white">{p.displayName}</p>
-                      <p className="mt-1 text-[11px] font-extrabold text-amber-300">
-                        {p.variants[0] ? fmt(p.variants[0].pricePaise) : "View"}
-                      </p>
-                    </div>
-                  ))}
+                <div className="rounded-2xl border border-white/15 bg-black/35 p-5 backdrop-blur-md">
+                  <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-amber-300">
+                    <span>Fresh Off The Grill</span>
+                    <Sparkles className="size-4" />
+                  </div>
+                  <div className="mt-3 space-y-2.5">
+                    {allProducts.slice(0, 3).map((p) => (
+                      <div
+                        key={p.id}
+                        className="flex items-center justify-between gap-3 rounded-xl bg-white/10 px-3.5 py-2.5"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-bold text-white">{p.displayName}</p>
+                          <p className="text-[11px] text-stone-300">
+                            {p.proteinGrams ? `${p.proteinGrams}g protein` : p.categoryName}
+                            {p.calories ? ` · ${p.calories} kcal` : ""}
+                          </p>
+                        </div>
+                        <span className="shrink-0 font-display text-sm font-extrabold text-amber-300">
+                          {p.variants[0] ? fmt(p.variants[0].pricePaise) : "View"}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
             </Link>
           </div>
 
-          {/* Slider Controls & Dots */}
           {heroSlides.length > 1 ? (
-            <div className="mt-5 flex items-center justify-between">
+            <div className="mt-6 flex items-center justify-between">
               <div className="flex items-center gap-1.5">
                 {heroSlides.map((sl, i) => (
                   <button
@@ -232,7 +262,7 @@ export function HomeStorefront({
                     onClick={() => setSlideIdx(i)}
                     className={cn(
                       "h-2 rounded-full transition-all",
-                      i === slideIdx % heroSlides.length ? "w-6 bg-white" : "w-2 bg-white/40 hover:bg-white/70",
+                      i === slideIdx % heroSlides.length ? "w-7 bg-white" : "w-2 bg-white/35 hover:bg-white/70",
                     )}
                   />
                 ))}
@@ -260,33 +290,27 @@ export function HomeStorefront({
         </section>
       ) : null}
 
-      {/* Horizontal Category Circles / Pills */}
+      {/* Horizontal Category Filter Strip */}
       {categories.length > 0 ? (
         <section className="space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className="font-display text-lg font-extrabold text-ink">Categories</h2>
-            <Link
-              href="/onlineorders/order"
-              className="text-xs font-bold hover:underline"
-              style={{ color: config.brand.accentColor }}
-            >
-              View All →
+            <h2 className="font-display text-lg font-extrabold tracking-tight sm:text-xl">Browse Categories</h2>
+            <Link href="/onlineorders/order" className="text-xs font-bold hover:underline" style={{ color: config.brand.accentColor }}>
+              Full Menu →
             </Link>
           </div>
-          <div className="flex gap-3 overflow-x-auto pb-2 no-scrollbar">
+          <div className="flex gap-3 overflow-x-auto pb-1 no-scrollbar">
             <button
               type="button"
               onClick={() => setActiveCatId("all")}
-              className={cn(
-                "flex shrink-0 flex-col items-center gap-1.5 rounded-2xl border px-4 py-3 text-xs font-bold transition",
+              className="flex shrink-0 items-center gap-2.5 rounded-2xl px-4 py-3 text-xs font-bold transition"
+              style={
                 activeCatId === "all"
-                  ? "border-brand-700 bg-brand-50 text-brand-950 shadow-xs"
-                  : "border-line bg-surface text-ink-secondary hover:bg-canvas",
-              )}
+                  ? { backgroundColor: config.brand.primaryColor, color: "#ffffff" }
+                  : { backgroundColor: config.brand.surfaceColor, border: `1px solid ${borderCol}` }
+              }
             >
-              <span className="grid size-10 place-items-center rounded-full bg-brand-700 text-white">
-                <UtensilsCrossed className="size-4" />
-              </span>
+              <UtensilsCrossed className="size-4" />
               <span>All Items</span>
             </button>
             {categories.map((cat) => {
@@ -297,22 +321,18 @@ export function HomeStorefront({
                   key={cat.id}
                   type="button"
                   onClick={() => setActiveCatId(cat.id)}
-                  className={cn(
-                    "flex shrink-0 flex-col items-center gap-1.5 rounded-2xl border px-4 py-3 text-xs font-bold transition",
+                  className="flex shrink-0 items-center gap-2.5 rounded-2xl px-4 py-3 text-xs font-bold transition"
+                  style={
                     active
-                      ? "border-brand-700 bg-brand-50 text-brand-950 shadow-xs"
-                      : "border-line bg-surface text-ink-secondary hover:bg-canvas",
-                  )}
+                      ? { backgroundColor: config.brand.primaryColor, color: "#ffffff" }
+                      : { backgroundColor: config.brand.surfaceColor, border: `1px solid ${borderCol}` }
+                  }
                 >
                   {firstImg ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={firstImg} alt={cat.name} className="size-10 rounded-full object-cover border border-line" />
-                  ) : (
-                    <span className="grid size-10 place-items-center rounded-full bg-amber-100 font-display text-sm font-extrabold text-amber-900">
-                      {cat.name.slice(0, 1)}
-                    </span>
-                  )}
-                  <span className="max-w-[84px] truncate">{cat.name}</span>
+                    <img src={firstImg} alt={cat.name} className="size-6 rounded-full object-cover" />
+                  ) : null}
+                  <span className="whitespace-nowrap">{cat.name}</span>
                 </button>
               );
             })}
@@ -320,11 +340,16 @@ export function HomeStorefront({
         </section>
       ) : null}
 
-      {/* Popular Picks Grid */}
+      {/* Signature Dishes / Popular Picks */}
       {popularProducts.length > 0 ? (
-        <section className="space-y-3">
+        <section className="space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="font-display text-lg font-extrabold text-ink">{config.brand.popularTitle}</h2>
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-widest" style={{ color: config.brand.accentColor }}>
+                Chef&apos;s Favorites
+              </p>
+              <h2 className="font-display text-xl font-extrabold tracking-tight sm:text-2xl">{config.brand.popularTitle}</h2>
+            </div>
             <Link
               href={activeCatId === "all" ? "/onlineorders/order" : `/onlineorders/order?category=${activeCatId}`}
               className="text-xs font-bold hover:underline"
@@ -333,32 +358,52 @@ export function HomeStorefront({
               View All →
             </Link>
           </div>
-          <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-6">
+
+          <div
+            className={cn(
+              "grid gap-4",
+              popularProducts.length === 1
+                ? "grid-cols-1 sm:grid-cols-2"
+                : popularProducts.length === 2
+                  ? "grid-cols-1 sm:grid-cols-2"
+                  : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4",
+            )}
+          >
             {popularProducts.map((p, idx) => {
               const isFav = favorites.includes(p.id);
               const price = p.variants[0]?.pricePaise ?? 0;
               return (
                 <div
                   key={p.id}
-                  className="group flex flex-col justify-between overflow-hidden rounded-2xl border border-line bg-surface p-2.5 shadow-2xs transition hover:-translate-y-0.5 hover:shadow-md"
+                  className="group flex flex-col justify-between overflow-hidden rounded-3xl p-3.5 shadow-md transition hover:-translate-y-1"
+                  style={{
+                    backgroundColor: config.brand.surfaceColor,
+                    border: `1px solid ${borderCol}`,
+                  }}
                 >
                   <div>
-                    <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl bg-canvas">
+                    <div
+                      className="relative aspect-[16/10] w-full overflow-hidden rounded-2xl"
+                      style={{
+                        background: `linear-gradient(135deg, ${config.brand.primaryColor}35, ${config.brand.accentColor}20)`,
+                      }}
+                    >
                       {p.imageUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
                           src={p.imageUrl}
                           alt={p.displayName}
-                          className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                          className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
                         />
                       ) : (
-                        <div className="grid h-full w-full place-items-center text-brand-700/40">
-                          <UtensilsCrossed className="size-6" />
+                        <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 opacity-60">
+                          <UtensilsCrossed className="size-8" style={{ color: config.brand.accentColor }} />
+                          <span className="text-[10px] font-bold uppercase tracking-widest">{p.categoryName}</span>
                         </div>
                       )}
                       <span
-                        className="absolute top-2 left-2 rounded-full px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wider text-white"
-                        style={{ backgroundColor: idx === 0 ? config.brand.accentColor : config.brand.primaryColor }}
+                        className="absolute top-2.5 left-2.5 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-white shadow-xs"
+                        style={{ backgroundColor: idx === 0 ? config.brand.primaryColor : config.brand.accentColor }}
                       >
                         {p.proteinGrams ? `${p.proteinGrams}g Protein` : idx === 0 ? "Bestseller" : "Popular"}
                       </span>
@@ -366,29 +411,37 @@ export function HomeStorefront({
                         type="button"
                         onClick={() => toggleFav(p.id)}
                         aria-label="Favorite"
-                        className="absolute top-2 right-2 grid size-7 place-items-center rounded-full bg-white/90 text-ink shadow-2xs"
+                        className="absolute top-2.5 right-2.5 grid size-8 place-items-center rounded-full bg-black/50 text-white backdrop-blur-xs"
                       >
-                        <Heart className={cn("size-3.5", isFav ? "fill-red-500 text-red-500" : "text-muted")} />
+                        <Heart className={cn("size-4", isFav ? "fill-red-500 text-red-500" : "text-white")} />
                       </button>
                     </div>
-                    <h3 className="mt-2.5 line-clamp-1 font-display text-sm font-bold text-ink">{p.displayName}</h3>
-                    <p className="line-clamp-1 text-[11px] text-muted">
-                      {p.calories ? `${p.calories} kcal · ` : ""}
-                      {p.categoryName}
-                    </p>
-                    <div className="mt-1 flex items-center gap-1 text-[11px] font-bold text-amber-600">
-                      <Star className="size-3 fill-amber-400 text-amber-500" /> 4.8
+
+                    <div className="mt-3.5 space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="font-display text-base font-extrabold line-clamp-1">{p.displayName}</h3>
+                        <span className="inline-flex items-center gap-0.5 text-xs font-bold text-amber-400 shrink-0">
+                          <Star className="size-3.5 fill-amber-400" /> 4.9
+                        </span>
+                      </div>
+                      <p className="line-clamp-2 text-xs leading-relaxed" style={{ color: mutedCol }}>
+                        {p.description || (p.calories ? `${p.calories} kcal · Freshly prepared to order` : "Freshly prepared to order")}
+                      </p>
                     </div>
                   </div>
-                  <div className="mt-2.5 flex items-center justify-between pt-2 border-t border-line/60">
-                    <span className="font-display text-sm font-extrabold text-ink">{fmt(price)}</span>
+
+                  <div
+                    className="mt-4 flex items-center justify-between pt-3"
+                    style={{ borderTop: `1px solid ${borderCol}` }}
+                  >
+                    <span className="font-display text-lg font-extrabold">{fmt(price)}</span>
                     <Link
                       href={`/onlineorders/order?category=${p.categoryIdResolved}`}
-                      aria-label={`Order ${p.displayName}`}
-                      className="grid size-8 place-items-center rounded-full text-white shadow-xs transition hover:opacity-90"
-                      style={{ backgroundColor: config.brand.accentColor }}
+                      className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-extrabold text-white shadow-sm transition hover:opacity-95"
+                      style={{ backgroundColor: config.brand.primaryColor }}
                     >
-                      <Plus className="size-4" />
+                      <Plus className="size-3.5" />
+                      <span>Order</span>
                     </Link>
                   </div>
                 </div>
@@ -398,94 +451,89 @@ export function HomeStorefront({
         </section>
       ) : null}
 
-      {/* Special Offer Banner Card */}
-      {topCoupon ? (
-        <section
-          className="flex flex-col justify-between gap-4 rounded-3xl p-6 text-white shadow-md sm:flex-row sm:items-center sm:p-7"
+      {/* Bento Deals & Rewards Strip */}
+      <section className="grid gap-4 md:grid-cols-2">
+        {topCoupon ? (
+          <div
+            className="flex flex-col justify-between gap-4 rounded-3xl p-6 text-white shadow-lg"
+            style={{
+              background: `linear-gradient(135deg, ${config.brand.primaryColor}, ${config.brand.accentColor})`,
+            }}
+          >
+            <div className="space-y-1.5">
+              <span className="inline-flex items-center gap-1 text-[11px] font-extrabold uppercase tracking-wider text-white/90">
+                <Tag className="size-3.5" /> Special Offer
+              </span>
+              <h3 className="font-display text-2xl font-extrabold">{topCoupon.name}</h3>
+              <p className="text-sm text-white/90">
+                {topCoupon.kind === "percent" ? `${topCoupon.value / 100}% OFF` : `${fmt(topCoupon.value)} OFF`}
+                {topCoupon.minOrderPaise > 0 ? ` above ${fmt(topCoupon.minOrderPaise)}` : ""} · Code:{" "}
+                <strong className="font-mono underline">{topCoupon.code}</strong>
+              </p>
+            </div>
+            <Link
+              href="/onlineorders/order"
+              className="inline-flex w-fit items-center gap-2 rounded-full bg-white px-5 py-2.5 text-xs font-extrabold text-stone-950 shadow-sm"
+            >
+              <span>Claim &amp; Order</span>
+              <ArrowRight className="size-3.5" />
+            </Link>
+          </div>
+        ) : (
+          <div
+            className="flex flex-col justify-between gap-4 rounded-3xl p-6 text-white shadow-lg"
+            style={{
+              background: `linear-gradient(135deg, ${config.brand.primaryColor}, ${config.brand.accentColor})`,
+            }}
+          >
+            <div className="space-y-1.5">
+              <span className="inline-flex items-center gap-1 text-[11px] font-extrabold uppercase tracking-wider text-white/90">
+                <Sparkles className="size-3.5" /> Meal Passes &amp; Combos
+              </span>
+              <h3 className="font-display text-2xl font-extrabold">Save Daily With Meal Passes</h3>
+              <p className="text-sm text-white/90">
+                Lock in lower per-meal prices on your favorite protein bowls and combos.
+              </p>
+            </div>
+            <Link
+              href="/onlineorders/offers"
+              className="inline-flex w-fit items-center gap-2 rounded-full bg-white px-5 py-2.5 text-xs font-extrabold text-stone-950 shadow-sm"
+            >
+              <span>Explore Offers</span>
+              <ArrowRight className="size-3.5" />
+            </Link>
+          </div>
+        )}
+
+        <div
+          className="flex flex-col justify-between gap-4 rounded-3xl p-6 shadow-md"
           style={{
-            background: `linear-gradient(90deg, #1f140e 0%, ${config.brand.primaryColor} 100%)`,
+            backgroundColor: config.brand.surfaceColor,
+            border: `1px solid ${borderCol}`,
           }}
         >
           <div className="space-y-1.5">
-            <span className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-amber-300">
-              <Tag className="size-3.5" /> Special Offer
-            </span>
-            <h2 className="font-display text-2xl font-extrabold">{topCoupon.name}</h2>
-            <p className="text-sm text-white/80">
-              {topCoupon.kind === "percent" ? `${topCoupon.value / 100}% OFF` : `${fmt(topCoupon.value)} OFF`}
-              {topCoupon.minOrderPaise > 0 ? ` on orders above ${fmt(topCoupon.minOrderPaise)}` : " on your online order"}
-            </p>
-            <div className="pt-1">
-              <span className="inline-block rounded-xl bg-white px-3.5 py-1.5 font-mono text-xs font-extrabold text-ink">
-                Use Code: {topCoupon.code}
-              </span>
-            </div>
-          </div>
-          <Link
-            href="/onlineorders/order"
-            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-extrabold text-white shadow-lg"
-            style={{ backgroundColor: config.brand.accentColor }}
-          >
-            <span>Order Now</span>
-            <ArrowRight className="size-4" />
-          </Link>
-        </section>
-      ) : null}
-
-      {/* Best Selling Horizontal Rows */}
-      {bestSellingProducts.length > 0 ? (
-        <section className="space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="font-display text-lg font-extrabold text-ink">{config.brand.bestSellingTitle}</h2>
-            <Link
-              href="/onlineorders/order"
-              className="text-xs font-bold hover:underline"
+            <span
+              className="inline-flex items-center gap-1 text-[11px] font-extrabold uppercase tracking-wider"
               style={{ color: config.brand.accentColor }}
             >
-              View All →
-            </Link>
+              <Award className="size-3.5" /> Loyalty &amp; Punch Card
+            </span>
+            <h3 className="font-display text-2xl font-extrabold">Earn Points on Every Order</h3>
+            <p className="text-sm" style={{ color: mutedCol }}>
+              {config.pages.rewards.punchCardRewardText}
+            </p>
           </div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {bestSellingProducts.map((p) => {
-              const price = p.variants[0]?.pricePaise ?? 0;
-              return (
-                <Link
-                  key={p.id}
-                  href={`/onlineorders/order?category=${p.categoryIdResolved}`}
-                  className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-surface p-3 shadow-2xs transition hover:border-brand-300 hover:shadow-sm"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    {p.imageUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={p.imageUrl} alt={p.displayName} className="size-14 shrink-0 rounded-xl object-cover" />
-                    ) : (
-                      <div className="grid size-14 shrink-0 place-items-center rounded-xl bg-canvas text-brand-700/50">
-                        <UtensilsCrossed className="size-5" />
-                      </div>
-                    )}
-                    <div className="min-w-0">
-                      <p className="truncate font-display text-sm font-bold text-ink">{p.displayName}</p>
-                      <p className="truncate text-xs text-muted">
-                        {p.proteinGrams ? `${p.proteinGrams}g protein` : p.categoryName}
-                        {p.calories ? ` · ${p.calories} kcal` : ""}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-3 shrink-0">
-                    <span className="font-display text-sm font-extrabold text-ink">{fmt(price)}</span>
-                    <span
-                      className="grid size-9 place-items-center rounded-xl text-white"
-                      style={{ backgroundColor: config.brand.accentColor }}
-                    >
-                      <Plus className="size-4" />
-                    </span>
-                  </div>
-                </Link>
-              );
-            })}
-          </div>
-        </section>
-      ) : null}
+          <Link
+            href="/onlineorders/rewards"
+            className="inline-flex w-fit items-center gap-2 rounded-full px-5 py-2.5 text-xs font-extrabold text-white"
+            style={{ backgroundColor: config.brand.primaryColor }}
+          >
+            <span>View My Points &amp; Stamps</span>
+            <ArrowRight className="size-3.5" />
+          </Link>
+        </div>
+      </section>
     </div>
   );
 }

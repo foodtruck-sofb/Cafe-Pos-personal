@@ -37,7 +37,7 @@ export default async function OnlineOrdersHome() {
         coupons={bundle.coupons}
       />
       {bundle.config.homeSections
-        .filter((sec) => sec.type !== "hero")
+        .filter((sec) => sec.type !== "hero" && sec.type !== "menu_highlights" && sec.type !== "combos_offers")
         .map((sec) => (
           <WebsiteSectionRenderer key={sec.id} section={sec} ctx={ctx} />
         ))}

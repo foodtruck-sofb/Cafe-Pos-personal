@@ -22,11 +22,14 @@ export default async function FindUsPage() {
 
   return (
     <SiteShell config={bundle.config}>
-      <section className="border-b border-line bg-surface px-4 py-12 text-center sm:px-6">
-        <h1 className="font-display text-3xl font-extrabold text-ink sm:text-4xl">{locCfg.title}</h1>
-        <p className="mx-auto mt-2 max-w-2xl text-sm text-muted sm:text-base">{locCfg.subtitle}</p>
+      <section className="px-4 py-12 text-center sm:px-6" style={{ borderBottom: "1px solid var(--site-border)" }}>
+        <h1 className="font-display text-3xl font-extrabold sm:text-4xl">{locCfg.title}</h1>
+        <p className="mx-auto mt-2 max-w-2xl text-sm sm:text-base" style={{ color: "var(--site-muted)" }}>{locCfg.subtitle}</p>
         {bundle.settings.operatingHours ? (
-          <p className="mt-3 inline-flex items-center rounded-full bg-brand-50 px-3.5 py-1 text-xs font-bold text-brand-800">
+          <p
+            className="mt-3 inline-flex items-center rounded-full px-3.5 py-1 text-xs font-bold text-white"
+            style={{ backgroundColor: "var(--site-primary)" }}
+          >
             Hours: {bundle.settings.operatingHours}
           </p>
         ) : null}
@@ -34,7 +37,7 @@ export default async function FindUsPage() {
 
       <section className="mx-auto max-w-6xl px-4 py-12 sm:px-6 space-y-12">
         <div>
-          <h2 className="font-display text-2xl font-extrabold text-ink">{locCfg.todaySpotlightTitle}</h2>
+          <h2 className="font-display text-2xl font-extrabold">{locCfg.todaySpotlightTitle}</h2>
           <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {bundle.locations.map((loc) => {
               const mapUrl =
@@ -44,19 +47,24 @@ export default async function FindUsPage() {
                     ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(loc.address)}`
                     : bundle.config.contact.googleMapsUrl || null;
               return (
-                <div key={loc.id} className="flex flex-col justify-between rounded-2xl border border-line bg-surface p-6 shadow-xs">
+                <div
+                  key={loc.id}
+                  className="flex flex-col justify-between rounded-3xl p-6 shadow-xs"
+                  style={{ backgroundColor: "var(--site-surface)", border: "1px solid var(--site-border)" }}
+                >
                   <div>
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-800">
-                      <span className="size-1.5 rounded-full bg-emerald-500" /> Active Pitch
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2.5 py-1 text-[11px] font-bold text-emerald-400">
+                      <span className="size-1.5 rounded-full bg-emerald-400" /> Active Pitch
                     </span>
-                    <h3 className="mt-3 font-display text-lg font-extrabold text-ink">{loc.name}</h3>
-                    {loc.address ? <p className="mt-1 text-sm text-muted">{loc.address}</p> : null}
-                    {loc.notes ? <p className="mt-2 text-xs text-ink-secondary">{loc.notes}</p> : null}
+                    <h3 className="mt-3 font-display text-lg font-extrabold">{loc.name}</h3>
+                    {loc.address ? <p className="mt-1 text-sm" style={{ color: "var(--site-muted)" }}>{loc.address}</p> : null}
+                    {loc.notes ? <p className="mt-2 text-xs" style={{ color: "var(--site-muted)" }}>{loc.notes}</p> : null}
                   </div>
-                  <div className="mt-5 flex flex-wrap gap-2 border-t border-line/70 pt-4">
+                  <div className="mt-5 flex flex-wrap gap-2 pt-4" style={{ borderTop: "1px solid var(--site-border)" }}>
                     <Link
                       href="/onlineorders/order"
-                      className="rounded-xl bg-brand-800 px-3.5 py-2 text-xs font-bold text-white hover:bg-brand-900"
+                      className="rounded-full px-4 py-2 text-xs font-bold text-white"
+                      style={{ backgroundColor: "var(--site-primary)" }}
                     >
                       Order Pickup
                     </Link>
@@ -65,7 +73,8 @@ export default async function FindUsPage() {
                         href={mapUrl}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex items-center gap-1 rounded-xl border border-line bg-canvas px-3.5 py-2 text-xs font-bold text-ink hover:bg-surface"
+                        className="inline-flex items-center gap-1 rounded-full px-4 py-2 text-xs font-bold"
+                        style={{ border: "1px solid var(--site-border)" }}
                       >
                         <Navigation className="size-3.5" /> Directions
                       </a>
@@ -75,7 +84,10 @@ export default async function FindUsPage() {
               );
             })}
             {bundle.locations.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-line bg-surface p-6 text-sm text-muted sm:col-span-3">
+              <div
+                className="rounded-2xl p-6 text-sm sm:col-span-3"
+                style={{ backgroundColor: "var(--site-surface)", border: "1px dashed var(--site-border)", color: "var(--site-muted)" }}
+              >
                 No active truck pitches configured yet. Check back soon or contact us directly.
               </div>
             ) : null}

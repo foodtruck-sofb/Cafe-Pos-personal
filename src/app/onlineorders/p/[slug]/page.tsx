@@ -36,9 +36,9 @@ export default async function CustomSitePage({
 
   return (
     <SiteShell config={bundle.config}>
-      <section className="border-b border-line bg-surface px-4 py-10 text-center sm:px-6">
-        <h1 className="font-display text-3xl font-extrabold text-ink sm:text-4xl">{page.title}</h1>
-        {page.seoDescription ? <p className="mx-auto mt-2 max-w-2xl text-sm text-muted">{page.seoDescription}</p> : null}
+      <section className="px-4 py-10 text-center sm:px-6" style={{ borderBottom: "1px solid var(--site-border)" }}>
+        <h1 className="font-display text-3xl font-extrabold sm:text-4xl">{page.title}</h1>
+        {page.seoDescription ? <p className="mx-auto mt-2 max-w-2xl text-sm" style={{ color: "var(--site-muted)" }}>{page.seoDescription}</p> : null}
       </section>
       {page.sections.map((sec) => (
         <WebsiteSectionRenderer key={sec.id} section={sec} ctx={ctx} />
