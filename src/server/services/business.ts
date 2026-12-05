@@ -138,5 +138,6 @@ export async function updateSettings(
   });
   invalidateCache(`settings:${actor.businessId}`);
   invalidateCachePrefix(`channels:${actor.businessId}:`);
+  invalidateCachePrefix("website:");
   return row;
 }

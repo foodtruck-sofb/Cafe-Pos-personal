@@ -303,8 +303,10 @@ export function CustomerOrderApp({
 
   const tap = (p: MenuProduct) => {
     if (!p.available) return;
+    if (p.variants.every((v) => v.pricePaise <= 0)) return;
     if (p.variants.length === 1 && p.modifierGroups.length === 0) {
       const v = p.variants[0];
+      if (v.pricePaise <= 0) return;
       addLine({ productId: p.id, variantId: v.id, name: p.displayName, variantName: null, unitPricePaise: v.pricePaise, modifierOptionIds: [], modifierNames: [], quantity: 1, rates: p.taxRates });
     } else setSelected(p);
   };
@@ -332,6 +334,9 @@ export function CustomerOrderApp({
   };
 
   const submit = async () => {
+    if (!totals || totals.subtotalPaise <= 0) {
+      return setError("Your cart total must be greater than ₹0 before discounts.");
+    }
     if (!name.trim()) return setError("Please enter a name so we can call you when it's ready.");
     if (requirePhone && phone.trim().replace(/[^\d]/g, "").length < 7) {
       return setError("Please enter your mobile number so we can save your order & loyalty points.");

@@ -46,7 +46,8 @@ export function ProductCard({
   const variants = product.variants.filter((v) => v.available);
   const displayPrice = pricePaise ?? Math.min(...variants.map((v) => v.pricePaise));
   const unavailable = !product.available;
-  const disabled = unavailable || !onAdd;
+  const priceUnset = displayPrice <= 0;
+  const disabled = unavailable || priceUnset || !onAdd;
 
   return (
     <article
@@ -133,7 +134,7 @@ export function ProductCard({
 
         {disabled ? (
           <Badge tone="neutral" size="sm" className="shrink-0 shadow-xs">
-            Unavailable
+            {unavailable ? "Unavailable" : "Price TBD"}
           </Badge>
         ) : (
           <Button

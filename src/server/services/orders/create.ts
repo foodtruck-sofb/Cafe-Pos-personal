@@ -62,6 +62,8 @@ export type OrderContext = {
   truckId?: string | null;
   /** Whether kitchen may start before payment (kiosk/QR policy). Staff POS always sends to kitchen. */
   sendToKitchenBeforePayment?: boolean;
+  /** Reject items/orders with zero or negative price (used for public website orders). */
+  requirePositivePrices?: boolean;
   isDemo?: boolean;
 };
 
@@ -156,6 +158,9 @@ export async function createOrder(db: Db, actor: Actor, rawInput: CreateOrderInp
 
         const modifiersPaise = chosen.reduce((a, m) => a + m.pricePaise, 0);
         let unitPrice = variant.pricePaise + modifiersPaise;
+        if (ctx.requirePositivePrices && unitPrice <= 0) {
+          throw invalid(`${product.name} does not have a price set yet and cannot be ordered online.`);
+        }
         if (input.offline && item.clientUnitPricePaise !== undefined && item.clientUnitPricePaise !== unitPrice) {
           reviewReasons.push(`${product.name}: charged ${item.clientUnitPricePaise / 100} offline, current price ${unitPrice / 100}`);
           unitPrice = item.clientUnitPricePaise;
@@ -180,6 +185,9 @@ export async function createOrder(db: Db, actor: Actor, rawInput: CreateOrderInp
       }
 
       const subtotalPreview = lines.reduce((a, l) => a + l.unitPricePaise * l.quantity, 0);
+      if (ctx.requirePositivePrices && subtotalPreview <= 0) {
+        throw invalid("Order subtotal must be greater than zero.");
+      }
 
       let customerId: string | null = input.customer?.id ?? null;
       if (!customerId && input.customer?.phone) {

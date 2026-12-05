@@ -16,6 +16,10 @@ import {
   validatePublicReferralCode,
 } from "@/server/services/website";
 import { upsertCustomerByPhone } from "@/server/services/customers";
+import { updateSettings } from "@/server/services/business";
+import { createOrder } from "@/server/services/orders/create";
+import { eq } from "drizzle-orm";
+import * as s from "@/server/db/schema";
 
 describe("Customer Website CMS, Meal Passes & Growth", () => {
   it("saves website config, custom pages, and loads public bundle safely", async () => {
@@ -155,5 +159,48 @@ describe("Customer Website CMS, Meal Passes & Growth", () => {
         },
       }),
     ).rejects.toThrow(/paused/i);
+  });
+
+  it("blocks zero-price website orders, ignores ₹0 orders on punch card, and updates settings cleanly", async () => {
+    const db = await freshDb();
+    const { businessId, owner } = await setupBusiness(db);
+    const { variant, pos } = await menuFixture(db, owner);
+
+    // 1. Set variant price to 0 and verify public website order is rejected
+    await db.update(s.productVariants).set({ basePricePaise: 0 }).where(eq(s.productVariants.id, variant.id));
+    await expect(
+      placeWebsiteOrder(db, {
+        businessId,
+        ip: "127.0.0.1",
+        order: {
+          idempotencyKey: "web-order-zero-price-123",
+          items: [{ variantId: variant.id, quantity: 1, modifierOptionIds: [] }],
+          customerName: "Zero Tester",
+          customerPhone: "9555555555",
+          marketingConsent: false,
+        },
+      }),
+    ).rejects.toThrow(/price/i);
+
+    // 2. Even if a ₹0.00 order exists in DB, punch card must not count it
+    await createOrder(
+      db,
+      owner,
+      {
+        idempotencyKey: "pos-zero-order-123",
+        channelId: pos.id,
+        items: [{ variantId: variant.id, quantity: 1, modifierOptionIds: [] }],
+        customer: { name: "Zero Tester", phone: "9555555555", marketingConsent: false },
+      },
+      { source: "pos" },
+    );
+    const portal = await lookupCustomerPortalByPhone(db, businessId, "9555555555");
+    expect(portal).not.toBeNull();
+    expect(portal!.totalOrders).toBe(0);
+    expect(portal!.punchProgress).toBe(0);
+
+    // 3. updateSettings succeeds cleanly
+    const updated = await updateSettings(db, owner, { displayName: "Updated Cafe Name" });
+    expect(updated.displayName).toBe("Updated Cafe Name");
   });
 });

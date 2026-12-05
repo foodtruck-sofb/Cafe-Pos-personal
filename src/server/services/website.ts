@@ -400,7 +400,14 @@ export async function lookupCustomerPortalByPhone(db: Db, businessId: string, ra
   const [orderCountRow] = await db
     .select({ n: sql<number>`count(*)::int` })
     .from(s.orders)
-    .where(and(eq(s.orders.businessId, businessId), eq(s.orders.customerId, cust.id), sql`${s.orders.status} != 'cancelled'`));
+    .where(
+      and(
+        eq(s.orders.businessId, businessId),
+        eq(s.orders.customerId, cust.id),
+        sql`${s.orders.status} != 'cancelled'`,
+        sql`${s.orders.totalPaise} > 0`,
+      ),
+    );
 
   const totalOrders = orderCountRow?.n ?? 0;
 
@@ -633,7 +640,7 @@ export async function placeWebsiteOrder(
       loyaltyPointsToRedeem: o.loyaltyPointsToRedeem,
       fulfillment: "pickup",
     },
-    { source: "qr", sendToKitchenBeforePayment: settings.qrSendToKitchenBeforePayment },
+    { source: "qr", sendToKitchenBeforePayment: settings.qrSendToKitchenBeforePayment, requirePositivePrices: true },
   );
 
   // Apply referral bonus if a valid referral code was supplied and customer has phone
