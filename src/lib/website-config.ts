@@ -149,7 +149,7 @@ export const WebsiteConfigSchema = z.object({
     showPhoneButton: true,
   }),
   brand: z.object({
-    layoutTemplate: z.enum(["midnight_grill", "tastehouse", "ember_grill"]).default("tastehouse"),
+    layoutTemplate: z.enum(["midnight_grill", "tastehouse", "ember_grill", "burgry_gold"]).default("tastehouse"),
     siteTitle: z.string().trim().min(1).max(80),
     tagline: z.string().trim().max(160),
     logoUrl: z.string().trim().max(300).default(""),

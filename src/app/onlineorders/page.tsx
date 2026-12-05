@@ -4,6 +4,7 @@ import { getPublicWebsiteBundle } from "@/server/services/website";
 import { HomeStorefront } from "@/components/site/home-storefront";
 import { TasteHouseStorefront } from "@/components/site/tastehouse-storefront";
 import { EmberGrillStorefront } from "@/components/site/ember-grill-storefront";
+import { BurgryGoldStorefront } from "@/components/site/burgry-gold-storefront";
 import { WebsiteSectionRenderer } from "@/components/site/section-renderer";
 
 export const dynamic = "force-dynamic";
@@ -26,7 +27,17 @@ export default async function OnlineOrdersHome() {
 
   return (
     <>
-      {bundle.config.brand.layoutTemplate === "ember_grill" ? (
+      {bundle.config.brand.layoutTemplate === "burgry_gold" ? (
+        <BurgryGoldStorefront
+          config={bundle.config}
+          menu={bundle.menu}
+          currency={bundle.settings.currency}
+          locale={bundle.settings.locale}
+          coupons={bundle.coupons}
+          mealPassPlans={bundle.mealPassPlans}
+          recentFeedback={bundle.recentFeedback}
+        />
+      ) : bundle.config.brand.layoutTemplate === "ember_grill" ? (
         <EmberGrillStorefront
           config={bundle.config}
           menu={bundle.menu}
