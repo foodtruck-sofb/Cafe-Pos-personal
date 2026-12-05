@@ -1,0 +1,1244 @@
+"use client";
+
+import { useState } from "react";
+import {
+  ArrowDown,
+  ArrowUp,
+  Check,
+  ExternalLink,
+  Eye,
+  EyeOff,
+  FileText,
+  Globe,
+  Layout,
+  Palette,
+  Plus,
+  RotateCcw,
+  Save,
+  Sparkles,
+  Ticket,
+  Trash2,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Badge, Card, CardBody, CardHeader } from "@/components/ui/layout";
+import { useAction, useToast } from "@/components/ui/client";
+import { formatMoney } from "@/lib/money";
+import {
+  defaultWebsiteConfig,
+  type CustomWebsitePage,
+  type WebsiteConfig,
+  type WebsiteSection,
+} from "@/lib/website-config";
+import {
+  activateMealPassAction,
+  deleteMealPassPlanAction,
+  redeemMealPassPunchAction,
+  saveMealPassPlanAction,
+  saveWebsiteConfigAction,
+} from "./actions";
+
+type PlanRow = {
+  id: string;
+  name: string;
+  description: string | null;
+  mealsCount: number;
+  pricePaise: number;
+  savingsText: string | null;
+  badgeText: string | null;
+  isActive: boolean;
+  sortOrder: number;
+};
+
+type CustomerPassRow = {
+  id: string;
+  customerId: string;
+  customerName: string | null;
+  customerPhone: string | null;
+  planName: string;
+  totalMeals: number;
+  remainingMeals: number;
+  status: string;
+  createdAt: Date;
+};
+
+const SECTION_TYPES: { value: WebsiteSection["type"]; label: string }[] = [
+  { value: "hero", label: "Hero Banner" },
+  { value: "truck_status", label: "Live Truck Locations" },
+  { value: "menu_highlights", label: "Menu Highlights" },
+  { value: "combos_offers", label: "Deals & Meal Passes" },
+  { value: "nutrition_stats", label: "Feature / Nutrition Grid" },
+  { value: "testimonials", label: "Customer Testimonials" },
+  { value: "referral_banner", label: "Referral Banner" },
+  { value: "faq", label: "FAQ Accordion" },
+  { value: "rich_text", label: "Rich Text / Story Block" },
+  { value: "cta_banner", label: "Call-to-Action Banner" },
+];
+
+export function WebsiteStudioClient({
+  initialConfig,
+  businessName,
+  currency,
+  locale,
+  plans,
+  customerPasses,
+}: {
+  initialConfig: WebsiteConfig;
+  businessName: string;
+  currency: string;
+  locale: string;
+  plans: PlanRow[];
+  customerPasses: CustomerPassRow[];
+}) {
+  const toast = useToast();
+  const fmt = (p: number) => formatMoney(p, currency, locale);
+  const [tab, setTab] = useState<"brand" | "home" | "pages" | "custom" | "passes">("brand");
+  const [config, setConfig] = useState<WebsiteConfig>(initialConfig);
+  const [expandedSectionId, setExpandedSectionId] = useState<string | null>(initialConfig.homeSections[0]?.id ?? null);
+  const [selectedCustomPageId, setSelectedCustomPageId] = useState<string | null>(initialConfig.customPages[0]?.id ?? null);
+
+  // Meal Pass form state
+  const [planName, setPlanName] = useState("");
+  const [planDesc, setPlanDesc] = useState("");
+  const [planMeals, setPlanMeals] = useState("5");
+  const [planPriceRs, setPlanPriceRs] = useState("999");
+  const [planSavings, setPlanSavings] = useState("Save ₹150");
+  const [planBadge, setPlanBadge] = useState("Popular");
+
+  const { run: runSaveConfig, pending: savingConfig } = useAction(saveWebsiteConfigAction, {
+    onSuccess: () => toast({ tone: "success", message: "Website changes saved & published live!" }),
+  });
+
+  const { run: runSavePlan, pending: savingPlan } = useAction(saveMealPassPlanAction, {
+    onSuccess: () => {
+      setPlanName("");
+      setPlanDesc("");
+      toast({ tone: "success", message: "Meal pass plan saved." });
+    },
+  });
+
+  const { run: runDeletePlan } = useAction(deleteMealPassPlanAction, {
+    onSuccess: () => toast({ tone: "success", message: "Meal pass plan archived." }),
+  });
+
+  const { run: runActivatePass } = useAction(activateMealPassAction, {
+    onSuccess: () => toast({ tone: "success", message: "Meal pass activated!" }),
+  });
+
+  const { run: runRedeemPunch } = useAction(redeemMealPassPunchAction, {
+    onSuccess: () => toast({ tone: "success", message: "1 meal punch redeemed." }),
+  });
+
+  const moveHomeSection = (idx: number, dir: -1 | 1) => {
+    const next = [...config.homeSections];
+    const target = idx + dir;
+    if (target < 0 || target >= next.length) return;
+    [next[idx], next[target]] = [next[target], next[idx]];
+    setConfig({ ...config, homeSections: next });
+  };
+
+  const updateHomeSection = (id: string, patch: Partial<WebsiteSection>) => {
+    setConfig({
+      ...config,
+      homeSections: config.homeSections.map((s) => (s.id === id ? { ...s, ...patch } : s)),
+    });
+  };
+
+  const addHomeSection = (type: WebsiteSection["type"]) => {
+    const id = `sec-${crypto.randomUUID().slice(0, 8)}`;
+    const sec: WebsiteSection = {
+      id,
+      type,
+      enabled: true,
+      eyebrow: "New Section",
+      title: "Section Headline",
+      subtitle: "Add a short description here.",
+      body: "",
+      ctaLabel: "Order Now",
+      ctaHref: "/order",
+      secondaryCtaLabel: "",
+      secondaryCtaHref: "",
+      imageUrl: "",
+      items: [],
+    };
+    setConfig({ ...config, homeSections: [...config.homeSections, sec] });
+    setExpandedSectionId(id);
+  };
+
+  const activeCustomPage = config.customPages.find((p) => p.id === selectedCustomPageId) ?? null;
+
+  const updateCustomPage = (pageId: string, patch: Partial<CustomWebsitePage>) => {
+    setConfig({
+      ...config,
+      customPages: config.customPages.map((p) => (p.id === pageId ? { ...p, ...patch } : p)),
+    });
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Top Action Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-line bg-surface p-5 shadow-xs">
+        <div>
+          <h1 className="font-display text-2xl font-extrabold text-ink">Customer Website Studio</h1>
+          <p className="text-sm text-muted">
+            Full CMS control over every page, section, color, navigation link, and meal pass on your customer website.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <a
+            href="/"
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-line bg-canvas px-4 text-xs font-bold text-ink hover:bg-brand-50"
+          >
+            <ExternalLink className="size-3.5" /> View Live Site
+          </a>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              setConfig(defaultWebsiteConfig(businessName));
+              toast({ tone: "info", message: "Restored default template (click Save & Publish to apply)." });
+            }}
+          >
+            <RotateCcw className="mr-1.5 size-3.5" /> Reset Defaults
+          </Button>
+          <Button variant="primary" size="sm" disabled={savingConfig} onClick={() => runSaveConfig(config)}>
+            <Save className="mr-1.5 size-3.5" /> {savingConfig ? "Saving…" : "Save & Publish"}
+          </Button>
+        </div>
+      </div>
+
+      {/* Tabs */}
+      <div className="flex flex-wrap gap-2 border-b border-line pb-3">
+        {[
+          { id: "brand", label: "Brand, Nav & Contact", icon: Palette },
+          { id: "home", label: "Home Page Sections", icon: Layout },
+          { id: "pages", label: "Built-in Pages", icon: Globe },
+          { id: "custom", label: "Custom Pages", icon: FileText },
+          { id: "passes", label: "Meal Passes", icon: Ticket },
+        ].map((t) => {
+          const Icon = t.icon;
+          const active = tab === t.id;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setTab(t.id as typeof tab)}
+              className={
+                active
+                  ? "inline-flex items-center gap-2 rounded-xl bg-brand-800 px-4 py-2 text-xs font-bold text-white shadow-xs"
+                  : "inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-4 py-2 text-xs font-semibold text-ink-secondary hover:bg-canvas"
+              }
+            >
+              <Icon className="size-3.5" />
+              <span>{t.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* TAB 1: BRAND, NAV & CONTACT */}
+      {tab === "brand" ? (
+        <div className="grid gap-6 lg:grid-cols-2">
+          <Card>
+            <CardHeader title="Brand & Theme" description="Logo, colors, hero image, and footer copy" />
+            <CardBody className="space-y-4">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="block text-xs font-bold text-ink">
+                  Website Title
+                  <input
+                    value={config.brand.siteTitle}
+                    onChange={(e) => setConfig({ ...config, brand: { ...config.brand, siteTitle: e.target.value } })}
+                    className="mt-1 h-10 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
+                  />
+                </label>
+                <label className="block text-xs font-bold text-ink">
+                  Tagline
+                  <input
+                    value={config.brand.tagline}
+                    onChange={(e) => setConfig({ ...config, brand: { ...config.brand, tagline: e.target.value } })}
+                    className="mt-1 h-10 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
+                  />
+                </label>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="block text-xs font-bold text-ink">
+                  Primary Color
+                  <div className="mt-1 flex items-center gap-2">
+                    <input
+                      type="color"
+                      value={config.brand.primaryColor}
+                      onChange={(e) => setConfig({ ...config, brand: { ...config.brand, primaryColor: e.target.value } })}
+                      className="h-10 w-12 rounded-lg border border-line bg-white p-1"
+                    />
+                    <input
+                      value={config.brand.primaryColor}
+                      onChange={(e) => setConfig({ ...config, brand: { ...config.brand, primaryColor: e.target.value } })}
+                      className="h-10 flex-1 rounded-xl border border-line bg-white px-3 font-mono text-xs"
+                    />
+                  </div>
+                </label>
+                <label className="block text-xs font-bold text-ink">
+                  Accent / CTA Color
+                  <div className="mt-1 flex items-center gap-2">
+                    <input
+                      type="color"
+                      value={config.brand.accentColor}
+                      onChange={(e) => setConfig({ ...config, brand: { ...config.brand, accentColor: e.target.value } })}
+                      className="h-10 w-12 rounded-lg border border-line bg-white p-1"
+                    />
+                    <input
+                      value={config.brand.accentColor}
+                      onChange={(e) => setConfig({ ...config, brand: { ...config.brand, accentColor: e.target.value } })}
+                      className="h-10 flex-1 rounded-xl border border-line bg-white px-3 font-mono text-xs"
+                    />
+                  </div>
+                </label>
+              </div>
+              <label className="block text-xs font-bold text-ink">
+                Logo Image URL (optional)
+                <input
+                  value={config.brand.logoUrl}
+                  onChange={(e) => setConfig({ ...config, brand: { ...config.brand, logoUrl: e.target.value } })}
+                  placeholder="https://... or /uploads/..."
+                  className="mt-1 h-10 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
+                />
+              </label>
+              <label className="block text-xs font-bold text-ink">
+                Hero Image URL (optional)
+                <input
+                  value={config.brand.heroImageUrl}
+                  onChange={(e) => setConfig({ ...config, brand: { ...config.brand, heroImageUrl: e.target.value } })}
+                  placeholder="Leave blank to show live menu preview card"
+                  className="mt-1 h-10 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
+                />
+              </label>
+              <label className="block text-xs font-bold text-ink">
+                Footer Description
+                <textarea
+                  value={config.brand.footerTagline}
+                  onChange={(e) => setConfig({ ...config, brand: { ...config.brand, footerTagline: e.target.value } })}
+                  rows={2}
+                  className="mt-1 w-full rounded-xl border border-line bg-white p-3 text-sm font-normal"
+                />
+              </label>
+              <label className="block text-xs font-bold text-ink">
+                Copyright Text
+                <input
+                  value={config.brand.copyrightText}
+                  onChange={(e) => setConfig({ ...config, brand: { ...config.brand, copyrightText: e.target.value } })}
+                  className="mt-1 h-10 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
+                />
+              </label>
+            </CardBody>
+          </Card>
+
+          <div className="space-y-6">
+            <Card>
+              <CardHeader title="Top Announcement Bar" description="Promo banner pinned above the header" />
+              <CardBody className="space-y-3">
+                <label className="flex items-center gap-2 text-sm font-semibold">
+                  <input
+                    type="checkbox"
+                    checked={config.announcementBar.enabled}
+                    onChange={(e) => setConfig({ ...config, announcementBar: { ...config.announcementBar, enabled: e.target.checked } })}
+                    className="size-4 accent-brand-700"
+                  />
+                  Show Announcement Bar
+                </label>
+                <input
+                  value={config.announcementBar.text}
+                  onChange={(e) => setConfig({ ...config, announcementBar: { ...config.announcementBar, text: e.target.value } })}
+                  placeholder="Announcement text"
+                  className="h-10 w-full rounded-xl border border-line bg-white px-3 text-sm"
+                />
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <input
+                    value={config.announcementBar.ctaLabel}
+                    onChange={(e) => setConfig({ ...config, announcementBar: { ...config.announcementBar, ctaLabel: e.target.value } })}
+                    placeholder="Button label (e.g. View Passes)"
+                    className="h-10 rounded-xl border border-line bg-white px-3 text-sm"
+                  />
+                  <input
+                    value={config.announcementBar.ctaHref}
+                    onChange={(e) => setConfig({ ...config, announcementBar: { ...config.announcementBar, ctaHref: e.target.value } })}
+                    placeholder="Link (e.g. /offers)"
+                    className="h-10 rounded-xl border border-line bg-white px-3 text-sm"
+                  />
+                </div>
+              </CardBody>
+            </Card>
+
+            <Card>
+              <CardHeader title="Contact, WhatsApp & Social Links" description="Used in footer, catering CTA, and Google Review prompts" />
+              <CardBody className="grid gap-3 sm:grid-cols-2">
+                <label className="block text-xs font-bold text-ink">
+                  Phone
+                  <input
+                    value={config.contact.phone}
+                    onChange={(e) => setConfig({ ...config, contact: { ...config.contact, phone: e.target.value } })}
+                    className="mt-1 h-10 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
+                  />
+                </label>
+                <label className="block text-xs font-bold text-ink">
+                  WhatsApp Number (with country code)
+                  <input
+                    value={config.contact.whatsappNumber}
+                    onChange={(e) => setConfig({ ...config, contact: { ...config.contact, whatsappNumber: e.target.value } })}
+                    placeholder="e.g. 919876543210"
+                    className="mt-1 h-10 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
+                  />
+                </label>
+                <label className="block text-xs font-bold text-ink">
+                  Instagram Handle
+                  <input
+                    value={config.contact.instagramHandle}
+                    onChange={(e) => setConfig({ ...config, contact: { ...config.contact, instagramHandle: e.target.value } })}
+                    className="mt-1 h-10 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
+                  />
+                </label>
+                <label className="block text-xs font-bold text-ink">
+                  Instagram URL
+                  <input
+                    value={config.contact.instagramUrl}
+                    onChange={(e) => setConfig({ ...config, contact: { ...config.contact, instagramUrl: e.target.value } })}
+                    className="mt-1 h-10 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
+                  />
+                </label>
+                <label className="block text-xs font-bold text-ink sm:col-span-2">
+                  Google Review URL (shown after 4★/5★ feedback)
+                  <input
+                    value={config.contact.googleReviewUrl}
+                    onChange={(e) => setConfig({ ...config, contact: { ...config.contact, googleReviewUrl: e.target.value } })}
+                    placeholder="https://g.page/r/..."
+                    className="mt-1 h-10 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
+                  />
+                </label>
+                <label className="block text-xs font-bold text-ink sm:col-span-2">
+                  Google Maps URL
+                  <input
+                    value={config.contact.googleMapsUrl}
+                    onChange={(e) => setConfig({ ...config, contact: { ...config.contact, googleMapsUrl: e.target.value } })}
+                    className="mt-1 h-10 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
+                  />
+                </label>
+              </CardBody>
+            </Card>
+          </div>
+
+          {/* Header Navigation Editor */}
+          <Card className="lg:col-span-2">
+            <CardHeader
+              title="Header Navigation Links"
+              description="Add, rename, reorder, or hide links in the top navigation bar"
+              actions={
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() =>
+                    setConfig({
+                      ...config,
+                      navigation: [...config.navigation, { id: `nav-${Date.now()}`, label: "New Link", href: "/order", enabled: true }],
+                    })
+                  }
+                >
+                  <Plus className="mr-1 size-3.5" /> Add Nav Link
+                </Button>
+              }
+            />
+            <CardBody className="space-y-2">
+              {config.navigation.map((nav, i) => (
+                <div key={nav.id} className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-canvas/50 p-2.5">
+                  <input
+                    value={nav.label}
+                    onChange={(e) =>
+                      setConfig({
+                        ...config,
+                        navigation: config.navigation.map((n) => (n.id === nav.id ? { ...n, label: e.target.value } : n)),
+                      })
+                    }
+                    className="h-9 flex-1 min-w-[140px] rounded-lg border border-line bg-white px-2.5 text-sm font-semibold"
+                  />
+                  <input
+                    value={nav.href}
+                    onChange={(e) =>
+                      setConfig({
+                        ...config,
+                        navigation: config.navigation.map((n) => (n.id === nav.id ? { ...n, href: e.target.value } : n)),
+                      })
+                    }
+                    className="h-9 flex-1 min-w-[140px] rounded-lg border border-line bg-white px-2.5 font-mono text-xs"
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setConfig({
+                        ...config,
+                        navigation: config.navigation.map((n) => (n.id === nav.id ? { ...n, enabled: !n.enabled } : n)),
+                      })
+                    }
+                    className="rounded-lg border border-line bg-white px-2.5 py-1.5 text-xs font-bold"
+                  >
+                    {nav.enabled ? "Visible" : "Hidden"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={i === 0}
+                    onClick={() => {
+                      const next = [...config.navigation];
+                      [next[i], next[i - 1]] = [next[i - 1], next[i]];
+                      setConfig({ ...config, navigation: next });
+                    }}
+                    className="rounded-lg border border-line bg-white p-1.5 disabled:opacity-30"
+                  >
+                    <ArrowUp className="size-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={i === config.navigation.length - 1}
+                    onClick={() => {
+                      const next = [...config.navigation];
+                      [next[i], next[i + 1]] = [next[i + 1], next[i]];
+                      setConfig({ ...config, navigation: next });
+                    }}
+                    className="rounded-lg border border-line bg-white p-1.5 disabled:opacity-30"
+                  >
+                    <ArrowDown className="size-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfig({ ...config, navigation: config.navigation.filter((n) => n.id !== nav.id) })}
+                    className="rounded-lg border border-red-200 bg-white p-1.5 text-red-600 hover:bg-red-50"
+                  >
+                    <Trash2 className="size-3.5" />
+                  </button>
+                </div>
+              ))}
+            </CardBody>
+          </Card>
+        </div>
+      ) : null}
+
+      {/* TAB 2: HOME PAGE SECTIONS */}
+      {tab === "home" ? (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-line bg-surface p-4">
+            <p className="text-sm font-bold text-ink">Home Page Sections ({config.homeSections.length})</p>
+            <div className="flex flex-wrap gap-1.5">
+              {SECTION_TYPES.map((st) => (
+                <button
+                  key={st.value}
+                  type="button"
+                  onClick={() => addHomeSection(st.value)}
+                  className="inline-flex items-center gap-1 rounded-lg border border-line bg-canvas px-2.5 py-1.5 text-xs font-semibold hover:bg-brand-50"
+                >
+                  <Plus className="size-3" /> {st.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {config.homeSections.map((sec, idx) => {
+            const expanded = expandedSectionId === sec.id;
+            return (
+              <Card key={sec.id}>
+                <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
+                  <button
+                    type="button"
+                    onClick={() => setExpandedSectionId(expanded ? null : sec.id)}
+                    className="flex items-center gap-3 text-left"
+                  >
+                    <Badge tone={sec.enabled ? "green" : "neutral"}>{sec.type}</Badge>
+                    <span className="font-display text-base font-bold text-ink">{sec.title || "(Untitled Section)"}</span>
+                  </button>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => updateHomeSection(sec.id, { enabled: !sec.enabled })}
+                      className="rounded-lg border border-line px-2.5 py-1 text-xs font-bold"
+                    >
+                      {sec.enabled ? <Eye className="inline size-3.5 mr-1" /> : <EyeOff className="inline size-3.5 mr-1" />}
+                      {sec.enabled ? "Visible" : "Hidden"}
+                    </button>
+                    <button type="button" disabled={idx === 0} onClick={() => moveHomeSection(idx, -1)} className="rounded-lg border border-line p-1.5 disabled:opacity-30">
+                      <ArrowUp className="size-3.5" />
+                    </button>
+                    <button type="button" disabled={idx === config.homeSections.length - 1} onClick={() => moveHomeSection(idx, 1)} className="rounded-lg border border-line p-1.5 disabled:opacity-30">
+                      <ArrowDown className="size-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfig({ ...config, homeSections: config.homeSections.filter((s) => s.id !== sec.id) })}
+                      className="rounded-lg border border-red-200 p-1.5 text-red-600 hover:bg-red-50"
+                    >
+                      <Trash2 className="size-3.5" />
+                    </button>
+                  </div>
+                </div>
+
+                {expanded ? (
+                  <CardBody className="space-y-4 border-t border-line">
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <label className="block text-xs font-bold text-ink">
+                        Eyebrow / Badge
+                        <input
+                          value={sec.eyebrow}
+                          onChange={(e) => updateHomeSection(sec.id, { eyebrow: e.target.value })}
+                          className="mt-1 h-9 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
+                        />
+                      </label>
+                      <label className="block text-xs font-bold text-ink">
+                        Section Title
+                        <input
+                          value={sec.title}
+                          onChange={(e) => updateHomeSection(sec.id, { title: e.target.value })}
+                          className="mt-1 h-9 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
+                        />
+                      </label>
+                      <label className="block text-xs font-bold text-ink sm:col-span-2">
+                        Subtitle
+                        <input
+                          value={sec.subtitle}
+                          onChange={(e) => updateHomeSection(sec.id, { subtitle: e.target.value })}
+                          className="mt-1 h-9 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
+                        />
+                      </label>
+                      <label className="block text-xs font-bold text-ink sm:col-span-2">
+                        Body Text (for Rich Text / Story blocks)
+                        <textarea
+                          value={sec.body}
+                          onChange={(e) => updateHomeSection(sec.id, { body: e.target.value })}
+                          rows={3}
+                          className="mt-1 w-full rounded-xl border border-line bg-white p-3 text-sm font-normal"
+                        />
+                      </label>
+                      <label className="block text-xs font-bold text-ink">
+                        Primary Button Label
+                        <input
+                          value={sec.ctaLabel}
+                          onChange={(e) => updateHomeSection(sec.id, { ctaLabel: e.target.value })}
+                          className="mt-1 h-9 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
+                        />
+                      </label>
+                      <label className="block text-xs font-bold text-ink">
+                        Primary Button Link
+                        <input
+                          value={sec.ctaHref}
+                          onChange={(e) => updateHomeSection(sec.id, { ctaHref: e.target.value })}
+                          className="mt-1 h-9 w-full rounded-xl border border-line bg-white px-3 font-mono text-xs font-normal"
+                        />
+                      </label>
+                      <label className="block text-xs font-bold text-ink">
+                        Secondary Button Label
+                        <input
+                          value={sec.secondaryCtaLabel}
+                          onChange={(e) => updateHomeSection(sec.id, { secondaryCtaLabel: e.target.value })}
+                          className="mt-1 h-9 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
+                        />
+                      </label>
+                      <label className="block text-xs font-bold text-ink">
+                        Image URL (optional)
+                        <input
+                          value={sec.imageUrl}
+                          onChange={(e) => updateHomeSection(sec.id, { imageUrl: e.target.value })}
+                          className="mt-1 h-9 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
+                        />
+                      </label>
+                    </div>
+
+                    {/* Section Items (Stats, FAQs, Testimonials, Why-Us Cards) */}
+                    <div className="space-y-2 border-t border-line pt-3">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold uppercase tracking-wider text-muted">Section Cards / Items ({sec.items.length})</span>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() =>
+                            updateHomeSection(sec.id, {
+                              items: [...sec.items, { id: `item-${Date.now()}`, title: "New Item", description: "", badge: "", icon: "sparkles", imageUrl: "" }],
+                            })
+                          }
+                        >
+                          <Plus className="mr-1 size-3" /> Add Item
+                        </Button>
+                      </div>
+                      {sec.items.map((item) => (
+                        <div key={item.id} className="grid gap-2 rounded-xl border border-line bg-canvas/50 p-3 sm:grid-cols-12">
+                          <input
+                            value={item.title}
+                            onChange={(e) =>
+                              updateHomeSection(sec.id, {
+                                items: sec.items.map((it) => (it.id === item.id ? { ...it, title: e.target.value } : it)),
+                              })
+                            }
+                            placeholder="Title"
+                            className="h-9 rounded-lg border border-line bg-white px-2.5 text-xs font-bold sm:col-span-4"
+                          />
+                          <input
+                            value={item.badge}
+                            onChange={(e) =>
+                              updateHomeSection(sec.id, {
+                                items: sec.items.map((it) => (it.id === item.id ? { ...it, badge: e.target.value } : it)),
+                              })
+                            }
+                            placeholder="Badge"
+                            className="h-9 rounded-lg border border-line bg-white px-2.5 text-xs sm:col-span-2"
+                          />
+                          <input
+                            value={item.description}
+                            onChange={(e) =>
+                              updateHomeSection(sec.id, {
+                                items: sec.items.map((it) => (it.id === item.id ? { ...it, description: e.target.value } : it)),
+                              })
+                            }
+                            placeholder="Description"
+                            className="h-9 rounded-lg border border-line bg-white px-2.5 text-xs sm:col-span-5"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => updateHomeSection(sec.id, { items: sec.items.filter((it) => it.id !== item.id) })}
+                            className="grid h-9 place-items-center rounded-lg border border-red-200 bg-white text-red-600 hover:bg-red-50 sm:col-span-1"
+                          >
+                            <Trash2 className="size-3.5" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </CardBody>
+                ) : null}
+              </Card>
+            );
+          })}
+        </div>
+      ) : null}
+
+      {/* TAB 3: BUILT-IN PAGES */}
+      {tab === "pages" ? (
+        <div className="grid gap-6 lg:grid-cols-2">
+          <Card>
+            <CardHeader title="Order Page (/order)" description="Checkout features, upsells, coupons & loyalty redemption" />
+            <CardBody className="space-y-3">
+              <label className="block text-xs font-bold text-ink">
+                Page Title
+                <input
+                  value={config.pages.order.title}
+                  onChange={(e) => setConfig({ ...config, pages: { ...config.pages, order: { ...config.pages.order, title: e.target.value } } })}
+                  className="mt-1 h-9 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
+                />
+              </label>
+              <label className="block text-xs font-bold text-ink">
+                Subtitle
+                <input
+                  value={config.pages.order.subtitle}
+                  onChange={(e) => setConfig({ ...config, pages: { ...config.pages, order: { ...config.pages.order, subtitle: e.target.value } } })}
+                  className="mt-1 h-9 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
+                />
+              </label>
+              <div className="grid gap-2 sm:grid-cols-2 pt-1">
+                {[
+                  { key: "enabled", label: "Enable Online Ordering" },
+                  { key: "showCouponBox", label: "Show Promo Code Box" },
+                  { key: "showComboUpsells", label: "Show 1-Tap Combo Upsells" },
+                  { key: "showLoyaltyRedemption", label: "Show Loyalty Redemption" },
+                  { key: "showNutritionBadges", label: "Show Protein/Calorie Badges" },
+                ].map((f) => (
+                  <label key={f.key} className="flex items-center gap-2 text-xs font-semibold">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(config.pages.order[f.key as keyof typeof config.pages.order])}
+                      onChange={(e) =>
+                        setConfig({
+                          ...config,
+                          pages: { ...config.pages, order: { ...config.pages.order, [f.key]: e.target.checked } },
+                        })
+                      }
+                      className="size-4 accent-brand-700"
+                    />
+                    {f.label}
+                  </label>
+                ))}
+              </div>
+              <label className="block text-xs font-bold text-ink">
+                Deal Nudge Threshold (₹)
+                <input
+                  type="number"
+                  value={Math.round(config.pages.order.dealNudgeThresholdPaise / 100)}
+                  onChange={(e) =>
+                    setConfig({
+                      ...config,
+                      pages: {
+                        ...config.pages,
+                        order: { ...config.pages.order, dealNudgeThresholdPaise: Math.max(0, Number(e.target.value) || 0) * 100 },
+                      },
+                    })
+                  }
+                  className="mt-1 h-9 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
+                />
+              </label>
+              <label className="block text-xs font-bold text-ink">
+                Deal Nudge Text
+                <input
+                  value={config.pages.order.dealNudgeText}
+                  onChange={(e) => setConfig({ ...config, pages: { ...config.pages, order: { ...config.pages.order, dealNudgeText: e.target.value } } })}
+                  className="mt-1 h-9 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
+                />
+              </label>
+            </CardBody>
+          </Card>
+
+          <Card>
+            <CardHeader title="Find Us & Catering Page (/find-us)" description="Truck pitches, events & catering copy" />
+            <CardBody className="space-y-3">
+              <label className="block text-xs font-bold text-ink">
+                Page Title
+                <input
+                  value={config.pages.locations.title}
+                  onChange={(e) => setConfig({ ...config, pages: { ...config.pages, locations: { ...config.pages.locations, title: e.target.value } } })}
+                  className="mt-1 h-9 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
+                />
+              </label>
+              <label className="block text-xs font-bold text-ink">
+                Subtitle
+                <input
+                  value={config.pages.locations.subtitle}
+                  onChange={(e) => setConfig({ ...config, pages: { ...config.pages, locations: { ...config.pages.locations, subtitle: e.target.value } } })}
+                  className="mt-1 h-9 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
+                />
+              </label>
+              <label className="block text-xs font-bold text-ink">
+                Catering Headline
+                <input
+                  value={config.pages.locations.cateringTitle}
+                  onChange={(e) => setConfig({ ...config, pages: { ...config.pages, locations: { ...config.pages.locations, cateringTitle: e.target.value } } })}
+                  className="mt-1 h-9 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
+                />
+              </label>
+              <label className="block text-xs font-bold text-ink">
+                Catering Description
+                <textarea
+                  value={config.pages.locations.cateringBody}
+                  onChange={(e) => setConfig({ ...config, pages: { ...config.pages, locations: { ...config.pages.locations, cateringBody: e.target.value } } })}
+                  rows={2}
+                  className="mt-1 w-full rounded-xl border border-line bg-white p-2.5 text-sm font-normal"
+                />
+              </label>
+            </CardBody>
+          </Card>
+
+          <Card>
+            <CardHeader title="Offers & Referrals Page (/offers)" description="Coupons, Meal Passes & Referral bonus points" />
+            <CardBody className="space-y-3">
+              <label className="block text-xs font-bold text-ink">
+                Page Title
+                <input
+                  value={config.pages.offers.title}
+                  onChange={(e) => setConfig({ ...config, pages: { ...config.pages, offers: { ...config.pages.offers, title: e.target.value } } })}
+                  className="mt-1 h-9 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
+                />
+              </label>
+              <label className="block text-xs font-bold text-ink">
+                Referral Bonus Points (given to both referrer & friend)
+                <input
+                  type="number"
+                  value={config.pages.offers.referralBonusPoints}
+                  onChange={(e) =>
+                    setConfig({
+                      ...config,
+                      pages: { ...config.pages, offers: { ...config.pages.offers, referralBonusPoints: Math.max(0, Number(e.target.value) || 0) } },
+                    })
+                  }
+                  className="mt-1 h-9 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
+                />
+              </label>
+              <label className="block text-xs font-bold text-ink">
+                Referral Headline
+                <input
+                  value={config.pages.offers.referralTitle}
+                  onChange={(e) => setConfig({ ...config, pages: { ...config.pages, offers: { ...config.pages.offers, referralTitle: e.target.value } } })}
+                  className="mt-1 h-9 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
+                />
+              </label>
+            </CardBody>
+          </Card>
+
+          <Card>
+            <CardHeader title="Rewards & Punch Card Page (/rewards)" description="Stamp card target & reward text" />
+            <CardBody className="space-y-3">
+              <label className="block text-xs font-bold text-ink">
+                Page Title
+                <input
+                  value={config.pages.rewards.title}
+                  onChange={(e) => setConfig({ ...config, pages: { ...config.pages, rewards: { ...config.pages.rewards, title: e.target.value } } })}
+                  className="mt-1 h-9 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
+                />
+              </label>
+              <label className="block text-xs font-bold text-ink">
+                Punch Card Target (Orders to complete 1 card)
+                <input
+                  type="number"
+                  min={2}
+                  max={20}
+                  value={config.pages.rewards.punchCardTarget}
+                  onChange={(e) =>
+                    setConfig({
+                      ...config,
+                      pages: { ...config.pages, rewards: { ...config.pages.rewards, punchCardTarget: Math.min(20, Math.max(2, Number(e.target.value) || 5)) } },
+                    })
+                  }
+                  className="mt-1 h-9 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
+                />
+              </label>
+              <label className="block text-xs font-bold text-ink">
+                Punch Card Reward Text
+                <input
+                  value={config.pages.rewards.punchCardRewardText}
+                  onChange={(e) => setConfig({ ...config, pages: { ...config.pages, rewards: { ...config.pages.rewards, punchCardRewardText: e.target.value } } })}
+                  className="mt-1 h-9 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
+                />
+              </label>
+            </CardBody>
+          </Card>
+        </div>
+      ) : null}
+
+      {/* TAB 4: CUSTOM PAGES (/p/[slug]) */}
+      {tab === "custom" ? (
+        <div className="grid gap-6 lg:grid-cols-12">
+          <Card className="lg:col-span-4">
+            <CardHeader
+              title="Custom Pages"
+              description="Create /p/slug pages"
+              actions={
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => {
+                    const id = `page-${Date.now()}`;
+                    const newPage: CustomWebsitePage = {
+                      id,
+                      slug: `page-${config.customPages.length + 1}`,
+                      title: "New Custom Page",
+                      seoDescription: "",
+                      isPublished: true,
+                      showInNav: true,
+                      sections: [
+                        {
+                          id: `sec-${Date.now()}`,
+                          type: "rich_text",
+                          enabled: true,
+                          eyebrow: "Featured",
+                          title: "Page Headline",
+                          subtitle: "Short intro subtitle",
+                          body: "Write your page content here.",
+                          ctaLabel: "Order Now",
+                          ctaHref: "/order",
+                          secondaryCtaLabel: "",
+                          secondaryCtaHref: "",
+                          imageUrl: "",
+                          items: [],
+                        },
+                      ],
+                    };
+                    setConfig({ ...config, customPages: [...config.customPages, newPage] });
+                    setSelectedCustomPageId(id);
+                  }}
+                >
+                  <Plus className="mr-1 size-3.5" /> New Page
+                </Button>
+              }
+            />
+            <CardBody className="space-y-2">
+              {config.customPages.map((cp) => (
+                <div
+                  key={cp.id}
+                  className={`flex items-center justify-between rounded-xl border p-3 ${
+                    selectedCustomPageId === cp.id ? "border-brand-600 bg-brand-50" : "border-line bg-surface"
+                  }`}
+                >
+                  <button type="button" onClick={() => setSelectedCustomPageId(cp.id)} className="min-w-0 flex-1 text-left">
+                    <p className="truncate text-sm font-bold text-ink">{cp.title}</p>
+                    <p className="font-mono text-[11px] text-muted">/p/{cp.slug}</p>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfig({ ...config, customPages: config.customPages.filter((x) => x.id !== cp.id) })}
+                    className="rounded-lg p-1.5 text-red-600 hover:bg-red-50"
+                  >
+                    <Trash2 className="size-3.5" />
+                  </button>
+                </div>
+              ))}
+              {config.customPages.length === 0 ? <p className="text-xs text-muted">No custom pages yet.</p> : null}
+            </CardBody>
+          </Card>
+
+          <Card className="lg:col-span-8">
+            {activeCustomPage ? (
+              <>
+                <CardHeader
+                  title={`Editing: ${activeCustomPage.title}`}
+                  description={`/p/${activeCustomPage.slug}`}
+                  actions={
+                    <a href={`/p/${activeCustomPage.slug}`} target="_blank" rel="noreferrer" className="text-xs font-bold text-brand-700 hover:underline">
+                      Open Page ↗
+                    </a>
+                  }
+                />
+                <CardBody className="space-y-4">
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <label className="block text-xs font-bold text-ink">
+                      Page Title
+                      <input
+                        value={activeCustomPage.title}
+                        onChange={(e) => updateCustomPage(activeCustomPage.id, { title: e.target.value })}
+                        className="mt-1 h-9 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
+                      />
+                    </label>
+                    <label className="block text-xs font-bold text-ink">
+                      URL Slug (lowercase, hyphens)
+                      <input
+                        value={activeCustomPage.slug}
+                        onChange={(e) => updateCustomPage(activeCustomPage.id, { slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-") })}
+                        className="mt-1 h-9 w-full rounded-xl border border-line bg-white px-3 font-mono text-xs font-normal"
+                      />
+                    </label>
+                    <label className="block text-xs font-bold text-ink sm:col-span-2">
+                      SEO Description
+                      <input
+                        value={activeCustomPage.seoDescription}
+                        onChange={(e) => updateCustomPage(activeCustomPage.id, { seoDescription: e.target.value })}
+                        className="mt-1 h-9 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
+                      />
+                    </label>
+                  </div>
+                  <div className="flex gap-4">
+                    <label className="flex items-center gap-2 text-xs font-semibold">
+                      <input
+                        type="checkbox"
+                        checked={activeCustomPage.isPublished}
+                        onChange={(e) => updateCustomPage(activeCustomPage.id, { isPublished: e.target.checked })}
+                        className="size-4 accent-brand-700"
+                      />
+                      Published
+                    </label>
+                    <label className="flex items-center gap-2 text-xs font-semibold">
+                      <input
+                        type="checkbox"
+                        checked={activeCustomPage.showInNav}
+                        onChange={(e) => updateCustomPage(activeCustomPage.id, { showInNav: e.target.checked })}
+                        className="size-4 accent-brand-700"
+                      />
+                      Show in Top Navigation
+                    </label>
+                  </div>
+
+                  <div className="space-y-3 border-t border-line pt-4">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold uppercase tracking-wider text-muted">Page Sections</span>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() =>
+                          updateCustomPage(activeCustomPage.id, {
+                            sections: [
+                              ...activeCustomPage.sections,
+                              {
+                                id: `csec-${Date.now()}`,
+                                type: "rich_text",
+                                enabled: true,
+                                eyebrow: "",
+                                title: "New Section",
+                                subtitle: "",
+                                body: "",
+                                ctaLabel: "",
+                                ctaHref: "/order",
+                                secondaryCtaLabel: "",
+                                secondaryCtaHref: "",
+                                imageUrl: "",
+                                items: [],
+                              },
+                            ],
+                          })
+                        }
+                      >
+                        <Plus className="mr-1 size-3" /> Add Section
+                      </Button>
+                    </div>
+                    {activeCustomPage.sections.map((cs) => (
+                      <div key={cs.id} className="space-y-2 rounded-xl border border-line bg-canvas/50 p-3">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-bold text-brand-800">{cs.type}</span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateCustomPage(activeCustomPage.id, {
+                                sections: activeCustomPage.sections.filter((x) => x.id !== cs.id),
+                              })
+                            }
+                            className="text-red-600 hover:underline text-xs"
+                          >
+                            Remove
+                          </button>
+                        </div>
+                        <input
+                          value={cs.title}
+                          onChange={(e) =>
+                            updateCustomPage(activeCustomPage.id, {
+                              sections: activeCustomPage.sections.map((x) => (x.id === cs.id ? { ...x, title: e.target.value } : x)),
+                            })
+                          }
+                          placeholder="Section Title"
+                          className="h-9 w-full rounded-lg border border-line bg-white px-2.5 text-sm font-semibold"
+                        />
+                        <textarea
+                          value={cs.body}
+                          onChange={(e) =>
+                            updateCustomPage(activeCustomPage.id, {
+                              sections: activeCustomPage.sections.map((x) => (x.id === cs.id ? { ...x, body: e.target.value } : x)),
+                            })
+                          }
+                          rows={3}
+                          placeholder="Section content..."
+                          className="w-full rounded-lg border border-line bg-white p-2.5 text-sm"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </CardBody>
+              </>
+            ) : (
+              <CardBody className="py-12 text-center text-sm text-muted">Select or create a custom page on the left.</CardBody>
+            )}
+          </Card>
+        </div>
+      ) : null}
+
+      {/* TAB 5: MEAL PASSES */}
+      {tab === "passes" ? (
+        <div className="grid gap-6 lg:grid-cols-2">
+          <Card>
+            <CardHeader title="Create Meal Pass Plan" description="Prepaid bundles shown on /offers" />
+            <CardBody className="space-y-3">
+              <input
+                value={planName}
+                onChange={(e) => setPlanName(e.target.value)}
+                placeholder="Plan Name (e.g. 5-Meal Protein Pass)"
+                className="h-10 w-full rounded-xl border border-line bg-white px-3 text-sm"
+              />
+              <input
+                value={planDesc}
+                onChange={(e) => setPlanDesc(e.target.value)}
+                placeholder="Description (optional)"
+                className="h-10 w-full rounded-xl border border-line bg-white px-3 text-sm"
+              />
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="block text-xs font-bold text-ink">
+                  Meals Included
+                  <input
+                    type="number"
+                    value={planMeals}
+                    onChange={(e) => setPlanMeals(e.target.value)}
+                    className="mt-1 h-10 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
+                  />
+                </label>
+                <label className="block text-xs font-bold text-ink">
+                  Price (₹)
+                  <input
+                    type="number"
+                    value={planPriceRs}
+                    onChange={(e) => setPlanPriceRs(e.target.value)}
+                    className="mt-1 h-10 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
+                  />
+                </label>
+                <input
+                  value={planSavings}
+                  onChange={(e) => setPlanSavings(e.target.value)}
+                  placeholder="Savings badge (e.g. Save ₹150)"
+                  className="h-10 rounded-xl border border-line bg-white px-3 text-sm"
+                />
+                <input
+                  value={planBadge}
+                  onChange={(e) => setPlanBadge(e.target.value)}
+                  placeholder="Tag (e.g. Best Value)"
+                  className="h-10 rounded-xl border border-line bg-white px-3 text-sm"
+                />
+              </div>
+              <Button
+                variant="primary"
+                disabled={savingPlan || !planName.trim()}
+                onClick={() =>
+                  runSavePlan({
+                    name: planName.trim(),
+                    description: planDesc.trim() || null,
+                    mealsCount: Math.max(2, Number(planMeals) || 5),
+                    pricePaise: Math.max(100, Math.round((Number(planPriceRs) || 500) * 100)),
+                    savingsText: planSavings.trim() || null,
+                    badgeText: planBadge.trim() || null,
+                    isActive: true,
+                    sortOrder: plans.length,
+                  })
+                }
+              >
+                <Sparkles className="mr-1.5 size-4" /> {savingPlan ? "Saving…" : "Add Meal Pass Plan"}
+              </Button>
+
+              <div className="mt-4 divide-y divide-line border-t border-line pt-3">
+                {plans.map((p) => (
+                  <div key={p.id} className="flex items-center justify-between py-2.5 text-sm">
+                    <div>
+                      <p className="font-bold text-ink">
+                        {p.name} {!p.isActive ? <Badge tone="neutral">Archived</Badge> : null}
+                      </p>
+                      <p className="text-xs text-muted">
+                        {p.mealsCount} meals · {fmt(p.pricePaise)}
+                      </p>
+                    </div>
+                    {p.isActive ? (
+                      <Button size="sm" variant="secondary" onClick={() => runDeletePlan({ id: p.id })}>
+                        Archive
+                      </Button>
+                    ) : null}
+                  </div>
+                ))}
+              </div>
+            </CardBody>
+          </Card>
+
+          <Card>
+            <CardHeader title="Customer Meal Passes" description="Activate reserved passes & redeem meal punches" />
+            <CardBody className="divide-y divide-line">
+              {customerPasses.map((cp) => (
+                <div key={cp.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
+                  <div>
+                    <p className="font-bold text-ink">
+                      {cp.customerName || cp.customerPhone} · {cp.planName}
+                    </p>
+                    <p className="text-xs text-muted">
+                      {cp.remainingMeals}/{cp.totalMeals} meals left ·{" "}
+                      <span className="font-semibold capitalize">{cp.status.replace("_", " ")}</span>
+                    </p>
+                  </div>
+                  <div className="flex gap-2">
+                    {cp.status === "pending_payment" ? (
+                      <Button size="sm" variant="primary" onClick={() => runActivatePass({ id: cp.id })}>
+                        <Check className="mr-1 size-3.5" /> Activate
+                      </Button>
+                    ) : null}
+                    {cp.status === "active" && cp.remainingMeals > 0 ? (
+                      <Button size="sm" variant="secondary" onClick={() => runRedeemPunch({ id: cp.id })}>
+                        Redeem 1 Meal
+                      </Button>
+                    ) : null}
+                  </div>
+                </div>
+              ))}
+              {customerPasses.length === 0 ? (
+                <p className="py-6 text-center text-sm text-muted">No customer meal passes reserved yet.</p>
+              ) : null}
+            </CardBody>
+          </Card>
+        </div>
+      ) : null}
+    </div>
+  );
+}

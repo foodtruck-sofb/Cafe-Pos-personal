@@ -1,0 +1,54 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { db } from "@/server/db/client";
+import { hasAnyUser } from "@/server/services/setup";
+import { getPublicWebsiteBundle } from "@/server/services/website";
+import { SiteShell } from "@/components/site/site-shell";
+import { WebOrderClient } from "./web-order-client";
+
+export const dynamic = "force-dynamic";
+
+export default async function OrderPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ ref?: string }>;
+}) {
+  if (!(await hasAnyUser(db))) redirect("/setup");
+  const bundle = await getPublicWebsiteBundle(db);
+  if (!bundle) redirect("/setup");
+  const sp = await searchParams;
+
+  if (!bundle.menu || !bundle.channelId || !bundle.config.pages.order.enabled) {
+    return (
+      <SiteShell config={bundle.config}>
+        <div className="mx-auto max-w-2xl px-4 py-16 text-center">
+          <h1 className="font-display text-2xl font-extrabold text-ink">Online Ordering Unavailable</h1>
+          <p className="mt-2 text-sm text-muted">Please visit us at the truck counter or check back soon.</p>
+          <Link href="/" className="mt-6 inline-block rounded-xl bg-brand-800 px-5 py-2.5 text-sm font-bold text-white">
+            Back to Home
+          </Link>
+        </div>
+      </SiteShell>
+    );
+  }
+
+  return (
+    <SiteShell config={bundle.config}>
+      <div className="border-b border-line bg-surface px-4 py-6 text-center">
+        <h1 className="font-display text-2xl font-extrabold text-ink sm:text-3xl">{bundle.config.pages.order.title}</h1>
+        {bundle.config.pages.order.subtitle ? (
+          <p className="mt-1 text-sm text-muted">{bundle.config.pages.order.subtitle}</p>
+        ) : null}
+      </div>
+      <WebOrderClient
+        menu={bundle.menu}
+        channelId={bundle.channelId}
+        businessName={bundle.settings.displayName}
+        sendsToKitchenBeforePayment={bundle.settings.qrSendToKitchenBeforePayment}
+        directUpi={bundle.directUpi}
+        orderConfig={bundle.config.pages.order}
+        initialReferralCode={sp.ref?.trim().toUpperCase() || ""}
+      />
+    </SiteShell>
+  );
+}

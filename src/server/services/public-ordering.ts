@@ -10,6 +10,7 @@ import { getDirectUpiConfig } from "./integrations/service";
 import { createOrder, OrderItemInput } from "./orders/create";
 import { STATUS_LABEL } from "@/lib/order-status";
 import { getKioskState, kioskRuntime } from "./kiosk/config";
+import { getWebsiteConfig } from "./website";
 
 export const PublicOrderInput = z.object({
   idempotencyKey: z.string().min(8).max(100),
@@ -116,6 +117,12 @@ export type PublicOrderStatus = {
   businessName: string;
   canGiveFeedback: boolean;
   directUpi?: { upiId: string; payeeName: string; merchantCode?: string } | null;
+  referralCode?: string | null;
+  loyaltyPointsBalance?: number | null;
+  loyaltyPointsEarned?: number;
+  googleReviewUrl?: string | null;
+  instagramHandle?: string | null;
+  referralBonusPoints?: number;
 };
 
 /** Status by public token. Exposes only what a customer needs — no internal ids, no other customers' data. */
@@ -123,13 +130,17 @@ export async function publicOrderStatus(db: Db, token: string): Promise<PublicOr
   if (!/^[A-Za-z0-9_-]{16,40}$/.test(token)) return null;
   const [o] = await db.select().from(s.orders).where(eq(s.orders.publicToken, token)).limit(1);
   if (!o) return null;
-  const [settings, directUpi] = await Promise.all([
+  const [settings, directUpi, siteConfig] = await Promise.all([
     getSettings(db, o.businessId),
     getDirectUpiConfig(db, o.businessId),
+    getWebsiteConfig(db, o.businessId),
   ]);
   const items = await db.select().from(s.orderItems).where(eq(s.orderItems.orderId, o.id));
   const mods = items.length ? await db.select().from(s.orderItemModifiers).where(inArray(s.orderItemModifiers.orderItemId, items.map((i) => i.id))) : [];
   const [fb] = await db.select({ id: s.feedback.id }).from(s.feedback).where(and(eq(s.feedback.orderId, o.id))).limit(1);
+  const cust = o.customerId
+    ? (await db.select({ referralCode: s.customers.referralCode, pointsBalance: s.customers.pointsBalance }).from(s.customers).where(eq(s.customers.id, o.customerId)).limit(1))[0]
+    : null;
   return {
     orderNumber: o.orderNumber,
     status: o.status,
@@ -145,6 +156,12 @@ export async function publicOrderStatus(db: Db, token: string): Promise<PublicOr
     businessName: settings.displayName,
     canGiveFeedback: o.status === "completed" && !fb,
     directUpi,
+    referralCode: cust?.referralCode ?? null,
+    loyaltyPointsBalance: cust?.pointsBalance ?? null,
+    loyaltyPointsEarned: o.loyaltyPointsEarned,
+    googleReviewUrl: siteConfig.contact.googleReviewUrl || null,
+    instagramHandle: siteConfig.contact.instagramHandle || null,
+    referralBonusPoints: siteConfig.pages.offers.referralBonusPoints,
   };
 }
 
