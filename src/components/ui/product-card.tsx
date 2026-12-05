@@ -51,18 +51,17 @@ export function ProductCard({
   return (
     <article
       className={cn(
-        "group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-line bg-surface shadow-2xs ft-kiosk-card-appear",
-        "hover:border-brand-300 hover:shadow-md hover:-translate-y-1",
+        "group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-line bg-surface p-3.5 shadow-xs ft-kiosk-card-appear",
+        "hover:border-brand-300 hover:shadow-md hover:-translate-y-0.5",
         "transition-all duration-200 ease-out",
-        disabled && "opacity-50 pointer-events-none",
-        staggerDelayMs ? `style="animation-delay:${staggerDelayMs}ms"` : "",
+        disabled && "opacity-75",
         className,
       )}
       style={{ animationDelay: staggerDelayMs ? `${staggerDelayMs}ms` : undefined }}
     >
       <div>
         {/* Product Media Container */}
-        <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl bg-gradient-to-br from-brand-50 via-canvas to-amber-50/30 border border-line-subtle ft-transition">
+        <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl bg-gradient-to-br from-orange-50/70 via-canvas to-amber-50/40 border border-line-subtle ft-transition">
           {product.imageUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
@@ -72,20 +71,18 @@ export function ProductCard({
               className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
             />
           ) : (
-            <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 text-brand-700/60">
-              <div className="grid size-10 place-items-center rounded-xl bg-white/80 shadow-2xs">
-                <UtensilsCrossed className="size-5 text-brand-600" />
+            <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 text-brand-700/50">
+              <div className="grid size-11 place-items-center rounded-2xl bg-white shadow-2xs">
+                <UtensilsCrossed className="size-5 text-amber-600" />
               </div>
-              <span className="text-[10px] font-semibold tracking-wider uppercase text-brand-800/60">Kitchen Fresh</span>
+              <span className="text-[10px] font-semibold tracking-wider uppercase text-muted">Kitchen Fresh</span>
             </div>
           )}
 
           {unavailable && (
-            <div className="absolute inset-0 flex items-center justify-center bg-black/55 backdrop-blur-sm">
-              <Badge tone="red" size="sm" className="font-bold tracking-wider shadow-sm">
-                {product.unavailableReason || "Sold out"}
-              </Badge>
-            </div>
+            <span className="absolute top-2.5 left-2.5 rounded-full bg-white/95 px-2.5 py-0.5 text-[10px] font-bold text-stone-700 shadow-xs border border-stone-200">
+              {product.unavailableReason || "Sold out"}
+            </span>
           )}
 
           {hasOptions && !unavailable && (
@@ -128,10 +125,10 @@ export function ProductCard({
       {/* Price & Action Footer */}
       <div className="mt-3 sm:mt-3.5 flex items-center justify-between gap-1.5 pt-3 border-t border-line/60">
         <div className="min-w-0 flex-1 flex items-baseline gap-1">
-          <span className="tabular text-sm sm:text-base lg:text-lg font-bold text-brand-900 font-[family-name:var(--font-display)] truncate">
-            {formatMoney(displayPrice, currency ?? "INR", locale ?? "en-IN")}
+          <span className="tabular text-sm sm:text-base font-extrabold text-ink font-[family-name:var(--font-display)] truncate">
+            {displayPrice > 0 ? formatMoney(displayPrice, currency ?? "INR", locale ?? "en-IN") : "Price TBD"}
           </span>
-          {variants.length > 1 && <span className="hidden min-[400px]:inline text-[11px] text-muted font-medium shrink-0">onwards</span>}
+          {displayPrice > 0 && variants.length > 1 && <span className="hidden min-[400px]:inline text-[11px] text-muted font-medium shrink-0">onwards</span>}
         </div>
 
         {disabled ? (

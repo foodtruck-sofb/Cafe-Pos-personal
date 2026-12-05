@@ -42,6 +42,7 @@ export function WebOrderClient({
   orderConfig,
   initialReferralCode,
   initialCategoryId,
+  initialSearch,
 }: {
   menu: ChannelMenu;
   channelId: string;
@@ -52,6 +53,7 @@ export function WebOrderClient({
   orderConfig: WebsiteConfig["pages"]["order"];
   initialReferralCode?: string;
   initialCategoryId?: string;
+  initialSearch?: string;
 }) {
   const router = useRouter();
 
@@ -115,6 +117,7 @@ export function WebOrderClient({
       comboUpsellSubtitle={orderConfig.comboUpsellSubtitle}
       initialReferralCode={initialReferralCode}
       initialCategoryId={initialCategoryId}
+      initialSearch={initialSearch}
       onPreviewCoupon={(code, subtotal, phone) => previewCouponAction(channelId, code, subtotal, phone)}
       onLookupCustomer={lookupCustomerLoyaltyAction}
       placeOrder={placeWebsiteOrderAction}

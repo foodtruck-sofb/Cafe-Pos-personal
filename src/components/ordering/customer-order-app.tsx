@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Award, CheckCircle2, Clock, ChevronRight, Plus, RotateCcw, ShieldCheck, Sparkles, Tag, Type, Utensils, Contrast, X } from "lucide-react";
+import { ArrowLeft, Award, CheckCircle2, Clock, ChevronRight, Plus, RotateCcw, Search, ShieldCheck, Sparkles, Tag, Type, Utensils, Contrast, X } from "lucide-react";
 import type { ChannelMenu, MenuProduct } from "@/server/services/menu";
 import { calculateOrder } from "@/lib/order-calc";
 import { formatMoney } from "@/lib/money";
@@ -84,6 +84,7 @@ export function CustomerOrderApp({
   initialReferralCode = "",
   initialCart,
   initialCategoryId,
+  initialSearch = "",
   collectFullCustomerDetails = false,
   embeddedInSite = false,
   razorpayEnabled = false,
@@ -112,6 +113,7 @@ export function CustomerOrderApp({
   initialReferralCode?: string;
   initialCart?: CartLine[];
   initialCategoryId?: string;
+  initialSearch?: string;
   collectFullCustomerDetails?: boolean;
   embeddedInSite?: boolean;
   razorpayEnabled?: boolean;
@@ -126,6 +128,7 @@ export function CustomerOrderApp({
       ? initialCategoryId
       : menu.categories[0]?.id ?? "",
   );
+  const [searchQuery, setSearchQuery] = useState(initialSearch);
   const [selected, setSelected] = useState<MenuProduct | null>(null);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -162,6 +165,19 @@ export function CustomerOrderApp({
   const doneChefRef = useRef<ChefHandle>(null);
   const fmt = useCallback((p: number) => formatMoney(p, menu.currency, menu.locale), [menu.currency, menu.locale]);
   const category = menu.categories.find((c) => c.id === categoryId) ?? menu.categories[0];
+
+  const displayedProducts = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return category?.products ?? [];
+    return menu.categories.flatMap((c) =>
+      c.products.filter(
+        (p) =>
+          p.displayName.toLowerCase().includes(q) ||
+          (p.description ?? "").toLowerCase().includes(q) ||
+          c.name.toLowerCase().includes(q),
+      ),
+    );
+  }, [category, menu.categories, searchQuery]);
 
   const reset = useCallback(() => {
     setCart([]);
@@ -452,7 +468,29 @@ export function CustomerOrderApp({
             </div>
           ) : (
             <>
-              <nav aria-label="Categories" className="mx-auto flex w-full max-w-6xl gap-2 overflow-x-auto px-4 py-4">
+              <div className="mx-auto w-full max-w-6xl px-4 pt-4">
+                <div className="relative">
+                  <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted" />
+                  <input
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Search dishes, bowls, chicken, drinks..."
+                    className="h-11 w-full rounded-2xl border border-line bg-surface pr-10 pl-10 text-sm font-medium text-ink shadow-2xs focus:border-brand-500 focus:outline-none"
+                  />
+                  {searchQuery ? (
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery("")}
+                      aria-label="Clear search"
+                      className="absolute top-1/2 right-3 -translate-y-1/2 rounded-full p-1 text-muted hover:text-ink"
+                    >
+                      <X className="size-4" />
+                    </button>
+                  ) : null}
+                </div>
+              </div>
+
+              <nav aria-label="Categories" className="mx-auto flex w-full max-w-6xl gap-2 overflow-x-auto px-4 py-3">
                 {menu.categories.map((c) => {
                   const isActive = category?.id === c.id;
                   return (
@@ -489,7 +527,7 @@ export function CustomerOrderApp({
                   </div>
                 )}
                 <ul className={cn("grid gap-4", mode === "kiosk" ? "grid-cols-1 min-[480px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5" : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4")}>
-                  {category?.products.map((p, index) => {
+                  {displayedProducts.map((p, index) => {
                     const price = Math.min(...p.variants.map((v) => v.pricePaise));
                     const hasOptions = p.variants.length > 1 || p.modifierGroups.length > 0;
                     const isBurst = burstProductId === p.id;

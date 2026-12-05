@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 export default async function OrderPage({
   searchParams,
 }: {
-  searchParams: Promise<{ ref?: string; category?: string }>;
+  searchParams: Promise<{ ref?: string; category?: string; q?: string }>;
 }) {
   if (!(await hasAnyUser(db))) redirect("/setup");
   const bundle = await getPublicWebsiteBundle(db);
@@ -52,6 +52,7 @@ export default async function OrderPage({
         orderConfig={bundle.config.pages.order}
         initialReferralCode={sp.ref?.trim().toUpperCase() || ""}
         initialCategoryId={sp.category || ""}
+        initialSearch={sp.q || ""}
       />
     </SiteShell>
   );
