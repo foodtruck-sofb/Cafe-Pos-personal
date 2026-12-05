@@ -165,6 +165,8 @@ export function SiteShell({
             "--site-text": effectiveText,
             "--site-border": borderCol,
             "--site-muted": mutedCol,
+            "--color-brand-700": effectivePrimary,
+            "--color-brand-800": effectivePrimary,
           } as React.CSSProperties
         }
       >
@@ -634,7 +636,26 @@ export function SiteShell({
           "--site-text": config.brand.textColor,
           "--site-border": borderCol,
           "--site-muted": mutedCol,
-        } as React.CSSProperties
+          ...(isDark
+            ? {
+                "--color-canvas": config.brand.backgroundColor,
+                "--color-surface": config.brand.surfaceColor,
+                "--color-surface-subtle": "#1b1b1b",
+                "--color-ink": config.brand.textColor,
+                "--color-ink-secondary": "#d4d4d4",
+                "--color-muted": "#a3a3a3",
+                "--color-line": "rgba(255,255,255,0.12)",
+                "--color-line-subtle": "rgba(255,255,255,0.08)",
+                "--color-brand-50": "rgba(255,255,255,0.07)",
+                "--color-brand-700": config.brand.primaryColor,
+                "--color-brand-800": config.brand.primaryColor,
+                "--color-brand-900": config.brand.accentColor,
+              }
+            : {
+                "--color-brand-700": config.brand.primaryColor,
+                "--color-brand-800": config.brand.primaryColor,
+              }),
+        } as unknown as React.CSSProperties
       }
     >
       {/* Announcement Bar */}

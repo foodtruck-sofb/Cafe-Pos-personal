@@ -38,9 +38,9 @@ export function OffersClient({
         <h2 className="font-display text-2xl font-extrabold text-ink">{offersConfig.couponsTitle}</h2>
         <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {coupons.map((c) => (
-            <div key={c.id} className="flex flex-col justify-between rounded-2xl border border-amber-200 bg-gradient-to-br from-amber-50/70 to-surface p-5 shadow-xs">
+            <div key={c.id} className="flex flex-col justify-between rounded-2xl border border-line bg-surface p-5 shadow-xs">
               <div>
-                <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-900">
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-bold text-amber-500">
                   <Ticket className="size-3" /> {c.kind === "percent" ? `${c.value / 100}% OFF` : `${fmt(c.value)} OFF`}
                 </span>
                 <h3 className="mt-2.5 font-display text-lg font-extrabold text-ink">{c.name}</h3>
@@ -49,8 +49,8 @@ export function OffersClient({
                   {c.endsAt ? ` · Valid till ${new Date(c.endsAt).toLocaleDateString(locale)}` : ""}
                 </p>
               </div>
-              <div className="mt-4 flex items-center justify-between gap-2 border-t border-amber-200/70 pt-3">
-                <span className="font-mono text-sm font-extrabold text-amber-900">{c.code}</span>
+              <div className="mt-4 flex items-center justify-between gap-2 border-t border-line pt-3">
+                <span className="font-mono text-sm font-extrabold text-ink">{c.code}</span>
                 <div className="flex gap-2">
                   <button
                     type="button"
@@ -59,12 +59,12 @@ export function OffersClient({
                       setCopiedId(c.id);
                       setTimeout(() => setCopiedId(null), 2000);
                     }}
-                    className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-white px-2.5 py-1.5 text-xs font-bold text-amber-900 hover:bg-amber-50"
+                    className="inline-flex items-center gap-1 rounded-lg border border-line bg-canvas px-2.5 py-1.5 text-xs font-bold text-ink hover:opacity-80"
                   >
                     {copiedId === c.id ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
                     <span>{copiedId === c.id ? "Copied" : "Copy"}</span>
                   </button>
-                  <Link href="/onlineorders/order" className="rounded-lg bg-brand-800 px-3 py-1.5 text-xs font-bold text-white hover:bg-brand-900">
+                  <Link href="/onlineorders/order" className="rounded-lg bg-brand-800 px-3 py-1.5 text-xs font-bold text-white hover:opacity-90">
                     Order
                   </Link>
                 </div>

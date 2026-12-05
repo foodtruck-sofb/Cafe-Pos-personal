@@ -56,7 +56,7 @@ export function RewardsClient({
             onChange={(e) => setPhone(e.target.value)}
             inputMode="tel"
             placeholder="e.g. 9876543210"
-            className="h-12 flex-1 rounded-xl border border-line bg-white px-4 text-base font-medium focus:border-brand-500 focus:outline-none"
+            className="h-12 flex-1 rounded-xl border border-line bg-canvas px-4 text-base font-medium text-ink focus:border-brand-500 focus:outline-none"
           />
           <button
             type="submit"

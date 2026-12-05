@@ -62,7 +62,7 @@ export function ProductCard({
     >
       <div>
         {/* Product Media Container */}
-        <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl bg-gradient-to-br from-orange-50/70 via-canvas to-amber-50/40 border border-line-subtle ft-transition">
+        <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl bg-canvas border border-line-subtle ft-transition">
           {product.imageUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
@@ -72,16 +72,16 @@ export function ProductCard({
               className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
             />
           ) : (
-            <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 text-brand-700/50">
-              <div className="grid size-11 place-items-center rounded-2xl bg-white shadow-2xs">
-                <UtensilsCrossed className="size-5 text-amber-600" />
+            <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 text-brand-700/70">
+              <div className="grid size-11 place-items-center rounded-2xl bg-surface shadow-2xs border border-line-subtle">
+                <UtensilsCrossed className="size-5 text-amber-500" />
               </div>
               <span className="text-[10px] font-semibold tracking-wider uppercase text-muted">Kitchen Fresh</span>
             </div>
           )}
 
           {unavailable && (
-            <span className="absolute top-2.5 left-2.5 rounded-full bg-white/95 px-2.5 py-0.5 text-[10px] font-bold text-stone-700 shadow-xs border border-stone-200">
+            <span className="absolute top-2.5 left-2.5 rounded-full bg-surface/95 px-2.5 py-0.5 text-[10px] font-bold text-ink shadow-xs border border-line">
               {product.unavailableReason || "Sold out"}
             </span>
           )}
