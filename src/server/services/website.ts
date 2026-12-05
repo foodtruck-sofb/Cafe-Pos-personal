@@ -6,6 +6,7 @@ import { assertCan, type Actor, type PublicActor } from "../actor";
 import { audit } from "../audit";
 import { invalid, notFound } from "../errors";
 import { enforceRateLimit } from "../rate-limit";
+import { cached, invalidateCachePrefix } from "../cache";
 import { mergeWebsiteConfig, WebsiteConfigSchema, type WebsiteConfig } from "@/lib/website-config";
 import { getChannelByCode, getSettings } from "./business";
 import { loadChannelMenu } from "./menu";
@@ -69,6 +70,7 @@ export async function saveWebsiteConfig(db: Db, actor: Actor, raw: unknown): Pro
       summary: `Updated customer website configuration (${parsed.customPages.length} custom pages)`,
     });
   });
+  invalidateCachePrefix("website:");
   return parsed;
 }
 
@@ -135,6 +137,9 @@ export async function saveMealPassPlan(db: Db, actor: Actor, raw: z.input<typeof
       })
       .returning();
     return created;
+  }).then((res) => {
+    invalidateCachePrefix("website:");
+    return res;
   });
 }
 
@@ -144,6 +149,7 @@ export async function deleteMealPassPlan(db: Db, actor: Actor, planId: string) {
     .update(s.mealPassPlans)
     .set({ isActive: false })
     .where(and(eq(s.mealPassPlans.id, planId), eq(s.mealPassPlans.businessId, actor.businessId)));
+  invalidateCachePrefix("website:");
 }
 
 export async function listCustomerMealPasses(db: DbOrTx, businessId: string) {
@@ -245,11 +251,17 @@ export async function requestPublicMealPass(
 /* ---------------- Public Website Bundle & Customer Portal ---------------- */
 
 export async function getPublicWebsiteBundle(db: Db) {
+  return cached("website:public-bundle", 20_000, () => loadPublicWebsiteBundleUncached(db));
+}
+
+async function loadPublicWebsiteBundleUncached(db: Db) {
   const businessId = await getPrimaryBusinessId(db);
   if (!businessId) return null;
 
-  const settings = await getSettings(db, businessId);
-  const config = await getWebsiteConfig(db, businessId);
+  const [settings, config] = await Promise.all([
+    getSettings(db, businessId),
+    getWebsiteConfig(db, businessId),
+  ]);
   const now = new Date();
 
   let qrChannel: typeof s.salesChannels.$inferSelect | null = null;
