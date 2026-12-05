@@ -323,6 +323,21 @@ export async function getPublicWebsiteBundle(db: Db) {
       .limit(6),
   ]);
 
+  const hiddenCats = new Set(config.menuVisibility.hiddenCategoryIds);
+  const hiddenProds = new Set(config.menuVisibility.hiddenProductIds);
+  const filteredMenu = menu
+    ? {
+        ...menu,
+        categories: menu.categories
+          .filter((c) => !hiddenCats.has(c.id))
+          .map((c) => ({
+            ...c,
+            products: c.products.filter((p) => !hiddenProds.has(p.id)),
+          }))
+          .filter((c) => c.products.length > 0),
+      }
+    : null;
+
   return {
     businessId,
     channelId: qrChannel?.id ?? null,
@@ -337,7 +352,7 @@ export async function getPublicWebsiteBundle(db: Db) {
       qrSendToKitchenBeforePayment: settings.qrSendToKitchenBeforePayment,
     },
     config,
-    menu,
+    menu: filteredMenu,
     directUpi,
     razorpayEnabled: Boolean(razorpayCfg),
     locations: activeLocations,

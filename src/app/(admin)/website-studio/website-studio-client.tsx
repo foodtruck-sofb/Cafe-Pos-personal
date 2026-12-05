@@ -18,6 +18,7 @@ import {
   Sparkles,
   Ticket,
   Trash2,
+  UtensilsCrossed,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge, Card, CardBody, CardHeader } from "@/components/ui/layout";
@@ -27,6 +28,7 @@ import {
   defaultWebsiteConfig,
   OFFLINE_TEMPLATES,
   type CustomWebsitePage,
+  type HeroSlide,
   type OfflineTemplate,
   type WebsiteConfig,
   type WebsiteSection,
@@ -76,6 +78,12 @@ const SECTION_TYPES: { value: WebsiteSection["type"]; label: string }[] = [
   { value: "cta_banner", label: "Call-to-Action Banner" },
 ];
 
+export type StudioMenuCategory = {
+  id: string;
+  name: string;
+  products: { id: string; displayName: string; available: boolean }[];
+};
+
 export function WebsiteStudioClient({
   initialConfig,
   businessName,
@@ -83,6 +91,7 @@ export function WebsiteStudioClient({
   locale,
   plans,
   customerPasses,
+  menuCategories,
 }: {
   initialConfig: WebsiteConfig;
   businessName: string;
@@ -90,10 +99,11 @@ export function WebsiteStudioClient({
   locale: string;
   plans: PlanRow[];
   customerPasses: CustomerPassRow[];
+  menuCategories: StudioMenuCategory[];
 }) {
   const toast = useToast();
   const fmt = (p: number) => formatMoney(p, currency, locale);
-  const [tab, setTab] = useState<"brand" | "home" | "pages" | "custom" | "passes" | "offline">("brand");
+  const [tab, setTab] = useState<"brand" | "sliders" | "menu" | "home" | "pages" | "custom" | "passes" | "offline">("brand");
   const [config, setConfig] = useState<WebsiteConfig>(initialConfig);
   const [expandedSectionId, setExpandedSectionId] = useState<string | null>(initialConfig.homeSections[0]?.id ?? null);
   const [selectedCustomPageId, setSelectedCustomPageId] = useState<string | null>(initialConfig.customPages[0]?.id ?? null);
@@ -240,8 +250,10 @@ export function WebsiteStudioClient({
       {/* Tabs */}
       <div className="flex flex-wrap gap-2 border-b border-line pb-3">
         {[
-          { id: "brand", label: "Brand, Nav & Contact", icon: Palette },
-          { id: "home", label: "Home Page Sections", icon: Layout },
+          { id: "brand", label: "Brand, Colors & Nav", icon: Palette },
+          { id: "sliders", label: "Hero Sliders", icon: Sparkles },
+          { id: "menu", label: "Menu Visibility", icon: UtensilsCrossed },
+          { id: "home", label: "Home Sections", icon: Layout },
           { id: "pages", label: "Built-in Pages", icon: Globe },
           { id: "custom", label: "Custom Pages", icon: FileText },
           { id: "passes", label: "Meal Passes", icon: Ticket },
@@ -291,6 +303,40 @@ export function WebsiteStudioClient({
                   />
                 </label>
               </div>
+              <div className="space-y-2 rounded-xl border border-line bg-canvas/50 p-3">
+                <p className="text-xs font-bold text-ink">Quick Brand Color Presets</p>
+                <div className="flex flex-wrap gap-2">
+                  {[
+                    { name: "Warm Terracotta (Ref)", primary: "#9a3412", accent: "#ea580c", bg: "#faf5ee", surface: "#ffffff", text: "#1c1917" },
+                    { name: "Crispy Red & Gold", primary: "#991b1b", accent: "#ea580c", bg: "#fdf6f0", surface: "#ffffff", text: "#18181b" },
+                    { name: "Forest Green & Amber", primary: "#194432", accent: "#d97706", bg: "#f8f6f0", surface: "#ffffff", text: "#111a15" },
+                    { name: "Espresso Coffee", primary: "#3b2314", accent: "#d97706", bg: "#f7f3ee", surface: "#ffffff", text: "#1f140e" },
+                  ].map((preset) => (
+                    <button
+                      key={preset.name}
+                      type="button"
+                      onClick={() =>
+                        setConfig({
+                          ...config,
+                          brand: {
+                            ...config.brand,
+                            primaryColor: preset.primary,
+                            accentColor: preset.accent,
+                            backgroundColor: preset.bg,
+                            surfaceColor: preset.surface,
+                            textColor: preset.text,
+                          },
+                        })
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-white px-2.5 py-1.5 text-[11px] font-bold hover:bg-brand-50"
+                    >
+                      <span className="size-3 rounded-full" style={{ backgroundColor: preset.primary }} />
+                      <span className="size-3 rounded-full" style={{ backgroundColor: preset.accent }} />
+                      <span>{preset.name}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="block text-xs font-bold text-ink">
                   Primary Color
@@ -320,6 +366,54 @@ export function WebsiteStudioClient({
                     <input
                       value={config.brand.accentColor}
                       onChange={(e) => setConfig({ ...config, brand: { ...config.brand, accentColor: e.target.value } })}
+                      className="h-10 flex-1 rounded-xl border border-line bg-white px-3 font-mono text-xs"
+                    />
+                  </div>
+                </label>
+                <label className="block text-xs font-bold text-ink">
+                  Page Background Color
+                  <div className="mt-1 flex items-center gap-2">
+                    <input
+                      type="color"
+                      value={config.brand.backgroundColor}
+                      onChange={(e) => setConfig({ ...config, brand: { ...config.brand, backgroundColor: e.target.value } })}
+                      className="h-10 w-12 rounded-lg border border-line bg-white p-1"
+                    />
+                    <input
+                      value={config.brand.backgroundColor}
+                      onChange={(e) => setConfig({ ...config, brand: { ...config.brand, backgroundColor: e.target.value } })}
+                      className="h-10 flex-1 rounded-xl border border-line bg-white px-3 font-mono text-xs"
+                    />
+                  </div>
+                </label>
+                <label className="block text-xs font-bold text-ink">
+                  Card Surface Color
+                  <div className="mt-1 flex items-center gap-2">
+                    <input
+                      type="color"
+                      value={config.brand.surfaceColor}
+                      onChange={(e) => setConfig({ ...config, brand: { ...config.brand, surfaceColor: e.target.value } })}
+                      className="h-10 w-12 rounded-lg border border-line bg-white p-1"
+                    />
+                    <input
+                      value={config.brand.surfaceColor}
+                      onChange={(e) => setConfig({ ...config, brand: { ...config.brand, surfaceColor: e.target.value } })}
+                      className="h-10 flex-1 rounded-xl border border-line bg-white px-3 font-mono text-xs"
+                    />
+                  </div>
+                </label>
+                <label className="block text-xs font-bold text-ink">
+                  Text / Ink Color
+                  <div className="mt-1 flex items-center gap-2">
+                    <input
+                      type="color"
+                      value={config.brand.textColor}
+                      onChange={(e) => setConfig({ ...config, brand: { ...config.brand, textColor: e.target.value } })}
+                      className="h-10 w-12 rounded-lg border border-line bg-white p-1"
+                    />
+                    <input
+                      value={config.brand.textColor}
+                      onChange={(e) => setConfig({ ...config, brand: { ...config.brand, textColor: e.target.value } })}
                       className="h-10 flex-1 rounded-xl border border-line bg-white px-3 font-mono text-xs"
                     />
                   </div>
@@ -580,6 +674,299 @@ export function WebsiteStudioClient({
               ))}
             </CardBody>
           </Card>
+        </div>
+      ) : null}
+
+      {/* TAB: HERO SLIDERS */}
+      {tab === "sliders" ? (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-line bg-surface p-4">
+            <div>
+              <p className="text-sm font-bold text-ink">Hero Banner Slides ({config.heroSlides.length})</p>
+              <p className="text-xs text-muted">Auto-rotating carousel on /onlineorders with clickable banner &amp; button links</p>
+            </div>
+            <Button
+              size="sm"
+              variant="primary"
+              onClick={() => {
+                const newSlide: HeroSlide = {
+                  id: `slide-${crypto.randomUUID().slice(0, 8)}`,
+                  enabled: true,
+                  eyebrow: "NEW SPECIAL",
+                  title: "Freshly Made For You",
+                  subtitle: "Order online and skip the wait.",
+                  ctaLabel: "Order Now",
+                  ctaHref: "/onlineorders/order",
+                  bannerHref: "/onlineorders/order",
+                  imageUrl: "",
+                  bgColor: config.brand.primaryColor,
+                };
+                setConfig({ ...config, heroSlides: [...config.heroSlides, newSlide] });
+              }}
+            >
+              <Plus className="mr-1 size-3.5" /> Add Slide
+            </Button>
+          </div>
+
+          {config.heroSlides.map((sl, idx) => (
+            <Card key={sl.id}>
+              <CardHeader
+                title={`Slide ${idx + 1}: ${sl.title || "(Untitled)"}`}
+                actions={
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setConfig({
+                          ...config,
+                          heroSlides: config.heroSlides.map((x) => (x.id === sl.id ? { ...x, enabled: !x.enabled } : x)),
+                        })
+                      }
+                      className="rounded-lg border border-line px-2.5 py-1 text-xs font-bold"
+                    >
+                      {sl.enabled ? "Live" : "Hidden"}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={idx === 0}
+                      onClick={() => {
+                        const next = [...config.heroSlides];
+                        [next[idx], next[idx - 1]] = [next[idx - 1], next[idx]];
+                        setConfig({ ...config, heroSlides: next });
+                      }}
+                      className="rounded-lg border border-line p-1.5 disabled:opacity-30"
+                    >
+                      <ArrowUp className="size-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={idx === config.heroSlides.length - 1}
+                      onClick={() => {
+                        const next = [...config.heroSlides];
+                        [next[idx], next[idx + 1]] = [next[idx + 1], next[idx]];
+                        setConfig({ ...config, heroSlides: next });
+                      }}
+                      className="rounded-lg border border-line p-1.5 disabled:opacity-30"
+                    >
+                      <ArrowDown className="size-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfig({ ...config, heroSlides: config.heroSlides.filter((x) => x.id !== sl.id) })}
+                      className="rounded-lg border border-red-200 p-1.5 text-red-600 hover:bg-red-50"
+                    >
+                      <Trash2 className="size-3.5" />
+                    </button>
+                  </div>
+                }
+              />
+              <CardBody className="grid gap-3 sm:grid-cols-2">
+                <label className="block text-xs font-bold text-ink">
+                  Eyebrow Badge
+                  <input
+                    value={sl.eyebrow}
+                    onChange={(e) =>
+                      setConfig({
+                        ...config,
+                        heroSlides: config.heroSlides.map((x) => (x.id === sl.id ? { ...x, eyebrow: e.target.value } : x)),
+                      })
+                    }
+                    className="mt-1 h-9 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
+                  />
+                </label>
+                <label className="block text-xs font-bold text-ink">
+                  Headline
+                  <input
+                    value={sl.title}
+                    onChange={(e) =>
+                      setConfig({
+                        ...config,
+                        heroSlides: config.heroSlides.map((x) => (x.id === sl.id ? { ...x, title: e.target.value } : x)),
+                      })
+                    }
+                    className="mt-1 h-9 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
+                  />
+                </label>
+                <label className="block text-xs font-bold text-ink sm:col-span-2">
+                  Subtitle
+                  <input
+                    value={sl.subtitle}
+                    onChange={(e) =>
+                      setConfig({
+                        ...config,
+                        heroSlides: config.heroSlides.map((x) => (x.id === sl.id ? { ...x, subtitle: e.target.value } : x)),
+                      })
+                    }
+                    className="mt-1 h-9 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
+                  />
+                </label>
+                <label className="block text-xs font-bold text-ink">
+                  Button Label
+                  <input
+                    value={sl.ctaLabel}
+                    onChange={(e) =>
+                      setConfig({
+                        ...config,
+                        heroSlides: config.heroSlides.map((x) => (x.id === sl.id ? { ...x, ctaLabel: e.target.value } : x)),
+                      })
+                    }
+                    className="mt-1 h-9 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
+                  />
+                </label>
+                <label className="block text-xs font-bold text-ink">
+                  Button Link
+                  <input
+                    value={sl.ctaHref}
+                    onChange={(e) =>
+                      setConfig({
+                        ...config,
+                        heroSlides: config.heroSlides.map((x) => (x.id === sl.id ? { ...x, ctaHref: e.target.value } : x)),
+                      })
+                    }
+                    className="mt-1 h-9 w-full rounded-xl border border-line bg-white px-3 font-mono text-xs font-normal"
+                  />
+                </label>
+                <label className="block text-xs font-bold text-ink">
+                  Banner Click Link (clicking banner/image)
+                  <input
+                    value={sl.bannerHref}
+                    onChange={(e) =>
+                      setConfig({
+                        ...config,
+                        heroSlides: config.heroSlides.map((x) => (x.id === sl.id ? { ...x, bannerHref: e.target.value } : x)),
+                      })
+                    }
+                    className="mt-1 h-9 w-full rounded-xl border border-line bg-white px-3 font-mono text-xs font-normal"
+                  />
+                </label>
+                <label className="block text-xs font-bold text-ink">
+                  Slide Background Color
+                  <div className="mt-1 flex items-center gap-2">
+                    <input
+                      type="color"
+                      value={sl.bgColor}
+                      onChange={(e) =>
+                        setConfig({
+                          ...config,
+                          heroSlides: config.heroSlides.map((x) => (x.id === sl.id ? { ...x, bgColor: e.target.value } : x)),
+                        })
+                      }
+                      className="h-9 w-12 rounded-lg border border-line bg-white p-1"
+                    />
+                    <input
+                      value={sl.bgColor}
+                      onChange={(e) =>
+                        setConfig({
+                          ...config,
+                          heroSlides: config.heroSlides.map((x) => (x.id === sl.id ? { ...x, bgColor: e.target.value } : x)),
+                        })
+                      }
+                      className="h-9 flex-1 rounded-xl border border-line bg-white px-3 font-mono text-xs"
+                    />
+                  </div>
+                </label>
+                <label className="block text-xs font-bold text-ink sm:col-span-2">
+                  Banner Image URL (optional)
+                  <input
+                    value={sl.imageUrl}
+                    onChange={(e) =>
+                      setConfig({
+                        ...config,
+                        heroSlides: config.heroSlides.map((x) => (x.id === sl.id ? { ...x, imageUrl: e.target.value } : x)),
+                      })
+                    }
+                    placeholder="https://... or /uploads/..."
+                    className="mt-1 h-9 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
+                  />
+                </label>
+              </CardBody>
+            </Card>
+          ))}
+        </div>
+      ) : null}
+
+      {/* TAB: MENU VISIBILITY */}
+      {tab === "menu" ? (
+        <div className="space-y-4">
+          <div className="rounded-2xl border border-line bg-surface p-4">
+            <p className="text-sm font-bold text-ink">Website Menu Visibility</p>
+            <p className="text-xs text-muted">
+              Choose which categories and menu items are live on your customer website (/onlineorders). Click Save &amp; Publish after toggling.
+            </p>
+          </div>
+          {menuCategories.map((cat) => {
+            const catHidden = config.menuVisibility.hiddenCategoryIds.includes(cat.id);
+            return (
+              <Card key={cat.id}>
+                <CardHeader
+                  title={cat.name}
+                  description={`${cat.products.length} items`}
+                  actions={
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setConfig({
+                            ...config,
+                            menuVisibility: {
+                              ...config.menuVisibility,
+                              hiddenCategoryIds: catHidden
+                                ? config.menuVisibility.hiddenCategoryIds.filter((id) => id !== cat.id)
+                                : [...config.menuVisibility.hiddenCategoryIds, cat.id],
+                            },
+                          })
+                        }
+                        className={
+                          catHidden
+                            ? "rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-900"
+                            : "rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-900"
+                        }
+                      >
+                        {catHidden ? "Category: Hidden" : "Category: Live"}
+                      </button>
+                    </div>
+                  }
+                />
+                <CardBody className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                  {cat.products.map((prod) => {
+                    const prodHidden = config.menuVisibility.hiddenProductIds.includes(prod.id);
+                    return (
+                      <button
+                        key={prod.id}
+                        type="button"
+                        onClick={() =>
+                          setConfig({
+                            ...config,
+                            menuVisibility: {
+                              ...config.menuVisibility,
+                              hiddenProductIds: prodHidden
+                                ? config.menuVisibility.hiddenProductIds.filter((id) => id !== prod.id)
+                                : [...config.menuVisibility.hiddenProductIds, prod.id],
+                            },
+                          })
+                        }
+                        className={
+                          prodHidden
+                            ? "flex items-center justify-between rounded-xl border border-line bg-canvas/60 px-3 py-2 text-left text-xs opacity-60"
+                            : "flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50/40 px-3 py-2 text-left text-xs"
+                        }
+                      >
+                        <span className="truncate font-semibold text-ink">{prod.displayName}</span>
+                        <Badge tone={prodHidden ? "neutral" : "green"}>{prodHidden ? "Unlive" : "Live"}</Badge>
+                      </button>
+                    );
+                  })}
+                </CardBody>
+              </Card>
+            );
+          })}
+          {menuCategories.length === 0 ? (
+            <Card>
+              <CardBody className="py-8 text-center text-sm text-muted">
+                No menu items found yet. Add products in Menu &amp; Products first.
+              </CardBody>
+            </Card>
+          ) : null}
         </div>
       ) : null}
 

@@ -1,6 +1,7 @@
 import { db } from "@/server/db/client";
 import { requirePermission } from "@/server/auth/context";
-import { getSettings } from "@/server/services/business";
+import { getChannelByCode, getSettings } from "@/server/services/business";
+import { loadChannelMenu } from "@/server/services/menu";
 import { getWebsiteConfig, listCustomerMealPasses, listMealPassPlans } from "@/server/services/website";
 import { WebsiteStudioClient } from "./website-studio-client";
 
@@ -15,6 +16,23 @@ export default async function WebsiteStudioPage() {
     listCustomerMealPasses(db, actor.businessId),
   ]);
 
+  let menuCategories: {
+    id: string;
+    name: string;
+    products: { id: string; displayName: string; available: boolean }[];
+  }[] = [];
+  try {
+    const qrChannel = await getChannelByCode(db, actor.businessId, "qr");
+    const menu = await loadChannelMenu(db, actor.businessId, qrChannel.id, { includeUnavailable: true });
+    menuCategories = menu.categories.map((c) => ({
+      id: c.id,
+      name: c.name,
+      products: c.products.map((p) => ({ id: p.id, displayName: p.displayName, available: p.available })),
+    }));
+  } catch {
+    menuCategories = [];
+  }
+
   return (
     <WebsiteStudioClient
       initialConfig={config}
@@ -23,6 +41,7 @@ export default async function WebsiteStudioPage() {
       locale={settings.locale}
       plans={plans}
       customerPasses={customerPasses}
+      menuCategories={menuCategories}
     />
   );
 }

@@ -30,11 +30,16 @@ export function SiteShell({
 
   return (
     <div
-      className="flex min-h-dvh flex-col bg-canvas text-ink"
+      className="flex min-h-dvh flex-col"
       style={
         {
+          backgroundColor: config.brand.backgroundColor,
+          color: config.brand.textColor,
           "--site-primary": config.brand.primaryColor,
           "--site-accent": config.brand.accentColor,
+          "--site-bg": config.brand.backgroundColor,
+          "--site-surface": config.brand.surfaceColor,
+          "--site-text": config.brand.textColor,
         } as React.CSSProperties
       }
     >
@@ -57,7 +62,10 @@ export function SiteShell({
       ) : null}
 
       {/* Sticky Header */}
-      <header className="sticky top-0 z-40 border-b border-line/80 bg-surface/90 backdrop-blur-md">
+      <header
+        className="sticky top-0 z-40 border-b border-line/80 backdrop-blur-md"
+        style={{ backgroundColor: `${config.brand.surfaceColor}e8` }}
+      >
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
           <Link href="/onlineorders" className="flex items-center gap-2.5 min-w-0">
             {config.brand.logoUrl ? (

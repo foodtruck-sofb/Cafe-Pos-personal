@@ -1,8 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Bell, Flame, Heart, Plus, Search, ShoppingBag, Star, Tag, UtensilsCrossed } from "lucide-react";
+import { ArrowRight, Bell, ChevronLeft, ChevronRight, Flame, Heart, Plus, Search, ShoppingBag, Star, Tag, UtensilsCrossed } from "lucide-react";
 import type { WebsiteConfig } from "@/lib/website-config";
 import type { ChannelMenu, MenuProduct } from "@/server/services/menu";
 import { formatMoney } from "@/lib/money";
@@ -25,8 +25,39 @@ export function HomeStorefront({
   const [search, setSearch] = useState("");
   const [activeCatId, setActiveCatId] = useState<string>("all");
   const [favorites, setFavorites] = useState<string[]>([]);
+  const [slideIdx, setSlideIdx] = useState(0);
 
-  const heroSection = config.homeSections.find((s) => s.type === "hero" && s.enabled);
+  const heroSlides = useMemo(() => {
+    const enabled = config.heroSlides.filter((s) => s.enabled);
+    if (enabled.length > 0) return enabled;
+    const hero = config.homeSections.find((s) => s.type === "hero" && s.enabled);
+    return hero
+      ? [
+          {
+            id: hero.id,
+            enabled: true,
+            eyebrow: hero.eyebrow,
+            title: hero.title,
+            subtitle: hero.subtitle,
+            ctaLabel: hero.ctaLabel || "Order Now",
+            ctaHref: hero.ctaHref || "/onlineorders/order",
+            bannerHref: hero.ctaHref || "/onlineorders/order",
+            imageUrl: hero.imageUrl || config.brand.heroImageUrl,
+            bgColor: config.brand.primaryColor,
+          },
+        ]
+      : [];
+  }, [config]);
+
+  useEffect(() => {
+    if (heroSlides.length <= 1) return;
+    const t = setInterval(() => {
+      setSlideIdx((i) => (i + 1) % heroSlides.length);
+    }, 5000);
+    return () => clearInterval(t);
+  }, [heroSlides.length]);
+
+  const activeSlide = heroSlides[slideIdx % Math.max(1, heroSlides.length)] ?? null;
   const categories = useMemo(() => menu?.categories.filter((c) => c.products.some((p) => p.available)) ?? [], [menu]);
 
   const allProducts = useMemo(() => {
@@ -118,80 +149,114 @@ export function HomeStorefront({
         </div>
       </section>
 
-      {/* Hero Promo Card */}
-      {heroSection ? (
+      {/* Hero Promo Slider Carousel */}
+      {activeSlide ? (
         <section
-          className="relative overflow-hidden rounded-3xl p-6 text-white shadow-xl sm:p-9"
+          className="relative overflow-hidden rounded-3xl p-6 text-white shadow-xl sm:p-9 transition-colors duration-500"
           style={{
-            background: `linear-gradient(135deg, ${config.brand.primaryColor} 0%, #0f2419 65%, #1c1917 100%)`,
+            background: `linear-gradient(135deg, ${activeSlide.bgColor || config.brand.primaryColor} 0%, #1c1917 100%)`,
           }}
         >
           <div className="grid items-center gap-6 md:grid-cols-12">
             <div className="space-y-4 md:col-span-7">
-              {heroSection.eyebrow ? (
+              {activeSlide.eyebrow ? (
                 <span
                   className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-white shadow-xs"
                   style={{ backgroundColor: config.brand.accentColor }}
                 >
-                  <Flame className="size-3.5" /> {heroSection.eyebrow}
+                  <Flame className="size-3.5" /> {activeSlide.eyebrow}
                 </span>
               ) : null}
-              <h2 className="font-display text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl lg:text-5xl">
-                {heroSection.title}
-              </h2>
-              {heroSection.subtitle ? (
-                <p className="max-w-lg text-sm leading-relaxed text-white/80 sm:text-base">
-                  {heroSection.subtitle}
+              <Link href={activeSlide.bannerHref || activeSlide.ctaHref || "/onlineorders/order"} className="block group">
+                <h2 className="font-display text-3xl font-extrabold leading-tight tracking-tight text-white group-hover:underline sm:text-4xl lg:text-5xl">
+                  {activeSlide.title}
+                </h2>
+              </Link>
+              {activeSlide.subtitle ? (
+                <p className="max-w-lg text-sm leading-relaxed text-white/85 sm:text-base">
+                  {activeSlide.subtitle}
                 </p>
               ) : null}
               <div className="flex flex-wrap gap-3 pt-1">
-                {heroSection.ctaLabel ? (
+                {activeSlide.ctaLabel ? (
                   <Link
-                    href={heroSection.ctaHref || "/onlineorders/order"}
+                    href={activeSlide.ctaHref || activeSlide.bannerHref || "/onlineorders/order"}
                     className="inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm font-extrabold text-white shadow-lg transition hover:opacity-95"
                     style={{ backgroundColor: config.brand.accentColor }}
                   >
-                    <span>{heroSection.ctaLabel}</span>
+                    <span>{activeSlide.ctaLabel}</span>
                     <ArrowRight className="size-4" />
-                  </Link>
-                ) : null}
-                {heroSection.secondaryCtaLabel ? (
-                  <Link
-                    href={heroSection.secondaryCtaHref || "/onlineorders/find-us"}
-                    className="inline-flex items-center rounded-full border border-white/25 bg-white/10 px-5 py-3 text-sm font-bold text-white hover:bg-white/20"
-                  >
-                    {heroSection.secondaryCtaLabel}
                   </Link>
                 ) : null}
               </div>
             </div>
 
-            <div className="md:col-span-5">
-              {heroSection.imageUrl || config.brand.heroImageUrl ? (
+            <Link
+              href={activeSlide.bannerHref || activeSlide.ctaHref || "/onlineorders/order"}
+              className="block md:col-span-5"
+            >
+              {activeSlide.imageUrl || config.brand.heroImageUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
-                  src={heroSection.imageUrl || config.brand.heroImageUrl}
-                  alt={heroSection.title}
-                  className="aspect-[4/3] w-full rounded-2xl border border-white/15 object-cover shadow-2xl"
+                  src={activeSlide.imageUrl || config.brand.heroImageUrl}
+                  alt={activeSlide.title}
+                  className="aspect-[4/3] w-full rounded-2xl border border-white/15 object-cover shadow-2xl transition hover:scale-[1.01]"
                 />
               ) : (
                 <div className="grid grid-cols-2 gap-2.5">
                   {allProducts.slice(0, 4).map((p) => (
-                    <Link
+                    <div
                       key={p.id}
-                      href={`/onlineorders/order?category=${p.categoryIdResolved}`}
                       className="rounded-2xl border border-white/15 bg-white/10 p-3 backdrop-blur-xs transition hover:bg-white/15"
                     >
                       <p className="truncate text-xs font-bold text-white">{p.displayName}</p>
                       <p className="mt-1 text-[11px] font-extrabold text-amber-300">
                         {p.variants[0] ? fmt(p.variants[0].pricePaise) : "View"}
                       </p>
-                    </Link>
+                    </div>
                   ))}
                 </div>
               )}
-            </div>
+            </Link>
           </div>
+
+          {/* Slider Controls & Dots */}
+          {heroSlides.length > 1 ? (
+            <div className="mt-5 flex items-center justify-between">
+              <div className="flex items-center gap-1.5">
+                {heroSlides.map((sl, i) => (
+                  <button
+                    key={sl.id}
+                    type="button"
+                    aria-label={`Go to slide ${i + 1}`}
+                    onClick={() => setSlideIdx(i)}
+                    className={cn(
+                      "h-2 rounded-full transition-all",
+                      i === slideIdx % heroSlides.length ? "w-6 bg-white" : "w-2 bg-white/40 hover:bg-white/70",
+                    )}
+                  />
+                ))}
+              </div>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  aria-label="Previous slide"
+                  onClick={() => setSlideIdx((i) => (i - 1 + heroSlides.length) % heroSlides.length)}
+                  className="grid size-8 place-items-center rounded-full bg-white/15 text-white hover:bg-white/25"
+                >
+                  <ChevronLeft className="size-4" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Next slide"
+                  onClick={() => setSlideIdx((i) => (i + 1) % heroSlides.length)}
+                  className="grid size-8 place-items-center rounded-full bg-white/15 text-white hover:bg-white/25"
+                >
+                  <ChevronRight className="size-4" />
+                </button>
+              </div>
+            </div>
+          ) : null}
         </section>
       ) : null}
 

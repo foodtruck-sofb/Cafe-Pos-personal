@@ -121,6 +121,21 @@ export const OFFLINE_TEMPLATES: Record<
   },
 };
 
+export const HeroSlideSchema = z.object({
+  id: z.string().min(1),
+  enabled: z.boolean().default(true),
+  eyebrow: z.string().trim().max(60).default(""),
+  title: z.string().trim().max(120).default(""),
+  subtitle: z.string().trim().max(260).default(""),
+  ctaLabel: z.string().trim().max(40).default("Order Now"),
+  ctaHref: z.string().trim().max(160).default("/onlineorders/order"),
+  bannerHref: z.string().trim().max(160).default("/onlineorders/order"),
+  imageUrl: z.string().trim().max(300).default(""),
+  bgColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).default("#9a3412"),
+});
+
+export type HeroSlide = z.infer<typeof HeroSlideSchema>;
+
 export const WebsiteConfigSchema = z.object({
   offlineMode: OfflineModeSchema.default({
     isLive: true,
@@ -140,6 +155,9 @@ export const WebsiteConfigSchema = z.object({
     heroImageUrl: z.string().trim().max(300).default(""),
     primaryColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).default("#194432"),
     accentColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).default("#d97706"),
+    backgroundColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).default("#faf5ee"),
+    surfaceColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).default("#ffffff"),
+    textColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).default("#1c1917"),
     footerTagline: z.string().trim().max(240).default(""),
     copyrightText: z.string().trim().max(120).default(""),
     greetingText: z.string().trim().max(80).default("Hey, Food Lover! 👋"),
@@ -165,6 +183,13 @@ export const WebsiteConfigSchema = z.object({
     cateringEmail: z.string().trim().max(100).default(""),
   }),
   navigation: z.array(WebsiteNavItemSchema).default([]),
+  heroSlides: z.array(HeroSlideSchema).default([]),
+  menuVisibility: z
+    .object({
+      hiddenCategoryIds: z.array(z.string()).default([]),
+      hiddenProductIds: z.array(z.string()).default([]),
+    })
+    .default({ hiddenCategoryIds: [], hiddenProductIds: [] }),
   homeSections: z.array(WebsiteSectionSchema).default([]),
   pages: z.object({
     order: z.object({
@@ -247,6 +272,9 @@ export function defaultWebsiteConfig(businessName = "Green Fork Kitchen"): Websi
       heroImageUrl: "",
       primaryColor: "#194432",
       accentColor: "#d97706",
+      backgroundColor: "#faf5ee",
+      surfaceColor: "#ffffff",
+      textColor: "#1c1917",
       footerTagline: "Macro-counted healthy meals & crowd-favorite comfort food, cooked fresh to order.",
       copyrightText: `© ${new Date().getFullYear()} ${businessName}. All rights reserved.`,
       greetingText: "Hey, Food Lover! 👋",
@@ -278,6 +306,36 @@ export function defaultWebsiteConfig(businessName = "Green Fork Kitchen"): Websi
       { id: "nav-offers", label: "Offers & Passes", href: "/onlineorders/offers", enabled: true },
       { id: "nav-rewards", label: "My Rewards", href: "/onlineorders/rewards", enabled: true },
     ],
+    heroSlides: [
+      {
+        id: "slide-1",
+        enabled: true,
+        eyebrow: "FRESH · HIGH PROTEIN",
+        title: "Real Protein. Zero Compromise.",
+        subtitle: "Order fresh Protein Bowls, Grilled Chicken, Salads & Rolls straight from your phone.",
+        ctaLabel: "Order Now",
+        ctaHref: "/onlineorders/order",
+        bannerHref: "/onlineorders/order",
+        imageUrl: "",
+        bgColor: "#194432",
+      },
+      {
+        id: "slide-2",
+        enabled: true,
+        eyebrow: "DEALS & PASSES",
+        title: "Save More With Meal Passes",
+        subtitle: "Lock in daily savings with prepaid 5-Meal & 10-Meal Protein Passes.",
+        ctaLabel: "View Offers",
+        ctaHref: "/onlineorders/offers",
+        bannerHref: "/onlineorders/offers",
+        imageUrl: "",
+        bgColor: "#9a3412",
+      },
+    ],
+    menuVisibility: {
+      hiddenCategoryIds: [],
+      hiddenProductIds: [],
+    },
     homeSections: [
       {
         id: "sec-hero",
@@ -511,6 +569,7 @@ export function mergeWebsiteConfig(raw: unknown, businessName = "Green Fork Kitc
   if (!raw || typeof raw !== "object") return defaults;
   const r = raw as Partial<WebsiteConfig>;
   const rawNav = Array.isArray(r.navigation) && r.navigation.length ? r.navigation : defaults.navigation;
+  const rawSlides = Array.isArray(r.heroSlides) && r.heroSlides.length ? r.heroSlides : defaults.heroSlides;
   const rawSections = Array.isArray(r.homeSections) && r.homeSections.length ? r.homeSections : defaults.homeSections;
   const rawCustomPages = Array.isArray(r.customPages) ? r.customPages : defaults.customPages;
 
@@ -524,6 +583,15 @@ export function mergeWebsiteConfig(raw: unknown, businessName = "Green Fork Kitc
     },
     contact: { ...defaults.contact, ...(r.contact ?? {}) },
     navigation: rawNav.map((n) => ({ ...n, href: normalizeCustomerHref(n.href) })),
+    heroSlides: rawSlides.map((sl) => ({
+      ...sl,
+      ctaHref: sl.ctaHref ? normalizeCustomerHref(sl.ctaHref) : "/onlineorders/order",
+      bannerHref: sl.bannerHref ? normalizeCustomerHref(sl.bannerHref) : "/onlineorders/order",
+    })),
+    menuVisibility: {
+      hiddenCategoryIds: Array.isArray(r.menuVisibility?.hiddenCategoryIds) ? r.menuVisibility.hiddenCategoryIds : [],
+      hiddenProductIds: Array.isArray(r.menuVisibility?.hiddenProductIds) ? r.menuVisibility.hiddenProductIds : [],
+    },
     homeSections: rawSections.map((sec) => ({
       ...sec,
       ctaHref: sec.ctaHref ? normalizeCustomerHref(sec.ctaHref) : sec.ctaHref,
