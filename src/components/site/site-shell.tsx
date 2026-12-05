@@ -21,7 +21,7 @@ export function SiteShell({
     ...config.navigation.filter((n) => n.enabled),
     ...config.customPages
       .filter((p) => p.isPublished && p.showInNav)
-      .map((p) => ({ id: p.id, label: p.title, href: `/p/${p.slug}`, enabled: true })),
+      .map((p) => ({ id: p.id, label: p.title, href: `/onlineorders/p/${p.slug}`, enabled: true })),
   ];
 
   const whatsappHref = config.contact.whatsappNumber
@@ -59,7 +59,7 @@ export function SiteShell({
       {/* Sticky Header */}
       <header className="sticky top-0 z-40 border-b border-line/80 bg-surface/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
-          <Link href="/" className="flex items-center gap-2.5 min-w-0">
+          <Link href="/onlineorders" className="flex items-center gap-2.5 min-w-0">
             {config.brand.logoUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={config.brand.logoUrl} alt={config.brand.siteTitle} className="size-9 rounded-xl object-cover border border-line" />
@@ -100,7 +100,7 @@ export function SiteShell({
 
           <div className="flex items-center gap-2">
             <Link
-              href="/order"
+              href="/onlineorders/order"
               className="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:opacity-95 sm:text-sm"
               style={{ backgroundColor: config.brand.accentColor }}
             >

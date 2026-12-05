@@ -266,7 +266,7 @@ export function OrderTracker({ token, initial }: { token: string; initial: Publi
               </p>
               <div className="flex flex-wrap gap-2">
                 <a
-                  href={`https://wa.me/?text=${encodeURIComponent(`Try ${s.businessName}! Use my referral code ${s.referralCode} when ordering at ${typeof window !== "undefined" ? window.location.origin : ""}/order?ref=${s.referralCode}`)}`}
+                  href={`https://wa.me/?text=${encodeURIComponent(`Try ${s.businessName}! Use my referral code ${s.referralCode} when ordering at ${typeof window !== "undefined" ? window.location.origin : ""}/onlineorders/order?ref=${s.referralCode}`)}`}
                   target="_blank"
                   rel="noreferrer"
                   className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-emerald-700"
@@ -293,11 +293,11 @@ export function OrderTracker({ token, initial }: { token: string; initial: Publi
       ) : null}
 
       <div className="mt-6 flex items-center justify-center gap-4 text-xs font-semibold text-muted">
-        <Link href="/order" className="hover:text-brand-800 underline underline-offset-4">Order More</Link>
+        <Link href="/onlineorders/order" className="hover:text-brand-800 underline underline-offset-4">Order More</Link>
         <span>·</span>
-        <Link href="/rewards" className="hover:text-brand-800 underline underline-offset-4">My Rewards</Link>
+        <Link href="/onlineorders/rewards" className="hover:text-brand-800 underline underline-offset-4">My Rewards</Link>
         <span>·</span>
-        <Link href="/" className="hover:text-brand-800 underline underline-offset-4">Home</Link>
+        <Link href="/onlineorders" className="hover:text-brand-800 underline underline-offset-4">Home</Link>
       </div>
     </main>
   );

@@ -64,7 +64,7 @@ export function OffersClient({
                     {copiedId === c.id ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
                     <span>{copiedId === c.id ? "Copied" : "Copy"}</span>
                   </button>
-                  <Link href="/order" className="rounded-lg bg-brand-800 px-3 py-1.5 text-xs font-bold text-white hover:bg-brand-900">
+                  <Link href="/onlineorders/order" className="rounded-lg bg-brand-800 px-3 py-1.5 text-xs font-bold text-white hover:bg-brand-900">
                     Order
                   </Link>
                 </div>
@@ -176,7 +176,7 @@ export function OffersClient({
             <h2 className="font-display text-2xl font-extrabold">{offersConfig.referralTitle}</h2>
             <p className="text-sm text-brand-100">{offersConfig.referralBody}</p>
           </div>
-          <Link href="/rewards" className="shrink-0 rounded-2xl bg-white px-6 py-3.5 text-sm font-extrabold text-brand-950 hover:bg-brand-50">
+          <Link href="/onlineorders/rewards" className="shrink-0 rounded-2xl bg-white px-6 py-3.5 text-sm font-extrabold text-brand-950 hover:bg-brand-50">
             Get My Referral Code →
           </Link>
         </div>

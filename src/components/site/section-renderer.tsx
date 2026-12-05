@@ -69,7 +69,7 @@ export function WebsiteSectionRenderer({
               <div className="flex flex-wrap gap-3 pt-1">
                 {section.ctaLabel ? (
                   <Link
-                    href={section.ctaHref || "/order"}
+                    href={section.ctaHref || "/onlineorders/order"}
                     className="inline-flex items-center justify-center rounded-2xl px-6 py-3.5 text-sm font-extrabold text-white shadow-lg transition hover:opacity-95"
                     style={{ backgroundColor: ctx.config.brand.accentColor }}
                   >
@@ -78,7 +78,7 @@ export function WebsiteSectionRenderer({
                 ) : null}
                 {section.secondaryCtaLabel ? (
                   <Link
-                    href={section.secondaryCtaHref || "/find-us"}
+                    href={section.secondaryCtaHref || "/onlineorders/find-us"}
                     className="inline-flex items-center justify-center rounded-2xl border border-white/25 bg-white/10 px-6 py-3.5 text-sm font-bold text-white backdrop-blur-xs transition hover:bg-white/20"
                   >
                     {section.secondaryCtaLabel}
@@ -150,7 +150,7 @@ export function WebsiteSectionRenderer({
               {section.subtitle ? <p className="mt-1 text-sm text-muted">{section.subtitle}</p> : null}
             </div>
             {section.ctaLabel ? (
-              <Link href={section.ctaHref || "/find-us"} className="text-sm font-bold text-brand-700 hover:underline">
+              <Link href={section.ctaHref || "/onlineorders/find-us"} className="text-sm font-bold text-brand-700 hover:underline">
                 {section.ctaLabel} →
               </Link>
             ) : null}
@@ -208,7 +208,7 @@ export function WebsiteSectionRenderer({
               </div>
               {section.ctaLabel ? (
                 <Link
-                  href={section.ctaHref || "/order"}
+                  href={section.ctaHref || "/onlineorders/order"}
                   className="rounded-xl bg-brand-800 px-4 py-2.5 text-xs font-bold text-white hover:bg-brand-900"
                 >
                   {section.ctaLabel} →
@@ -220,7 +220,7 @@ export function WebsiteSectionRenderer({
               {featured.map((p) => (
                 <Link
                   key={p.id}
-                  href="/order"
+                  href="/onlineorders/order"
                   className="group flex flex-col justify-between rounded-2xl border border-line bg-canvas/50 p-4 transition hover:border-brand-400 hover:bg-surface hover:shadow-sm"
                 >
                   <div>
@@ -264,12 +264,12 @@ export function WebsiteSectionRenderer({
             </div>
             <div className="flex gap-2">
               {section.ctaLabel ? (
-                <Link href={section.ctaHref || "/offers"} className="rounded-xl bg-amber-500 px-4 py-2 text-xs font-bold text-white hover:bg-amber-600">
+                <Link href={section.ctaHref || "/onlineorders/offers"} className="rounded-xl bg-amber-500 px-4 py-2 text-xs font-bold text-white hover:bg-amber-600">
                   {section.ctaLabel}
                 </Link>
               ) : null}
               {section.secondaryCtaLabel ? (
-                <Link href={section.secondaryCtaHref || "/rewards"} className="rounded-xl border border-line bg-surface px-4 py-2 text-xs font-bold text-ink hover:bg-canvas">
+                <Link href={section.secondaryCtaHref || "/onlineorders/rewards"} className="rounded-xl border border-line bg-surface px-4 py-2 text-xs font-bold text-ink hover:bg-canvas">
                   {section.secondaryCtaLabel}
                 </Link>
               ) : null}
@@ -297,7 +297,7 @@ export function WebsiteSectionRenderer({
             {ctx.mealPassPlans.slice(0, 2).map((plan) => (
               <Link
                 key={plan.id}
-                href="/offers"
+                href="/onlineorders/offers"
                 className="flex items-center justify-between gap-4 rounded-2xl border border-brand-200 bg-gradient-to-r from-brand-50 to-surface p-5 transition hover:border-brand-400"
               >
                 <div>
@@ -392,7 +392,7 @@ export function WebsiteSectionRenderer({
             </div>
             {section.ctaLabel ? (
               <Link
-                href={section.ctaHref || "/rewards"}
+                href={section.ctaHref || "/onlineorders/rewards"}
                 className="shrink-0 rounded-2xl bg-white px-6 py-3.5 text-sm font-extrabold text-brand-950 shadow-md transition hover:bg-brand-50"
               >
                 {section.ctaLabel} →
@@ -439,7 +439,7 @@ export function WebsiteSectionRenderer({
               <div className="mt-6 flex flex-wrap gap-3">
                 {section.ctaLabel ? (
                   <Link
-                    href={section.ctaHref || "/order"}
+                    href={section.ctaHref || "/onlineorders/order"}
                     className="rounded-xl px-5 py-2.5 text-sm font-bold text-white shadow-xs"
                     style={{ backgroundColor: ctx.config.brand.primaryColor }}
                   >
@@ -448,7 +448,7 @@ export function WebsiteSectionRenderer({
                 ) : null}
                 {section.secondaryCtaLabel ? (
                   <Link
-                    href={section.secondaryCtaHref || "/find-us"}
+                    href={section.secondaryCtaHref || "/onlineorders/find-us"}
                     className="rounded-xl border border-line bg-canvas px-5 py-2.5 text-sm font-bold text-ink"
                   >
                     {section.secondaryCtaLabel}

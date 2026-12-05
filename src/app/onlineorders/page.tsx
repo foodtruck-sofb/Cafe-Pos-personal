@@ -1,0 +1,34 @@
+import { redirect } from "next/navigation";
+import { db } from "@/server/db/client";
+import { hasAnyUser } from "@/server/services/setup";
+import { getPublicWebsiteBundle } from "@/server/services/website";
+import { SiteShell } from "@/components/site/site-shell";
+import { WebsiteSectionRenderer } from "@/components/site/section-renderer";
+
+export const dynamic = "force-dynamic";
+
+export default async function OnlineOrdersHome() {
+  if (!(await hasAnyUser(db))) redirect("/setup");
+  const bundle = await getPublicWebsiteBundle(db);
+  if (!bundle) redirect("/setup");
+
+  const ctx = {
+    config: bundle.config,
+    menu: bundle.menu,
+    currency: bundle.settings.currency,
+    locale: bundle.settings.locale,
+    locations: bundle.locations,
+    events: bundle.events,
+    coupons: bundle.coupons,
+    mealPassPlans: bundle.mealPassPlans,
+    recentFeedback: bundle.recentFeedback,
+  };
+
+  return (
+    <SiteShell config={bundle.config}>
+      {bundle.config.homeSections.map((sec) => (
+        <WebsiteSectionRenderer key={sec.id} section={sec} ctx={ctx} />
+      ))}
+    </SiteShell>
+  );
+}

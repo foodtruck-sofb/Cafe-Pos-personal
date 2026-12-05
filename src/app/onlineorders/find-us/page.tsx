@@ -53,7 +53,7 @@ export default async function FindUsPage() {
                   </div>
                   <div className="mt-5 flex flex-wrap gap-2 border-t border-line/70 pt-4">
                     <Link
-                      href="/order"
+                      href="/onlineorders/order"
                       className="rounded-xl bg-brand-800 px-3.5 py-2 text-xs font-bold text-white hover:bg-brand-900"
                     >
                       Order Pickup

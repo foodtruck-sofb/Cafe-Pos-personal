@@ -154,7 +154,7 @@ export function WebsiteStudioClient({
       subtitle: "Add a short description here.",
       body: "",
       ctaLabel: "Order Now",
-      ctaHref: "/order",
+      ctaHref: "/onlineorders/order",
       secondaryCtaLabel: "",
       secondaryCtaHref: "",
       imageUrl: "",
@@ -185,7 +185,7 @@ export function WebsiteStudioClient({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <a
-            href="/"
+            href="/onlineorders"
             target="_blank"
             rel="noreferrer"
             className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-line bg-canvas px-4 text-xs font-bold text-ink hover:bg-brand-50"
@@ -438,7 +438,7 @@ export function WebsiteStudioClient({
                   onClick={() =>
                     setConfig({
                       ...config,
-                      navigation: [...config.navigation, { id: `nav-${Date.now()}`, label: "New Link", href: "/order", enabled: true }],
+                      navigation: [...config.navigation, { id: `nav-${Date.now()}`, label: "New Link", href: "/onlineorders/order", enabled: true }],
                     })
                   }
                 >
@@ -931,7 +931,7 @@ export function WebsiteStudioClient({
                           subtitle: "Short intro subtitle",
                           body: "Write your page content here.",
                           ctaLabel: "Order Now",
-                          ctaHref: "/order",
+                          ctaHref: "/onlineorders/order",
                           secondaryCtaLabel: "",
                           secondaryCtaHref: "",
                           imageUrl: "",
@@ -957,7 +957,7 @@ export function WebsiteStudioClient({
                 >
                   <button type="button" onClick={() => setSelectedCustomPageId(cp.id)} className="min-w-0 flex-1 text-left">
                     <p className="truncate text-sm font-bold text-ink">{cp.title}</p>
-                    <p className="font-mono text-[11px] text-muted">/p/{cp.slug}</p>
+                    <p className="font-mono text-[11px] text-muted">/onlineorders/p/{cp.slug}</p>
                   </button>
                   <button
                     type="button"
@@ -977,9 +977,9 @@ export function WebsiteStudioClient({
               <>
                 <CardHeader
                   title={`Editing: ${activeCustomPage.title}`}
-                  description={`/p/${activeCustomPage.slug}`}
+                  description={`/onlineorders/p/${activeCustomPage.slug}`}
                   actions={
-                    <a href={`/p/${activeCustomPage.slug}`} target="_blank" rel="noreferrer" className="text-xs font-bold text-brand-700 hover:underline">
+                    <a href={`/onlineorders/p/${activeCustomPage.slug}`} target="_blank" rel="noreferrer" className="text-xs font-bold text-brand-700 hover:underline">
                       Open Page ↗
                     </a>
                   }
@@ -1051,7 +1051,7 @@ export function WebsiteStudioClient({
                                 subtitle: "",
                                 body: "",
                                 ctaLabel: "",
-                                ctaHref: "/order",
+                                ctaHref: "/onlineorders/order",
                                 secondaryCtaLabel: "",
                                 secondaryCtaHref: "",
                                 imageUrl: "",

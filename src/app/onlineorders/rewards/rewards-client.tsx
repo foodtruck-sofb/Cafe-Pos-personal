@@ -70,7 +70,7 @@ export function RewardsClient({
         <div className="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-center">
           <p className="font-bold text-amber-950">No rewards profile found for that number yet.</p>
           <p className="mt-1 text-sm text-amber-800">Place your first order with this mobile number to start earning points & punch card stamps!</p>
-          <Link href="/order" className="mt-4 inline-block rounded-xl bg-brand-800 px-5 py-2.5 text-sm font-bold text-white">
+          <Link href="/onlineorders/order" className="mt-4 inline-block rounded-xl bg-brand-800 px-5 py-2.5 text-sm font-bold text-white">
             Order Now →
           </Link>
         </div>
@@ -87,7 +87,7 @@ export function RewardsClient({
               </div>
               <p className="mt-3 font-display text-4xl font-extrabold">{data.pointsBalance} pts</p>
               <p className="mt-1 text-sm text-brand-100">Worth {fmt(data.pointsValuePaise)} in order discounts</p>
-              <Link href="/order" className="mt-5 inline-flex items-center gap-1.5 rounded-xl bg-white px-4 py-2 text-xs font-extrabold text-brand-950">
+              <Link href="/onlineorders/order" className="mt-5 inline-flex items-center gap-1.5 rounded-xl bg-white px-4 py-2 text-xs font-extrabold text-brand-950">
                 Redeem at Checkout →
               </Link>
             </div>
@@ -163,7 +163,7 @@ export function RewardsClient({
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <a
-                    href={`https://wa.me/?text=${encodeURIComponent(`Try ${businessName}! Use my referral code ${data.referralCode} when ordering at ${typeof window !== "undefined" ? window.location.origin : ""}/order?ref=${data.referralCode}`)}`}
+                    href={`https://wa.me/?text=${encodeURIComponent(`Try ${businessName}! Use my referral code ${data.referralCode} when ordering at ${typeof window !== "undefined" ? window.location.origin : ""}/onlineorders/order?ref=${data.referralCode}`)}`}
                     target="_blank"
                     rel="noreferrer"
                     className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-700"
@@ -192,7 +192,7 @@ export function RewardsClient({
             <div className="rounded-3xl border border-line bg-surface p-6 shadow-xs">
               <div className="flex items-center justify-between">
                 <h2 className="font-display text-lg font-extrabold text-ink">Recent Orders</h2>
-                <Link href="/order" className="text-xs font-bold text-brand-700 hover:underline">
+                <Link href="/onlineorders/order" className="text-xs font-bold text-brand-700 hover:underline">
                   Order New →
                 </Link>
               </div>
@@ -208,7 +208,7 @@ export function RewardsClient({
                       </p>
                     </div>
                     <Link
-                      href="/order"
+                      href="/onlineorders/order"
                       className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-canvas px-3.5 py-2 text-xs font-bold text-ink hover:bg-brand-50"
                     >
                       <ShoppingBag className="size-3.5" /> Order Again
