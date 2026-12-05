@@ -2,19 +2,23 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Award,
   Bell,
   Camera,
   Flame,
+  Heart,
   Home,
+  LayoutGrid,
   MapPin,
   Menu,
   MessageCircle,
   Phone,
+  Search,
   ShoppingBag,
   Tag,
+  UserRound,
   UtensilsCrossed,
   X,
 } from "lucide-react";
@@ -29,11 +33,20 @@ export function SiteShell({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
+  const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [headerSearch, setHeaderSearch] = useState("");
 
-  const isDark = isDarkHex(config.brand.backgroundColor);
-  const borderCol = isDark ? "rgba(255,255,255,0.09)" : "rgba(0,0,0,0.09)";
-  const mutedCol = isDark ? "rgba(250,250,249,0.64)" : "rgba(28,25,23,0.62)";
+  const isTasteHouse = config.brand.layoutTemplate === "tastehouse";
+  const effectiveBg = isTasteHouse ? "#f9f8f6" : config.brand.backgroundColor;
+  const effectiveSurface = isTasteHouse ? "#ffffff" : config.brand.surfaceColor;
+  const effectiveText = isTasteHouse ? "#1c1917" : config.brand.textColor;
+  const effectivePrimary = isTasteHouse ? (config.brand.primaryColor === "#194432" ? "#f97316" : config.brand.primaryColor) : config.brand.primaryColor;
+  const effectiveAccent = isTasteHouse ? (config.brand.accentColor === "#d97706" ? "#ea580c" : config.brand.accentColor) : config.brand.accentColor;
+
+  const isDark = isDarkHex(effectiveBg);
+  const borderCol = isDark ? "rgba(255,255,255,0.09)" : "rgba(0,0,0,0.08)";
+  const mutedCol = isDark ? "rgba(250,250,249,0.64)" : "rgba(28,25,23,0.60)";
 
   const navLinks = [
     ...config.navigation.filter((n) => n.enabled),
@@ -46,6 +59,256 @@ export function SiteShell({
   const whatsappHref = config.contact.whatsappNumber
     ? `https://wa.me/${config.contact.whatsappNumber.replace(/[^\d]/g, "")}`
     : null;
+
+  const sidebarIconFor = (href: string) => {
+    if (href === "/onlineorders") return Home;
+    if (href.includes("/order")) return UtensilsCrossed;
+    if (href.includes("/offers")) return Tag;
+    if (href.includes("/find-us")) return MapPin;
+    if (href.includes("/rewards")) return Award;
+    return LayoutGrid;
+  };
+
+  if (isTasteHouse) {
+    return (
+      <div
+        className="flex min-h-dvh flex-col antialiased"
+        style={
+          {
+            backgroundColor: effectiveBg,
+            color: effectiveText,
+            "--site-primary": effectivePrimary,
+            "--site-accent": effectiveAccent,
+            "--site-bg": effectiveBg,
+            "--site-surface": effectiveSurface,
+            "--site-text": effectiveText,
+            "--site-border": borderCol,
+            "--site-muted": mutedCol,
+          } as React.CSSProperties
+        }
+      >
+        {/* TasteHouse Top Header */}
+        <header className="sticky top-0 z-40 border-b border-stone-200/80 bg-white/95 backdrop-blur-md">
+          <div className="mx-auto flex max-w-[1400px] items-center justify-between gap-4 px-4 py-3 sm:px-6">
+            <Link href="/onlineorders" className="flex items-center gap-2.5 shrink-0">
+              {config.brand.logoUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={config.brand.logoUrl} alt={config.brand.siteTitle} className="size-9 rounded-full object-cover border border-stone-200" />
+              ) : (
+                <span
+                  className="grid size-9 place-items-center rounded-full text-white shadow-xs"
+                  style={{ backgroundColor: effectivePrimary }}
+                >
+                  <UtensilsCrossed className="size-4" />
+                </span>
+              )}
+              <span className="font-display text-lg font-extrabold tracking-tight text-stone-900 whitespace-nowrap">
+                {config.brand.siteTitle}
+              </span>
+            </Link>
+
+            {/* Centered Search Bar */}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                router.push(headerSearch.trim() ? `/onlineorders/order?q=${encodeURIComponent(headerSearch.trim())}` : "/onlineorders/order");
+              }}
+              className="hidden flex-1 max-w-md items-center rounded-full border border-stone-200 bg-stone-50 p-1 pl-4 md:flex"
+            >
+              <Search className="size-4 text-stone-400 shrink-0" />
+              <input
+                value={headerSearch}
+                onChange={(e) => setHeaderSearch(e.target.value)}
+                placeholder={config.brand.searchPlaceholder}
+                className="h-8 flex-1 bg-transparent px-3 text-xs font-medium text-stone-800 placeholder:text-stone-400 focus:outline-none"
+              />
+              <button
+                type="submit"
+                aria-label="Search menu"
+                className="grid size-8 shrink-0 place-items-center rounded-full text-white transition hover:opacity-90"
+                style={{ backgroundColor: effectivePrimary }}
+              >
+                <Search className="size-3.5" />
+              </button>
+            </form>
+
+            {/* Right Utility Icons */}
+            <div className="flex items-center gap-3 shrink-0">
+              <Link href="/onlineorders/offers" className="hidden sm:flex flex-col items-center gap-0.5 text-[10px] font-semibold text-stone-600 hover:text-stone-900">
+                <Heart className="size-4" />
+                <span>Offers</span>
+              </Link>
+              <Link href="/onlineorders/order" className="flex flex-col items-center gap-0.5 text-[10px] font-semibold text-stone-600 hover:text-stone-900">
+                <ShoppingBag className="size-4" />
+                <span>Order</span>
+              </Link>
+              <Link href="/onlineorders/rewards" className="hidden sm:flex flex-col items-center gap-0.5 text-[10px] font-semibold text-stone-600 hover:text-stone-900">
+                <UserRound className="size-4" />
+                <span>Rewards</span>
+              </Link>
+              <button
+                type="button"
+                onClick={() => setMobileOpen((v) => !v)}
+                aria-label="Toggle menu"
+                className="grid size-9 place-items-center rounded-full border border-stone-200 bg-white text-stone-800 lg:hidden"
+              >
+                {mobileOpen ? <X className="size-4" /> : <Menu className="size-4" />}
+              </button>
+            </div>
+          </div>
+
+          {mobileOpen ? (
+            <nav className="border-t border-stone-200 bg-white px-4 py-3 lg:hidden" aria-label="Mobile navigation">
+              <div className="flex flex-col gap-1">
+                {navLinks.map((item) => (
+                  <Link
+                    key={item.id}
+                    href={item.href}
+                    onClick={() => setMobileOpen(false)}
+                    className={cn(
+                      "rounded-xl px-3 py-2 text-sm font-semibold",
+                      pathname === item.href ? "bg-orange-50 text-orange-700" : "text-stone-700 hover:bg-stone-50",
+                    )}
+                  >
+                    {item.label}
+                  </Link>
+                ))}
+              </div>
+            </nav>
+          ) : null}
+        </header>
+
+        {/* Left Sidebar + Main Content Body */}
+        <div className="mx-auto flex w-full max-w-[1400px] flex-1 gap-6 px-4 py-6 sm:px-6 pb-24 lg:pb-10">
+          <aside className="hidden w-52 shrink-0 flex-col gap-5 lg:flex">
+            <nav className="space-y-1 rounded-2xl border border-stone-200/80 bg-white p-2.5 shadow-2xs" aria-label="Sidebar navigation">
+              {navLinks.map((item) => {
+                const Icon = sidebarIconFor(item.href);
+                const active = pathname === item.href;
+                return (
+                  <Link
+                    key={item.id}
+                    href={item.href}
+                    className={cn(
+                      "flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-bold transition",
+                      active ? "text-white shadow-xs" : "text-stone-600 hover:bg-stone-50 hover:text-stone-900",
+                    )}
+                    style={active ? { backgroundColor: effectivePrimary } : undefined}
+                  >
+                    <Icon className="size-4 shrink-0" />
+                    <span className="truncate">{item.label}</span>
+                  </Link>
+                );
+              })}
+            </nav>
+
+            {/* Sidebar Mini Promo Card */}
+            {config.announcementBar.enabled ? (
+              <div className="rounded-2xl border border-orange-200/70 bg-gradient-to-b from-orange-50 to-amber-50/40 p-4 text-center shadow-2xs">
+                <p className="text-xs font-extrabold text-stone-900">{config.announcementBar.text}</p>
+                <Link
+                  href={config.announcementBar.ctaHref || "/onlineorders/offers"}
+                  className="mt-3 inline-flex items-center justify-center rounded-full bg-white px-4 py-1.5 text-[11px] font-bold text-stone-900 shadow-xs hover:bg-stone-50"
+                >
+                  {config.announcementBar.ctaLabel || "Order Now"} →
+                </Link>
+              </div>
+            ) : null}
+          </aside>
+
+          <main className="min-w-0 flex-1">{children}</main>
+        </div>
+
+        {/* Mobile Bottom Navigation */}
+        <nav
+          aria-label="Bottom navigation"
+          className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-stone-200 bg-white/95 px-2 py-1.5 pb-[calc(0.45rem+env(safe-area-inset-bottom,0px))] shadow-xl backdrop-blur-md lg:hidden"
+        >
+          {[
+            { href: "/onlineorders", label: "Home", icon: Home },
+            { href: "/onlineorders/order", label: "Menu", icon: UtensilsCrossed },
+            { href: "/onlineorders/offers", label: "Offers", icon: Tag },
+            { href: "/onlineorders/find-us", label: "Find Us", icon: MapPin },
+            { href: "/onlineorders/rewards", label: "Rewards", icon: Award },
+          ].map((item) => {
+            const Icon = item.icon;
+            const active = pathname === item.href;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className="flex flex-col items-center justify-center gap-0.5 rounded-xl py-1 text-[10px] font-bold"
+                style={{ color: active ? effectivePrimary : "#78716c" }}
+              >
+                <Icon className="size-4" />
+                <span>{item.label}</span>
+              </Link>
+            );
+          })}
+        </nav>
+
+        {/* TasteHouse Clean Light Footer */}
+        <footer className="border-t border-stone-200 bg-white text-stone-600">
+          <div className="mx-auto grid max-w-[1400px] gap-8 px-4 py-12 sm:px-6 md:grid-cols-4">
+            <div className="md:col-span-2 space-y-3">
+              <div className="flex items-center gap-2">
+                <span className="grid size-8 place-items-center rounded-full text-white" style={{ backgroundColor: effectivePrimary }}>
+                  <UtensilsCrossed className="size-4" />
+                </span>
+                <p className="font-display text-lg font-extrabold text-stone-900">{config.brand.siteTitle}</p>
+              </div>
+              <p className="max-w-md text-xs leading-relaxed text-stone-500">
+                {config.brand.footerTagline || config.brand.tagline}
+              </p>
+              <div className="flex flex-wrap gap-2 pt-1">
+                {whatsappHref ? (
+                  <a href={whatsappHref} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white">
+                    <MessageCircle className="size-3.5" /> WhatsApp
+                  </a>
+                ) : null}
+                {config.contact.instagramUrl ? (
+                  <a href={config.contact.instagramUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-full border border-stone-200 bg-stone-50 px-3 py-1.5 text-xs font-semibold text-stone-700">
+                    <Camera className="size-3.5" /> {config.contact.instagramHandle || "Instagram"}
+                  </a>
+                ) : null}
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <p className="text-xs font-bold uppercase tracking-wider text-stone-900">Quick Links</p>
+              <ul className="space-y-1.5 text-xs">
+                {navLinks.map((item) => (
+                  <li key={item.id}>
+                    <Link href={item.href} className="hover:text-stone-900">{item.label}</Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="space-y-2">
+              <p className="text-xs font-bold uppercase tracking-wider text-stone-900">Contact &amp; Pickup</p>
+              <ul className="space-y-1.5 text-xs">
+                {config.contact.phone ? <li className="flex items-center gap-1.5"><Phone className="size-3.5" /> {config.contact.phone}</li> : null}
+                {config.contact.address ? <li className="flex items-start gap-1.5"><MapPin className="mt-0.5 size-3.5 shrink-0" /> <span>{config.contact.address}</span></li> : null}
+                <li className="pt-2">
+                  <Link
+                    href="/onlineorders/order"
+                    className="inline-flex items-center rounded-full px-4 py-2 text-xs font-bold text-white"
+                    style={{ backgroundColor: effectivePrimary }}
+                  >
+                    Order Pickup →
+                  </Link>
+                </li>
+              </ul>
+            </div>
+          </div>
+          <div className="border-t border-stone-200 px-4 py-4 text-center text-xs text-stone-400">
+            {config.brand.copyrightText}
+          </div>
+        </footer>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -93,7 +356,6 @@ export function SiteShell({
         }}
       >
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
-          {/* Brand Logo */}
           <Link href="/onlineorders" className="flex items-center gap-2.5 shrink-0">
             {config.brand.logoUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
@@ -105,7 +367,7 @@ export function SiteShell({
               />
             ) : (
               <span
-                className="grid size-9 shrink-0 place-items-center rounded-xl text-white shadow-sm"
+                className="grid size-9 shrink-0 place-items-center rounded-xl text-white shadow-xs"
                 style={{
                   background: `linear-gradient(135deg, ${config.brand.primaryColor}, ${config.brand.accentColor})`,
                 }}
@@ -118,7 +380,6 @@ export function SiteShell({
             </span>
           </Link>
 
-          {/* Desktop Single-Line Nav */}
           <nav className="hidden items-center gap-1 md:flex" aria-label="Main navigation">
             {navLinks.map((item) => {
               const active = pathname === item.href;
@@ -138,7 +399,6 @@ export function SiteShell({
             })}
           </nav>
 
-          {/* Right Quick Actions */}
           <div className="flex items-center gap-2 shrink-0">
             <Link
               href="/onlineorders/offers"
@@ -170,7 +430,6 @@ export function SiteShell({
           </div>
         </div>
 
-        {/* Mobile Nav Drawer */}
         {mobileOpen ? (
           <nav
             className="px-4 py-3 md:hidden"
@@ -201,10 +460,8 @@ export function SiteShell({
         ) : null}
       </header>
 
-      {/* Main Content */}
       <main className="flex-1 pb-24 md:pb-10">{children}</main>
 
-      {/* Mobile Bottom Navigation Bar (App-style) */}
       <nav
         aria-label="Bottom navigation"
         className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 px-2 py-1.5 pb-[calc(0.45rem+env(safe-area-inset-bottom,0px))] shadow-2xl backdrop-blur-xl md:hidden"
@@ -241,7 +498,6 @@ export function SiteShell({
         })}
       </nav>
 
-      {/* Clean Editorial Footer */}
       <footer
         className="mt-10"
         style={{

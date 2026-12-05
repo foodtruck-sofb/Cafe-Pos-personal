@@ -285,6 +285,43 @@ export function WebsiteStudioClient({
           <Card>
             <CardHeader title="Brand & Theme" description="Logo, colors, hero image, and footer copy" />
             <CardBody className="space-y-4">
+              <div className="space-y-2 rounded-xl border border-line bg-canvas/50 p-3">
+                <p className="text-xs font-bold text-ink">Website Layout Template</p>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {[
+                    { id: "tastehouse" as const, name: "TasteHouse (Light Marketplace)", desc: "Left sidebar, search header, pastel categories, 5-col cards" },
+                    { id: "midnight_grill" as const, name: "Midnight Grill (Dark Editorial)", desc: "Sleek dark mode, top nav bar, bold hero & bento deals" },
+                  ].map((tpl) => {
+                    const active = config.brand.layoutTemplate === tpl.id;
+                    return (
+                      <button
+                        key={tpl.id}
+                        type="button"
+                        onClick={() =>
+                          setConfig({
+                            ...config,
+                            brand: {
+                              ...config.brand,
+                              layoutTemplate: tpl.id,
+                              ...(tpl.id === "tastehouse"
+                                ? { primaryColor: "#f97316", accentColor: "#ea580c", backgroundColor: "#f9f8f6", surfaceColor: "#ffffff", textColor: "#1c1917" }
+                                : { primaryColor: "#ea580c", accentColor: "#f59e0b", backgroundColor: "#0c0b0a", surfaceColor: "#171412", textColor: "#fafaf9" }),
+                            },
+                          })
+                        }
+                        className={
+                          active
+                            ? "rounded-xl border-2 border-brand-700 bg-brand-50 p-3 text-left"
+                            : "rounded-xl border border-line bg-white p-3 text-left hover:bg-canvas"
+                        }
+                      >
+                        <p className="text-xs font-extrabold text-ink">{tpl.name}</p>
+                        <p className="mt-0.5 text-[11px] text-muted">{tpl.desc}</p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="block text-xs font-bold text-ink">
                   Website Title

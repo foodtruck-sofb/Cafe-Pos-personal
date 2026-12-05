@@ -5,6 +5,7 @@ import { getPublicWebsiteBundle } from "@/server/services/website";
 import { SiteShell } from "@/components/site/site-shell";
 import { OfflineScreen } from "@/components/site/offline-screen";
 import { HomeStorefront } from "@/components/site/home-storefront";
+import { TasteHouseStorefront } from "@/components/site/tastehouse-storefront";
 import { WebsiteSectionRenderer } from "@/components/site/section-renderer";
 
 export const dynamic = "force-dynamic";
@@ -29,13 +30,24 @@ export default async function OnlineOrdersHome() {
 
   return (
     <SiteShell config={bundle.config}>
-      <HomeStorefront
-        config={bundle.config}
-        menu={bundle.menu}
-        currency={bundle.settings.currency}
-        locale={bundle.settings.locale}
-        coupons={bundle.coupons}
-      />
+      {bundle.config.brand.layoutTemplate === "tastehouse" ? (
+        <TasteHouseStorefront
+          config={bundle.config}
+          menu={bundle.menu}
+          currency={bundle.settings.currency}
+          locale={bundle.settings.locale}
+          coupons={bundle.coupons}
+          mealPassPlans={bundle.mealPassPlans}
+        />
+      ) : (
+        <HomeStorefront
+          config={bundle.config}
+          menu={bundle.menu}
+          currency={bundle.settings.currency}
+          locale={bundle.settings.locale}
+          coupons={bundle.coupons}
+        />
+      )}
       {bundle.config.homeSections
         .filter((sec) => sec.type !== "hero" && sec.type !== "menu_highlights" && sec.type !== "combos_offers")
         .map((sec) => (
