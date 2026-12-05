@@ -494,18 +494,41 @@ export function defaultWebsiteConfig(businessName = "Green Fork Kitchen"): Websi
   };
 }
 
+function normalizeCustomerHref(href: string): string {
+  const h = href.trim();
+  if (h === "/" || h === "") return "/onlineorders";
+  if (h === "/order" || h.startsWith("/order?")) return h.replace("/order", "/onlineorders/order");
+  if (h === "/find-us") return "/onlineorders/find-us";
+  if (h === "/offers") return "/onlineorders/offers";
+  if (h === "/rewards") return "/onlineorders/rewards";
+  if (h.startsWith("/p/")) return `/onlineorders${h}`;
+  return h;
+}
+
 /** Merges stored JSON config with defaults so partial/older configs never crash the site. */
 export function mergeWebsiteConfig(raw: unknown, businessName = "Green Fork Kitchen"): WebsiteConfig {
   const defaults = defaultWebsiteConfig(businessName);
   if (!raw || typeof raw !== "object") return defaults;
   const r = raw as Partial<WebsiteConfig>;
+  const rawNav = Array.isArray(r.navigation) && r.navigation.length ? r.navigation : defaults.navigation;
+  const rawSections = Array.isArray(r.homeSections) && r.homeSections.length ? r.homeSections : defaults.homeSections;
+  const rawCustomPages = Array.isArray(r.customPages) ? r.customPages : defaults.customPages;
+
   return {
     offlineMode: { ...defaults.offlineMode, ...(r.offlineMode ?? {}) },
     brand: { ...defaults.brand, ...(r.brand ?? {}) },
-    announcementBar: { ...defaults.announcementBar, ...(r.announcementBar ?? {}) },
+    announcementBar: {
+      ...defaults.announcementBar,
+      ...(r.announcementBar ?? {}),
+      ctaHref: normalizeCustomerHref(r.announcementBar?.ctaHref ?? defaults.announcementBar.ctaHref),
+    },
     contact: { ...defaults.contact, ...(r.contact ?? {}) },
-    navigation: Array.isArray(r.navigation) && r.navigation.length ? r.navigation : defaults.navigation,
-    homeSections: Array.isArray(r.homeSections) && r.homeSections.length ? r.homeSections : defaults.homeSections,
+    navigation: rawNav.map((n) => ({ ...n, href: normalizeCustomerHref(n.href) })),
+    homeSections: rawSections.map((sec) => ({
+      ...sec,
+      ctaHref: sec.ctaHref ? normalizeCustomerHref(sec.ctaHref) : sec.ctaHref,
+      secondaryCtaHref: sec.secondaryCtaHref ? normalizeCustomerHref(sec.secondaryCtaHref) : sec.secondaryCtaHref,
+    })),
     pages: {
       order: { ...defaults.pages.order, ...(r.pages?.order ?? {}) },
       locations: { ...defaults.pages.locations, ...(r.pages?.locations ?? {}) },
@@ -519,6 +542,13 @@ export function mergeWebsiteConfig(raw: unknown, businessName = "Green Fork Kitc
             : defaults.pages.rewards.howItWorksSteps,
       },
     },
-    customPages: Array.isArray(r.customPages) ? r.customPages : defaults.customPages,
+    customPages: rawCustomPages.map((cp) => ({
+      ...cp,
+      sections: (cp.sections ?? []).map((sec) => ({
+        ...sec,
+        ctaHref: sec.ctaHref ? normalizeCustomerHref(sec.ctaHref) : sec.ctaHref,
+        secondaryCtaHref: sec.secondaryCtaHref ? normalizeCustomerHref(sec.secondaryCtaHref) : sec.secondaryCtaHref,
+      })),
+    })),
   };
 }
