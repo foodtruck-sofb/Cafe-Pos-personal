@@ -75,7 +75,9 @@ export const OfflineModeSchema = z.object({
   headline: z.string().trim().max(140).default("Something Delicious is Cooking!"),
   subtitle: z.string().trim().max(320).default("We're prepping fresh flavors behind the scenes. Check back soon for our live menu and online ordering."),
   reopenTimeText: z.string().trim().max(100).default("Opening Soon"),
+  footerNote: z.string().trim().max(180).default("Freshly prepared daily · Follow us for live updates"),
   showSocialLinks: z.boolean().default(true),
+  showPhoneButton: z.boolean().default(true),
 });
 
 export type OfflineTemplate = z.infer<typeof OfflineTemplateSchema>;
@@ -83,7 +85,7 @@ export type OfflineModeConfig = z.infer<typeof OfflineModeSchema>;
 
 export const OFFLINE_TEMPLATES: Record<
   OfflineTemplate,
-  { label: string; badgeText: string; headline: string; subtitle: string; reopenTimeText: string }
+  { label: string; badgeText: string; headline: string; subtitle: string; reopenTimeText: string; footerNote: string }
 > = {
   something_cooking: {
     label: "Something is Cooking",
@@ -91,6 +93,7 @@ export const OFFLINE_TEMPLATES: Record<
     headline: "Something Delicious is Cooking!",
     subtitle: "We're firing up the grill and prepping something special. Online ordering will be live shortly!",
     reopenTimeText: "Back Live Soon",
+    footerNote: "Freshly grilled daily · Stay tuned for today's menu drop",
   },
   coming_soon: {
     label: "Something New is Coming",
@@ -98,6 +101,7 @@ export const OFFLINE_TEMPLATES: Record<
     headline: "Something New is Coming Soon",
     subtitle: "We're crafting an all-new menu experience with fresh bowls, combos, and rewards. Stay tuned!",
     reopenTimeText: "Launching Very Soon",
+    footerNote: "Follow us for sneak peeks and launch-day offers",
   },
   kitchen_upgrade: {
     label: "Kitchen Break / Maintenance",
@@ -105,6 +109,7 @@ export const OFFLINE_TEMPLATES: Record<
     headline: "Refreshing the Kitchen",
     subtitle: "We're taking a short pause to restock and prep fresh ingredients. We'll be right back!",
     reopenTimeText: "Reopening Shortly",
+    footerNote: "Thank you for your patience — good food takes fresh prep",
   },
   sold_out_today: {
     label: "Sold Out for Today",
@@ -112,6 +117,7 @@ export const OFFLINE_TEMPLATES: Record<
     headline: "We Sold Out for Today!",
     subtitle: "Thank you for the amazing love today! We're prepping fresh batches for our next service.",
     reopenTimeText: "See You Tomorrow",
+    footerNote: "Pre-order early tomorrow so you don't miss your favorite bowl",
   },
 };
 
@@ -123,7 +129,9 @@ export const WebsiteConfigSchema = z.object({
     headline: "Something Delicious is Cooking!",
     subtitle: "We're firing up the grill and prepping something special. Online ordering will be live shortly!",
     reopenTimeText: "Back Live Soon",
+    footerNote: "Freshly grilled daily · Stay tuned for today's menu drop",
     showSocialLinks: true,
+    showPhoneButton: true,
   }),
   brand: z.object({
     siteTitle: z.string().trim().min(1).max(80),
@@ -224,7 +232,9 @@ export function defaultWebsiteConfig(businessName = "Green Fork Kitchen"): Websi
       headline: OFFLINE_TEMPLATES.something_cooking.headline,
       subtitle: OFFLINE_TEMPLATES.something_cooking.subtitle,
       reopenTimeText: OFFLINE_TEMPLATES.something_cooking.reopenTimeText,
+      footerNote: OFFLINE_TEMPLATES.something_cooking.footerNote,
       showSocialLinks: true,
+      showPhoneButton: true,
     },
     brand: {
       siteTitle: businessName,

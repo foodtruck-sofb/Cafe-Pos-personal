@@ -1296,6 +1296,7 @@ export function WebsiteStudioClient({
                             headline: tpl.headline,
                             subtitle: tpl.subtitle,
                             reopenTimeText: tpl.reopenTimeText,
+                            footerNote: tpl.footerNote,
                           },
                         })
                       }
@@ -1355,17 +1356,41 @@ export function WebsiteStudioClient({
                     className="mt-1 h-10 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
                   />
                 </label>
-                <label className="flex items-center gap-2 text-xs font-semibold">
+                <label className="block text-xs font-bold text-ink">
+                  Bottom Footer Note (shown to customers)
                   <input
-                    type="checkbox"
-                    checked={config.offlineMode.showSocialLinks}
+                    value={config.offlineMode.footerNote}
                     onChange={(e) =>
-                      setConfig({ ...config, offlineMode: { ...config.offlineMode, showSocialLinks: e.target.checked } })
+                      setConfig({ ...config, offlineMode: { ...config.offlineMode, footerNote: e.target.value } })
                     }
-                    className="size-4 accent-brand-700"
+                    placeholder="e.g. Freshly grilled daily · Stay tuned"
+                    className="mt-1 h-10 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
                   />
-                  Show WhatsApp, Instagram &amp; Google Maps buttons
                 </label>
+                <div className="flex flex-wrap gap-4 pt-1">
+                  <label className="flex items-center gap-2 text-xs font-semibold">
+                    <input
+                      type="checkbox"
+                      checked={config.offlineMode.showSocialLinks}
+                      onChange={(e) =>
+                        setConfig({ ...config, offlineMode: { ...config.offlineMode, showSocialLinks: e.target.checked } })
+                      }
+                      className="size-4 accent-brand-700"
+                    />
+                    Show WhatsApp, Instagram &amp; Google Maps buttons
+                  </label>
+                  <label className="flex items-center gap-2 text-xs font-semibold">
+                    <input
+                      type="checkbox"
+                      checked={config.offlineMode.showPhoneButton}
+                      onChange={(e) =>
+                        setConfig({ ...config, offlineMode: { ...config.offlineMode, showPhoneButton: e.target.checked } })
+                      }
+                      className="size-4 accent-brand-700"
+                    />
+                    Show Call Us button (if phone is set)
+                  </label>
+                </div>
               </div>
             </CardBody>
           </Card>
@@ -1389,6 +1414,11 @@ export function WebsiteStudioClient({
                   <span className="mt-4 inline-block rounded-xl border border-white/15 bg-white/10 px-3.5 py-1.5 text-xs font-bold">
                     {config.offlineMode.reopenTimeText}
                   </span>
+                ) : null}
+                {config.offlineMode.footerNote ? (
+                  <p className="mt-5 border-t border-white/10 pt-4 text-[11px] text-brand-200/80">
+                    {config.offlineMode.footerNote}
+                  </p>
                 ) : null}
               </div>
             </CardBody>

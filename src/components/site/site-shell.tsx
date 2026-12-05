@@ -197,7 +197,7 @@ export function SiteShell({
           </div>
 
           <div className="space-y-2">
-            <p className="text-xs font-bold uppercase tracking-wider text-brand-300">Contact & Staff</p>
+            <p className="text-xs font-bold uppercase tracking-wider text-brand-300">Visit &amp; Contact</p>
             <ul className="space-y-1.5 text-sm text-brand-200">
               {config.contact.phone ? (
                 <li className="flex items-center gap-1.5">
@@ -210,8 +210,8 @@ export function SiteShell({
                 </li>
               ) : null}
               <li className="pt-2">
-                <Link href="/login" className="text-xs text-brand-300/80 underline underline-offset-4 hover:text-white">
-                  Staff & Admin Portal →
+                <Link href="/onlineorders/order" className="text-xs font-semibold text-brand-200 underline underline-offset-4 hover:text-white">
+                  Order Pickup Online →
                 </Link>
               </li>
             </ul>
