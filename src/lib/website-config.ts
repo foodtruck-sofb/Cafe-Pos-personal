@@ -142,6 +142,15 @@ export const HeroSlideSchema = z.object({
 
 export type HeroSlide = z.infer<typeof HeroSlideSchema>;
 
+export const CartMilestoneSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().trim().min(1).max(80),
+  thresholdPaise: z.number().int().min(0).max(500000),
+  rewardText: z.string().trim().max(140).default(""),
+});
+
+export type CartMilestone = z.infer<typeof CartMilestoneSchema>;
+
 export const WebsiteConfigSchema = z.object({
   offlineMode: OfflineModeSchema.default({
     isLive: true,
@@ -259,6 +268,7 @@ export const WebsiteConfigSchema = z.object({
   checkout: z
     .object({
       allowPayAtCounter: z.boolean().default(true),
+      allowCashOnDelivery: z.boolean().default(true),
       allowDirectUpi: z.boolean().default(true),
       allowRazorpay: z.boolean().default(true),
       defaultPaymentMethod: z.enum(["online", "counter"]).default("online"),
@@ -269,9 +279,30 @@ export const WebsiteConfigSchema = z.object({
       allowReferralCode: z.boolean().default(true),
       onlinePayLabel: z.string().trim().max(60).default("Pay Online Now"),
       counterPayLabel: z.string().trim().max(60).default("Pay at Pickup (Cash / UPI)"),
+      codLabel: z.string().trim().max(60).default("Cash / UPI on Delivery"),
+      enablePickup: z.boolean().default(true),
+      enableHomeDelivery: z.boolean().default(true),
+      enableDineIn: z.boolean().default(false),
+      defaultFulfillment: z.enum(["pickup", "delivery", "dine_in"]).default("pickup"),
+      deliveryFeePaise: z.number().int().min(0).max(100000).default(4000),
+      freeDeliveryThresholdPaise: z.number().int().min(0).max(500000).default(49900),
+      minDeliveryOrderPaise: z.number().int().min(0).max(500000).default(19900),
+      serviceablePincodes: z.string().trim().max(500).default(""),
+      estimatedPickupMinutes: z.number().int().min(5).max(180).default(15),
+      estimatedDeliveryMinutes: z.number().int().min(10).max(240).default(35),
+      enableScheduledOrders: z.boolean().default(true),
+      enableCutleryOption: z.boolean().default(true),
+      enableCookingInstructions: z.boolean().default(true),
+      enableTipping: z.boolean().default(true),
+      tipPresetsPaise: z.array(z.number().int().min(0).max(50000)).max(5).default([2000, 3000, 5000]),
+      milestones: z.array(CartMilestoneSchema).max(6).default([
+        { id: "ms-free-del", title: "Free Home Delivery", thresholdPaise: 49900, rewardText: "Save delivery fee on orders ₹499+" },
+        { id: "ms-vip", title: "Bonus Loyalty Points", thresholdPaise: 79900, rewardText: "Earn extra rewards on orders ₹799+" },
+      ]),
     })
     .default({
       allowPayAtCounter: true,
+      allowCashOnDelivery: true,
       allowDirectUpi: true,
       allowRazorpay: true,
       defaultPaymentMethod: "online",
@@ -282,6 +313,26 @@ export const WebsiteConfigSchema = z.object({
       allowReferralCode: true,
       onlinePayLabel: "Pay Online Now",
       counterPayLabel: "Pay at Pickup (Cash / UPI)",
+      codLabel: "Cash / UPI on Delivery",
+      enablePickup: true,
+      enableHomeDelivery: true,
+      enableDineIn: false,
+      defaultFulfillment: "pickup",
+      deliveryFeePaise: 4000,
+      freeDeliveryThresholdPaise: 49900,
+      minDeliveryOrderPaise: 19900,
+      serviceablePincodes: "",
+      estimatedPickupMinutes: 15,
+      estimatedDeliveryMinutes: 35,
+      enableScheduledOrders: true,
+      enableCutleryOption: true,
+      enableCookingInstructions: true,
+      enableTipping: true,
+      tipPresetsPaise: [2000, 3000, 5000],
+      milestones: [
+        { id: "ms-free-del", title: "Free Home Delivery", thresholdPaise: 49900, rewardText: "Save delivery fee on orders ₹499+" },
+        { id: "ms-vip", title: "Bonus Loyalty Points", thresholdPaise: 79900, rewardText: "Earn extra rewards on orders ₹799+" },
+      ],
     }),
 });
 
@@ -588,6 +639,7 @@ export function defaultWebsiteConfig(businessName = "ASH & FLAMES"): WebsiteConf
     ],
     checkout: {
       allowPayAtCounter: true,
+      allowCashOnDelivery: true,
       allowDirectUpi: true,
       allowRazorpay: true,
       defaultPaymentMethod: "online",
@@ -598,6 +650,26 @@ export function defaultWebsiteConfig(businessName = "ASH & FLAMES"): WebsiteConf
       allowReferralCode: true,
       onlinePayLabel: "Pay Online Now",
       counterPayLabel: "Pay at Pickup (Cash / UPI)",
+      codLabel: "Cash / UPI on Delivery",
+      enablePickup: true,
+      enableHomeDelivery: true,
+      enableDineIn: false,
+      defaultFulfillment: "pickup",
+      deliveryFeePaise: 4000,
+      freeDeliveryThresholdPaise: 49900,
+      minDeliveryOrderPaise: 19900,
+      serviceablePincodes: "",
+      estimatedPickupMinutes: 15,
+      estimatedDeliveryMinutes: 35,
+      enableScheduledOrders: true,
+      enableCutleryOption: true,
+      enableCookingInstructions: true,
+      enableTipping: true,
+      tipPresetsPaise: [2000, 3000, 5000],
+      milestones: [
+        { id: "ms-free-del", title: "Free Home Delivery", thresholdPaise: 49900, rewardText: "Save delivery fee on orders ₹499+" },
+        { id: "ms-vip", title: "Bonus Loyalty Points", thresholdPaise: 79900, rewardText: "Earn extra rewards on orders ₹799+" },
+      ],
     },
   };
 }

@@ -71,7 +71,22 @@ export function OrderTracker({ token, initial }: { token: string; initial: Publi
       ) : (
         /* Progress Stepper */
         <div className="mt-8 rounded-3xl border border-line bg-surface p-6 shadow-sm">
-          <h2 className="mb-4 text-xs font-bold uppercase tracking-wider text-muted">Preparation Progress</h2>
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-muted">Preparation Progress</h2>
+            <span className="rounded-full bg-brand-50 px-2.5 py-0.5 text-[11px] font-bold text-brand-900">
+              {s.fulfillment === "delivery" ? "Home Delivery" : s.fulfillment === "dine_in" ? "Dine-In" : "Self Pickup"}
+            </span>
+          </div>
+          {s.fulfillment === "delivery" && s.deliveryAddress ? (
+            <p className="mb-4 rounded-xl bg-canvas px-3 py-2 text-xs text-muted">
+              Delivering to: <strong className="text-ink">{s.deliveryAddress}</strong>
+            </p>
+          ) : null}
+          {s.scheduledFor ? (
+            <p className="mb-4 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-900">
+              Scheduled for: <strong>{new Date(s.scheduledFor).toLocaleString()}</strong>
+            </p>
+          ) : null}
           <ol className="relative space-y-6" aria-label="Order progress">
             {STEPS.map((step, i) => {
               const done = rank > i || (rank === 4 && i <= 3);

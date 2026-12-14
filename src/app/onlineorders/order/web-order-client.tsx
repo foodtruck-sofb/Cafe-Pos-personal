@@ -45,6 +45,8 @@ export function WebOrderClient({
   initialReferralCode,
   initialCategoryId,
   initialSearch,
+  initialCheckout,
+  initialItemId,
 }: {
   menu: ChannelMenu;
   channelId: string;
@@ -57,6 +59,8 @@ export function WebOrderClient({
   initialReferralCode?: string;
   initialCategoryId?: string;
   initialSearch?: string;
+  initialCheckout?: boolean;
+  initialItemId?: string;
 }) {
   const router = useRouter();
 
@@ -122,6 +126,8 @@ export function WebOrderClient({
       initialReferralCode={initialReferralCode}
       initialCategoryId={initialCategoryId}
       initialSearch={initialSearch}
+      initialStep={initialCheckout ? "review" : undefined}
+      initialProductId={initialItemId}
       onPreviewCoupon={(code, subtotal, phone) => previewCouponAction(channelId, code, subtotal, phone)}
       onLookupCustomer={lookupCustomerLoyaltyAction}
       onValidateReferral={validateReferralCodeAction}

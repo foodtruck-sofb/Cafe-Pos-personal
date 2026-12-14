@@ -28,6 +28,8 @@ import {
 import { isDarkHex, type WebsiteConfig } from "@/lib/website-config";
 import { formatMoney } from "@/lib/money";
 import { cn } from "@/lib/cn";
+import { CartProvider, useWebCart } from "./cart-context";
+import { CartDrawer } from "./cart-drawer";
 
 export type SiteSearchItem = {
   id: string;
@@ -56,6 +58,26 @@ export function SiteShell({
   searchCatalog?: SiteSearchCatalog;
   children: React.ReactNode;
 }) {
+  return (
+    <CartProvider defaultFulfillment={config.checkout.defaultFulfillment}>
+      <SiteShellInner config={config} searchCatalog={searchCatalog}>
+        {children}
+      </SiteShellInner>
+      <CartDrawer config={config} searchCatalog={searchCatalog} />
+    </CartProvider>
+  );
+}
+
+function SiteShellInner({
+  config,
+  searchCatalog,
+  children,
+}: {
+  config: WebsiteConfig;
+  searchCatalog?: SiteSearchCatalog;
+  children: React.ReactNode;
+}) {
+  const cart = useWebCart();
   const pathname = usePathname();
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -736,6 +758,24 @@ export function SiteShell({
           </nav>
 
           <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => cart?.openDrawer()}
+              aria-label="Open Cart"
+              className="relative inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-xs font-extrabold text-white transition hover:opacity-90"
+              style={{ backgroundColor: config.brand.surfaceColor, border: `1px solid ${borderCol}` }}
+            >
+              <ShoppingBag className="size-3.5 text-[#FF8A24]" />
+              <span className="hidden sm:inline">Cart</span>
+              {cart && cart.count > 0 ? (
+                <span
+                  className="grid min-w-5 h-5 place-items-center rounded-full px-1 text-[10px] font-extrabold text-white"
+                  style={{ backgroundColor: config.brand.primaryColor }}
+                >
+                  {cart.count}
+                </span>
+              ) : null}
+            </button>
             <Link
               href="/onlineorders/offers"
               aria-label="Offers & Deals"

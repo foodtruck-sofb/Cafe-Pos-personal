@@ -4,7 +4,8 @@ import * as s from "@/server/db/schema";
 import { syncAshAndFlamesCatalog } from "@/server/services/ash-flames-sync";
 import { deleteCategory, duplicateProduct, saveCategory, saveProduct } from "@/server/services/catalog";
 import { deleteMediaAsset, listMediaAssets, uploadMediaAsset } from "@/server/services/media-assets";
-import { getPublicWebsiteBundle } from "@/server/services/website";
+import { getPublicWebsiteBundle, placeWebsiteOrder, saveWebsiteConfig } from "@/server/services/website";
+import { defaultWebsiteConfig } from "@/lib/website-config";
 import { MENU } from "@/server/seed/menu-data";
 import { freshDb, setupBusiness } from "../helpers/db";
 
@@ -108,5 +109,85 @@ describe("Ash & Flames Platform Upgrade", () => {
     await deleteMediaAsset(db, actor, uploaded.id);
     const after = await listMediaAssets(db, businessId);
     expect(after.some((a) => a.id === uploaded.id)).toBe(false);
+  });
+
+  it("computes delivery fee and free-delivery milestone authoritatively on the server", async () => {
+    const db = await freshDb();
+    const { owner: actor, businessId } = await setupBusiness(db);
+
+    const cfg = defaultWebsiteConfig("ASH & FLAMES");
+    cfg.checkout.enableHomeDelivery = true;
+    cfg.checkout.deliveryFeePaise = 4000;
+    cfg.checkout.freeDeliveryThresholdPaise = 49900;
+    cfg.checkout.minDeliveryOrderPaise = 19900;
+    cfg.checkout.serviceablePincodes = "500001, 500002";
+    await saveWebsiteConfig(db, actor, cfg);
+
+    const cat = await saveCategory(db, actor, { name: "Charcoal", isActive: true });
+    const prod = await saveProduct(db, actor, {
+      categoryId: cat.id,
+      name: "Malai Tikka",
+      status: "active",
+      variants: [{ name: "Regular", basePricePaise: 25000, isDefault: true, isActive: true }],
+    });
+    const [variant] = await db.select().from(s.productVariants).where(eq(s.productVariants.productId, prod.id));
+
+    // Reject unserviceable pincode
+    await expect(
+      placeWebsiteOrder(db, {
+        businessId,
+        ip: "127.0.0.1",
+        order: {
+          idempotencyKey: "del-bad-pin-1",
+          items: [{ variantId: variant.id, quantity: 1, modifierOptionIds: [] }],
+          customerName: "Omer",
+          customerPhone: "9876543210",
+          fulfillment: "delivery",
+          deliveryAddress: "12-3-45 Banjara Hills",
+          deliveryPincode: "999999",
+        },
+      }),
+    ).rejects.toThrow(/pin codes/);
+
+    // Below free delivery threshold (25000 < 49900): charges ₹40 delivery fee + ₹20 tip
+    const o1 = await placeWebsiteOrder(db, {
+      businessId,
+      ip: "127.0.0.2",
+      order: {
+        idempotencyKey: "del-with-fee-1",
+        items: [{ variantId: variant.id, quantity: 1, modifierOptionIds: [] }],
+        customerName: "Omer",
+        customerPhone: "9876543210",
+        fulfillment: "delivery",
+        deliveryAddress: "12-3-45 Banjara Hills",
+        deliveryPincode: "500001",
+        tipPaise: 2000,
+        cutleryRequested: true,
+      },
+    });
+    const [row1] = await db.select().from(s.orders).where(eq(s.orders.id, o1.id));
+    expect(row1.fulfillment).toBe("delivery");
+    expect(row1.deliveryFeePaise).toBe(4000);
+    expect(row1.tipPaise).toBe(2000);
+    expect(row1.cutleryRequested).toBe(true);
+    expect(row1.totalPaise).toBe(25000 + 4000 + 2000);
+
+    // At/above free delivery threshold (2 * 25000 = 50000 >= 49900): delivery fee is ₹0!
+    const o2 = await placeWebsiteOrder(db, {
+      businessId,
+      ip: "127.0.0.3",
+      order: {
+        idempotencyKey: "del-free-1",
+        items: [{ variantId: variant.id, quantity: 2, modifierOptionIds: [] }],
+        customerName: "Omer",
+        customerPhone: "9876543210",
+        fulfillment: "delivery",
+        deliveryAddress: "12-3-45 Banjara Hills",
+        deliveryPincode: "500001",
+      },
+    });
+    const [row2] = await db.select().from(s.orders).where(eq(s.orders.id, o2.id));
+    expect(row2.deliveryFeePaise).toBe(0);
+    expect(row2.totalPaise).toBe(50000);
   });
 });

@@ -17,6 +17,7 @@ import {
 import type { WebsiteConfig, WebsiteSection } from "@/lib/website-config";
 import type { ChannelMenu, MenuProduct } from "@/server/services/menu";
 import { formatMoney } from "@/lib/money";
+import { useWebCart } from "./cart-context";
 
 export type AshFlamesStorefrontProps = {
   config: WebsiteConfig;
@@ -72,11 +73,13 @@ function AshProductCard({
   primaryColor: string;
   surfaceColor: string;
 }) {
+  const cart = useWebCart();
   const activeVariants = product.variants.filter((v) => v.available && v.pricePaise > 0);
   if (activeVariants.length === 0) return null;
   const minVariant = activeVariants.reduce((best, v) => (v.pricePaise < best.pricePaise ? v : best), activeVariants[0]);
   const hasCompareAt = Boolean(minVariant.compareAtPricePaise && minVariant.compareAtPricePaise > minVariant.pricePaise);
   const summary = product.shortDescription || product.servingText || product.description || "";
+  const needsCustomise = activeVariants.length > 1 || product.modifierGroups.some((g) => g.minSelect > 0);
 
   return (
     <article
@@ -152,13 +155,37 @@ function AshProductCard({
             </span>
           ) : null}
         </div>
-        <Link
-          href={`/onlineorders/order?item=${product.id}`}
-          className="inline-flex items-center gap-1 rounded-xl px-3.5 py-2 text-xs font-bold text-white transition hover:brightness-110"
-          style={{ backgroundColor: primaryColor }}
-        >
-          Add <ArrowRight className="size-3.5" />
-        </Link>
+        {needsCustomise ? (
+          <Link
+            href={`/onlineorders/order?item=${product.id}`}
+            className="inline-flex items-center gap-1 rounded-xl px-3.5 py-2 text-xs font-bold text-white transition hover:brightness-110"
+            style={{ backgroundColor: primaryColor }}
+          >
+            Choose <ArrowRight className="size-3.5" />
+          </Link>
+        ) : (
+          <button
+            type="button"
+            onClick={() => {
+              if (!cart) return;
+              cart.addItem({
+                productId: product.id,
+                variantId: minVariant.id,
+                name: product.displayName,
+                variantName: minVariant.name,
+                unitPricePaise: minVariant.pricePaise,
+                imageUrl: product.imageUrl,
+                modifierOptionIds: [],
+                modifierNames: [],
+              });
+              cart.openDrawer();
+            }}
+            className="inline-flex items-center gap-1 rounded-xl px-3.5 py-2 text-xs font-bold text-white transition hover:brightness-110"
+            style={{ backgroundColor: primaryColor }}
+          >
+            Add <ArrowRight className="size-3.5" />
+          </button>
+        )}
       </div>
     </article>
   );

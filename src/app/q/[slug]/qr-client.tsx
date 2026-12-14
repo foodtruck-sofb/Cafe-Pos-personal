@@ -28,7 +28,12 @@ export function QrClient({
       payAtCounterOnly
       sendsToKitchenBeforePayment={sendsToKitchenBeforePayment}
       directUpi={directUpi}
-      placeOrder={(input) => qrOrderAction(slug, input)}
+      placeOrder={(input) =>
+        qrOrderAction(slug, {
+          ...input,
+          fulfillment: input.fulfillment === "dine_in" ? "dine_in" : "takeaway",
+        })
+      }
       onDone={(token) => router.push(`/o/${token}`)}
     />
   );

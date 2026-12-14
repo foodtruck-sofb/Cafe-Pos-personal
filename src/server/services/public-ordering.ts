@@ -107,6 +107,11 @@ export type PublicOrderStatus = {
   status: string;
   statusLabel: string;
   paymentStatus: string;
+  fulfillment: string;
+  deliveryAddress: string | null;
+  deliveryFeePaise: number;
+  tipPaise: number;
+  scheduledFor: string | null;
   totalPaise: number;
   paidPaise: number;
   currency: string;
@@ -146,6 +151,11 @@ export async function publicOrderStatus(db: Db, token: string): Promise<PublicOr
     status: o.status,
     statusLabel: STATUS_LABEL[o.status],
     paymentStatus: o.paymentStatus,
+    fulfillment: o.fulfillment,
+    deliveryAddress: o.deliveryAddress,
+    deliveryFeePaise: o.deliveryFeePaise,
+    tipPaise: o.tipPaise,
+    scheduledFor: o.scheduledFor?.toISOString() ?? null,
     totalPaise: o.totalPaise,
     paidPaise: o.paidPaise,
     currency: settings.currency,

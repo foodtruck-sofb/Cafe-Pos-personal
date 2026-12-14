@@ -614,6 +614,13 @@ export const WebOrderInput = z.object({
   couponCode: z.string().trim().max(40).optional(),
   loyaltyPointsToRedeem: z.number().int().min(0).max(100_000).default(0),
   referralCode: z.string().trim().max(30).optional(),
+  fulfillment: z.enum(["pickup", "delivery", "dine_in"]).default("pickup"),
+  deliveryAddress: z.string().trim().max(300).optional(),
+  deliveryLandmark: z.string().trim().max(120).optional(),
+  deliveryPincode: z.string().trim().max(20).optional(),
+  tipPaise: z.number().int().min(0).max(50_000).default(0),
+  scheduledFor: z.string().trim().max(40).optional(),
+  cutleryRequested: z.boolean().default(false),
 });
 
 export async function placeWebsiteOrder(
@@ -624,6 +631,45 @@ export async function placeWebsiteOrder(
   if (!siteCfg.offlineMode.isLive) throw invalid("Online ordering is currently paused. Check back soon!");
   await enforceRateLimit(db, `web-order:${input.ip ?? "unknown"}`, 8, 10 * 60, "Too many orders from this device. Please order at the counter.");
   const o = WebOrderInput.parse(input.order);
+
+  // Validate fulfillment mode against Website Studio settings
+  if (o.fulfillment === "pickup" && !siteCfg.checkout.enablePickup) {
+    throw invalid("Self pickup is currently disabled.");
+  }
+  if (o.fulfillment === "delivery") {
+    if (!siteCfg.checkout.enableHomeDelivery) throw invalid("Home delivery is currently unavailable.");
+    if (!o.deliveryAddress || o.deliveryAddress.trim().length < 5) {
+      throw invalid("Enter your complete delivery address.");
+    }
+    if (!o.customerPhone) {
+      throw invalid("Mobile number is required for home delivery.");
+    }
+    const pins = siteCfg.checkout.serviceablePincodes
+      .split(",")
+      .map((p) => p.trim())
+      .filter(Boolean);
+    if (pins.length > 0) {
+      if (!o.deliveryPincode || !pins.includes(o.deliveryPincode.trim())) {
+        throw invalid(`Sorry, we currently deliver only to pin codes: ${pins.join(", ")}.`);
+      }
+    }
+  }
+  if (o.fulfillment === "dine_in" && !siteCfg.checkout.enableDineIn) {
+    throw invalid("Dine-in ordering is currently unavailable.");
+  }
+
+  let scheduledForDate: Date | undefined;
+  if (o.scheduledFor) {
+    if (!siteCfg.checkout.enableScheduledOrders) throw invalid("Scheduled ordering is disabled.");
+    const parsed = new Date(o.scheduledFor);
+    if (Number.isNaN(parsed.getTime()) || parsed.getTime() < Date.now() - 60_000) {
+      throw invalid("Choose a valid future time slot.");
+    }
+    scheduledForDate = parsed;
+  }
+
+  const tipPaise = siteCfg.checkout.enableTipping ? o.tipPaise : 0;
+
   const settings = await getSettings(db, input.businessId);
   const channel = await getChannelByCode(db, input.businessId, "qr");
   const actor: PublicActor = { kind: "public", businessId: input.businessId, ip: input.ip };
@@ -645,9 +691,27 @@ export async function placeWebsiteOrder(
       notes: o.notes,
       couponCode: o.couponCode || undefined,
       loyaltyPointsToRedeem: o.loyaltyPointsToRedeem,
-      fulfillment: "pickup",
+      fulfillment: o.fulfillment,
+      deliveryAddress: o.fulfillment === "delivery" ? o.deliveryAddress : undefined,
+      deliveryLandmark: o.fulfillment === "delivery" ? o.deliveryLandmark : undefined,
+      deliveryPincode: o.fulfillment === "delivery" ? o.deliveryPincode : undefined,
+      tipPaise,
+      scheduledFor: scheduledForDate,
+      cutleryRequested: siteCfg.checkout.enableCutleryOption ? o.cutleryRequested : false,
     },
-    { source: "qr", sendToKitchenBeforePayment: settings.qrSendToKitchenBeforePayment, requirePositivePrices: true },
+    {
+      source: "qr",
+      sendToKitchenBeforePayment: settings.qrSendToKitchenBeforePayment,
+      requirePositivePrices: true,
+      deliveryRule:
+        o.fulfillment === "delivery"
+          ? {
+              feePaise: siteCfg.checkout.deliveryFeePaise,
+              freeThresholdPaise: siteCfg.checkout.freeDeliveryThresholdPaise,
+              minOrderPaise: siteCfg.checkout.minDeliveryOrderPaise,
+            }
+          : undefined,
+    },
   );
 
   // Apply referral bonus if a valid referral code was supplied and customer has phone

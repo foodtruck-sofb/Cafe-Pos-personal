@@ -1996,6 +1996,11 @@ export function WebsiteStudioClient({
                     { key: "collectBirthday", label: "Show Birthday Field" },
                     { key: "allowNotes", label: "Show Kitchen Notes" },
                     { key: "allowReferralCode", label: "Show Referral Code Box" },
+                    { key: "allowCashOnDelivery", label: "Allow Cash on Delivery (COD)" },
+                    { key: "enableScheduledOrders", label: "Allow Scheduled Orders" },
+                    { key: "enableCutleryOption", label: "Show Cutlery / Eco Opt-in" },
+                    { key: "enableCookingInstructions", label: "Show Cooking Instructions" },
+                    { key: "enableTipping", label: "Show Kitchen Tip Options" },
                   ].map((f) => (
                     <label key={f.key} className="flex items-center gap-2 text-xs font-semibold">
                       <input
@@ -2013,6 +2018,248 @@ export function WebsiteStudioClient({
                     </label>
                   ))}
                 </div>
+              </div>
+
+              <div className="space-y-3 border-t border-line pt-3">
+                <p className="text-xs font-bold uppercase tracking-wider text-muted">Fulfillment Modes &amp; Delivery Rules</p>
+                <div className="grid gap-2 sm:grid-cols-3">
+                  {[
+                    { key: "enablePickup", label: "Self Pickup" },
+                    { key: "enableHomeDelivery", label: "Home Delivery" },
+                    { key: "enableDineIn", label: "Dine-In" },
+                  ].map((m) => (
+                    <label key={m.key} className="flex items-center gap-2 rounded-lg border border-line bg-canvas/40 px-3 py-2 text-xs font-semibold">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(config.checkout[m.key as keyof typeof config.checkout])}
+                        onChange={(e) =>
+                          setConfig({
+                            ...config,
+                            checkout: { ...config.checkout, [m.key]: e.target.checked },
+                          })
+                        }
+                        className="size-4 accent-brand-700"
+                      />
+                      {m.label}
+                    </label>
+                  ))}
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="block text-xs font-bold text-ink">
+                    Default Fulfillment
+                    <select
+                      value={config.checkout.defaultFulfillment}
+                      onChange={(e) =>
+                        setConfig({
+                          ...config,
+                          checkout: { ...config.checkout, defaultFulfillment: e.target.value as "pickup" | "delivery" | "dine_in" },
+                        })
+                      }
+                      className="mt-1 h-9 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
+                    >
+                      <option value="pickup">Self Pickup</option>
+                      <option value="delivery">Home Delivery</option>
+                      <option value="dine_in">Dine-In</option>
+                    </select>
+                  </label>
+                  <label className="block text-xs font-bold text-ink">
+                    COD Label (for Delivery)
+                    <input
+                      value={config.checkout.codLabel}
+                      onChange={(e) => setConfig({ ...config, checkout: { ...config.checkout, codLabel: e.target.value } })}
+                      className="mt-1 h-9 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
+                    />
+                  </label>
+                  <label className="block text-xs font-bold text-ink">
+                    Delivery Fee (₹)
+                    <input
+                      type="number"
+                      min={0}
+                      value={Math.round(config.checkout.deliveryFeePaise / 100)}
+                      onChange={(e) =>
+                        setConfig({
+                          ...config,
+                          checkout: { ...config.checkout, deliveryFeePaise: Math.max(0, Number(e.target.value) || 0) * 100 },
+                        })
+                      }
+                      className="mt-1 h-9 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
+                    />
+                  </label>
+                  <label className="block text-xs font-bold text-ink">
+                    Free Delivery Above (₹)
+                    <input
+                      type="number"
+                      min={0}
+                      value={Math.round(config.checkout.freeDeliveryThresholdPaise / 100)}
+                      onChange={(e) =>
+                        setConfig({
+                          ...config,
+                          checkout: { ...config.checkout, freeDeliveryThresholdPaise: Math.max(0, Number(e.target.value) || 0) * 100 },
+                        })
+                      }
+                      className="mt-1 h-9 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
+                    />
+                  </label>
+                  <label className="block text-xs font-bold text-ink">
+                    Minimum Delivery Order (₹)
+                    <input
+                      type="number"
+                      min={0}
+                      value={Math.round(config.checkout.minDeliveryOrderPaise / 100)}
+                      onChange={(e) =>
+                        setConfig({
+                          ...config,
+                          checkout: { ...config.checkout, minDeliveryOrderPaise: Math.max(0, Number(e.target.value) || 0) * 100 },
+                        })
+                      }
+                      className="mt-1 h-9 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
+                    />
+                  </label>
+                  <label className="block text-xs font-bold text-ink">
+                    Tip Presets (₹, comma-separated)
+                    <input
+                      value={config.checkout.tipPresetsPaise.map((p) => Math.round(p / 100)).join(", ")}
+                      onChange={(e) => {
+                        const nums = e.target.value
+                          .split(",")
+                          .map((s) => Math.round(Number(s.trim()) || 0) * 100)
+                          .filter((n) => n > 0)
+                          .slice(0, 5);
+                        setConfig({ ...config, checkout: { ...config.checkout, tipPresetsPaise: nums } });
+                      }}
+                      placeholder="20, 30, 50"
+                      className="mt-1 h-9 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
+                    />
+                  </label>
+                  <label className="block text-xs font-bold text-ink">
+                    Est. Pickup Time (mins)
+                    <input
+                      type="number"
+                      min={5}
+                      value={config.checkout.estimatedPickupMinutes}
+                      onChange={(e) =>
+                        setConfig({
+                          ...config,
+                          checkout: { ...config.checkout, estimatedPickupMinutes: Math.max(5, Number(e.target.value) || 15) },
+                        })
+                      }
+                      className="mt-1 h-9 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
+                    />
+                  </label>
+                  <label className="block text-xs font-bold text-ink">
+                    Est. Delivery Time (mins)
+                    <input
+                      type="number"
+                      min={10}
+                      value={config.checkout.estimatedDeliveryMinutes}
+                      onChange={(e) =>
+                        setConfig({
+                          ...config,
+                          checkout: { ...config.checkout, estimatedDeliveryMinutes: Math.max(10, Number(e.target.value) || 35) },
+                        })
+                      }
+                      className="mt-1 h-9 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
+                    />
+                  </label>
+                </div>
+                <label className="block text-xs font-bold text-ink">
+                  Serviceable Pin Codes (comma-separated, leave blank for all)
+                  <input
+                    value={config.checkout.serviceablePincodes}
+                    onChange={(e) => setConfig({ ...config, checkout: { ...config.checkout, serviceablePincodes: e.target.value } })}
+                    placeholder="e.g. 500001, 500002, 500081"
+                    className="mt-1 h-9 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
+                  />
+                </label>
+              </div>
+
+              <div className="space-y-3 border-t border-line pt-3">
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-bold uppercase tracking-wider text-muted">Cart Drawer Milestones ({config.checkout.milestones.length})</p>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() =>
+                      setConfig({
+                        ...config,
+                        checkout: {
+                          ...config.checkout,
+                          milestones: [
+                            ...config.checkout.milestones,
+                            { id: `ms-${Date.now()}`, title: "New Milestone", thresholdPaise: 59900, rewardText: "Unlock reward" },
+                          ],
+                        },
+                      })
+                    }
+                  >
+                    <Plus className="mr-1 size-3.5" /> Add Milestone
+                  </Button>
+                </div>
+                {config.checkout.milestones.map((ms) => (
+                  <div key={ms.id} className="grid gap-2 rounded-xl border border-line bg-canvas/40 p-3 sm:grid-cols-[1fr_100px_1fr_auto]">
+                    <input
+                      value={ms.title}
+                      onChange={(e) =>
+                        setConfig({
+                          ...config,
+                          checkout: {
+                            ...config.checkout,
+                            milestones: config.checkout.milestones.map((x) => (x.id === ms.id ? { ...x, title: e.target.value } : x)),
+                          },
+                        })
+                      }
+                      placeholder="Milestone title"
+                      className="h-9 rounded-lg border border-line bg-white px-2.5 text-xs font-semibold"
+                    />
+                    <input
+                      type="number"
+                      min={0}
+                      value={Math.round(ms.thresholdPaise / 100)}
+                      onChange={(e) =>
+                        setConfig({
+                          ...config,
+                          checkout: {
+                            ...config.checkout,
+                            milestones: config.checkout.milestones.map((x) =>
+                              x.id === ms.id ? { ...x, thresholdPaise: Math.max(0, Number(e.target.value) || 0) * 100 } : x,
+                            ),
+                          },
+                        })
+                      }
+                      placeholder="₹"
+                      className="h-9 rounded-lg border border-line bg-white px-2.5 text-xs"
+                    />
+                    <input
+                      value={ms.rewardText}
+                      onChange={(e) =>
+                        setConfig({
+                          ...config,
+                          checkout: {
+                            ...config.checkout,
+                            milestones: config.checkout.milestones.map((x) => (x.id === ms.id ? { ...x, rewardText: e.target.value } : x)),
+                          },
+                        })
+                      }
+                      placeholder="Reward description"
+                      className="h-9 rounded-lg border border-line bg-white px-2.5 text-xs"
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setConfig({
+                          ...config,
+                          checkout: {
+                            ...config.checkout,
+                            milestones: config.checkout.milestones.filter((x) => x.id !== ms.id),
+                          },
+                        })
+                      }
+                      className="rounded-lg border border-red-200 bg-white p-2 text-red-600 hover:bg-red-50"
+                    >
+                      <Trash2 className="size-3.5" />
+                    </button>
+                  </div>
+                ))}
               </div>
             </CardBody>
           </Card>

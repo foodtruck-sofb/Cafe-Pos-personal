@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export default async function OrderPage({
   searchParams,
 }: {
-  searchParams: Promise<{ ref?: string; category?: string; q?: string }>;
+  searchParams: Promise<{ ref?: string; category?: string; cat?: string; q?: string; checkout?: string; item?: string }>;
 }) {
   const bundle = await getPublicWebsiteBundle(db);
   if (!bundle) redirect("/setup");
@@ -45,8 +45,10 @@ export default async function OrderPage({
         orderConfig={bundle.config.pages.order}
         checkoutConfig={bundle.config.checkout}
         initialReferralCode={sp.ref?.trim().toUpperCase() || ""}
-        initialCategoryId={sp.category || ""}
+        initialCategoryId={sp.category || sp.cat || ""}
         initialSearch={sp.q || ""}
+        initialCheckout={sp.checkout === "1"}
+        initialItemId={sp.item || ""}
       />
     </>
   );

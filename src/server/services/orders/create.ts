@@ -45,6 +45,12 @@ export const CreateOrderInput = z.object({
     .optional(),
   notes: z.string().trim().max(300).optional(),
   fulfillment: z.enum(["takeaway", "dine_in", "delivery", "pickup"]).default("takeaway"),
+  deliveryAddress: z.string().trim().max(300).optional(),
+  deliveryLandmark: z.string().trim().max(120).optional(),
+  deliveryPincode: z.string().trim().max(20).optional(),
+  tipPaise: z.number().int().min(0).max(50_000).default(0),
+  scheduledFor: z.coerce.date().optional(),
+  cutleryRequested: z.boolean().default(false),
   hold: z.boolean().default(false),
   locationId: z.uuid().nullish(),
   eventId: z.uuid().nullish(),
@@ -64,6 +70,8 @@ export type OrderContext = {
   sendToKitchenBeforePayment?: boolean;
   /** Reject items/orders with zero or negative price (used for public website orders). */
   requirePositivePrices?: boolean;
+  /** Authoritative server-side delivery fee rule for public web orders. */
+  deliveryRule?: { feePaise: number; freeThresholdPaise: number; minOrderPaise: number };
   isDemo?: boolean;
 };
 
@@ -189,6 +197,15 @@ export async function createOrder(db: Db, actor: Actor, rawInput: CreateOrderInp
         throw invalid("Order subtotal must be greater than zero.");
       }
 
+      let computedDeliveryFeePaise = 0;
+      if (input.fulfillment === "delivery" && ctx.deliveryRule) {
+        if (ctx.deliveryRule.minOrderPaise > 0 && subtotalPreview < ctx.deliveryRule.minOrderPaise) {
+          throw invalid(`Minimum order for home delivery is ₹${Math.round(ctx.deliveryRule.minOrderPaise / 100)}.`);
+        }
+        const freeAt = ctx.deliveryRule.freeThresholdPaise;
+        computedDeliveryFeePaise = freeAt > 0 && subtotalPreview >= freeAt ? 0 : ctx.deliveryRule.feePaise;
+      }
+
       let customerId: string | null = input.customer?.id ?? null;
       if (!customerId && input.customer?.phone) {
         customerId = await upsertCustomerByPhone(tx, businessId, {
@@ -213,7 +230,17 @@ export async function createOrder(db: Db, actor: Actor, rawInput: CreateOrderInp
         loyaltyDiscount = input.loyaltyPointsToRedeem * settings.loyaltyPointValuePaise;
       }
 
-      const charges = channel.packagingChargePaise > 0 ? [{ key: "packaging", name: "Packaging", amountPaise: channel.packagingChargePaise, rates: menu.chargeTaxRates }] : [];
+      const charges = [
+        ...(channel.packagingChargePaise > 0
+          ? [{ key: "packaging", name: "Packaging", amountPaise: channel.packagingChargePaise, rates: menu.chargeTaxRates }]
+          : []),
+        ...(computedDeliveryFeePaise > 0
+          ? [{ key: "delivery", name: "Home Delivery", amountPaise: computedDeliveryFeePaise, rates: menu.chargeTaxRates }]
+          : []),
+        ...(input.tipPaise > 0
+          ? [{ key: "tip", name: "Kitchen Tip", amountPaise: input.tipPaise, rates: [] }]
+          : []),
+      ];
       const calc = calculateOrder({
         lines,
         charges,
@@ -267,6 +294,13 @@ export async function createOrder(db: Db, actor: Actor, rawInput: CreateOrderInp
           status,
           paymentStatus: calc.totalPaise === 0 ? "paid" : "unpaid",
           fulfillment: input.fulfillment,
+          deliveryAddress: input.deliveryAddress ?? null,
+          deliveryLandmark: input.deliveryLandmark ?? null,
+          deliveryPincode: input.deliveryPincode ?? null,
+          deliveryFeePaise: computedDeliveryFeePaise,
+          tipPaise: input.tipPaise,
+          scheduledFor: input.scheduledFor ?? null,
+          cutleryRequested: input.cutleryRequested,
           customerId,
           customerName: input.customer?.name ?? null,
           customerPhone: input.customer?.phone ?? null,

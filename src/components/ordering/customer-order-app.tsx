@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Award, CheckCircle2, Clock, ChevronRight, Plus, RotateCcw, Search, ShieldCheck, Sparkles, Tag, Type, Utensils, Contrast, X } from "lucide-react";
+import { ArrowLeft, Award, CheckCircle2, Clock, ChevronRight, MapPin, Plus, RotateCcw, Search, ShieldCheck, Sparkles, Store, Tag, Truck, Type, Utensils, Contrast, X } from "lucide-react";
 import type { ChannelMenu, MenuProduct } from "@/server/services/menu";
 import type { WebsiteConfig } from "@/lib/website-config";
 import { calculateOrder } from "@/lib/order-calc";
@@ -16,6 +16,7 @@ import { IngredientMascot, ConfettiBurst } from "@/components/kiosk/mascots";
 import { KioskWelcomeScene } from "@/components/kiosk/welcome-scene";
 import { KioskMenu } from "@/components/kiosk/kiosk-menu";
 import { KioskChef, type ChefHandle } from "@/components/kiosk/chef";
+import { useWebCart, type FulfillmentMode } from "@/components/site/cart-context";
 
 export type PlaceOrderResult =
   | { ok: true; data: { orderNumber: string; publicToken: string; status: string; totalPaise: number } }
@@ -33,6 +34,13 @@ export type PlaceOrderInput = {
   couponCode?: string;
   loyaltyPointsToRedeem?: number;
   referralCode?: string;
+  fulfillment?: "pickup" | "delivery" | "dine_in";
+  deliveryAddress?: string;
+  deliveryLandmark?: string;
+  deliveryPincode?: string;
+  tipPaise?: number;
+  scheduledFor?: string;
+  cutleryRequested?: boolean;
 };
 
 export type CustomerLoyaltySummary = {
@@ -87,6 +95,8 @@ export function CustomerOrderApp({
   initialCart,
   initialCategoryId,
   initialSearch = "",
+  initialStep,
+  initialProductId,
   collectFullCustomerDetails = false,
   checkoutConfig,
   embeddedInSite = false,
@@ -118,14 +128,65 @@ export function CustomerOrderApp({
   initialCart?: CartLine[];
   initialCategoryId?: string;
   initialSearch?: string;
+  initialStep?: Step;
+  initialProductId?: string;
   collectFullCustomerDetails?: boolean;
   checkoutConfig?: WebsiteConfig["checkout"];
   embeddedInSite?: boolean;
   razorpayEnabled?: boolean;
   onRazorpayPay?: (publicToken: string) => Promise<void>;
 }) {
-  const [step, setStep] = useState<Step>(mode === "kiosk" ? "welcome" : "menu");
-  const [cart, setCart] = useState<CartLine[]>(initialCart ?? []);
+  const webCart = useWebCart();
+  const [step, setStep] = useState<Step>(initialStep ?? (mode === "kiosk" ? "welcome" : "menu"));
+  const [localCart, setLocalCart] = useState<CartLine[]>(initialCart ?? []);
+  const productMetaMap = useMemo(() => {
+    const map = new Map<string, { rates: MenuProduct["taxRates"]; imageUrl: string | null }>();
+    for (const c of menu.categories) {
+      for (const p of c.products) {
+        map.set(p.id, { rates: p.taxRates, imageUrl: p.imageUrl });
+      }
+    }
+    return map;
+  }, [menu.categories]);
+
+  const cart: CartLine[] = useMemo(() => {
+    if (embeddedInSite && webCart) {
+      return webCart.items.map((it) => ({
+        key: it.key,
+        productId: it.productId,
+        variantId: it.variantId,
+        name: it.name,
+        variantName: it.variantName || null,
+        unitPricePaise: it.unitPricePaise,
+        quantity: it.quantity,
+        modifierOptionIds: it.modifierOptionIds,
+        modifierNames: it.modifierNames,
+        notes: it.notes,
+        rates: productMetaMap.get(it.productId)?.rates ?? [],
+      }));
+    }
+    return localCart;
+  }, [embeddedInSite, webCart, localCart, productMetaMap]);
+
+  const [savedAddr] = useState<{ address: string; landmark: string; pincode: string; name: string; phone: string }>(() => {
+    if (!embeddedInSite || typeof window === "undefined") return { address: "", landmark: "", pincode: "", name: "", phone: "" };
+    try {
+      const raw = window.localStorage.getItem("af_delivery_addr_v1");
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<{ address: string; landmark: string; pincode: string; name: string; phone: string }>;
+        return {
+          address: parsed.address ?? "",
+          landmark: parsed.landmark ?? "",
+          pincode: parsed.pincode ?? "",
+          name: parsed.name ?? "",
+          phone: parsed.phone ?? "",
+        };
+      }
+    } catch {
+      // ignore
+    }
+    return { address: "", landmark: "", pincode: "", name: "", phone: "" };
+  });
   // Keys currently playing the exit animation before unmount.
   const [removingKeys, setRemovingKeys] = useState<Set<string>>(new Set());
   const [categoryId, setCategoryId] = useState(
@@ -134,13 +195,35 @@ export function CustomerOrderApp({
       : menu.categories[0]?.id ?? "",
   );
   const [searchQuery, setSearchQuery] = useState(initialSearch);
-  const [selected, setSelected] = useState<MenuProduct | null>(null);
-  const [name, setName] = useState("");
-  const [phone, setPhone] = useState("");
+  const [selected, setSelected] = useState<MenuProduct | null>(() => {
+    if (!initialProductId) return null;
+    for (const c of menu.categories) {
+      const found = c.products.find((p) => p.id === initialProductId);
+      if (found) return found;
+    }
+    return null;
+  });
+  const [name, setName] = useState(savedAddr.name);
+  const [phone, setPhone] = useState(savedAddr.phone);
   const [email, setEmail] = useState("");
   const [birthday, setBirthday] = useState("");
+  const [fulfillment, setFulfillment] = useState<FulfillmentMode>(
+    webCart?.fulfillment ?? checkoutConfig?.defaultFulfillment ?? "pickup",
+  );
+  const [deliveryAddress, setDeliveryAddress] = useState(savedAddr.address);
+  const [deliveryLandmark, setDeliveryLandmark] = useState(savedAddr.landmark);
+  const [deliveryPincode, setDeliveryPincode] = useState(savedAddr.pincode);
+  const [scheduleMode, setScheduleMode] = useState<"asap" | "later">("asap");
+  const [scheduledFor, setScheduledFor] = useState("");
+  const [cutleryRequested, setCutleryRequested] = useState(webCart?.cutleryRequested ?? false);
+  const [tipPaise, setTipPaise] = useState(webCart?.tipPaise ?? 0);
+
   const hasOnlinePay = razorpayEnabled || Boolean(directUpi);
-  const allowCounterPay = checkoutConfig ? checkoutConfig.allowPayAtCounter : true;
+  const allowCounterPay = checkoutConfig
+    ? fulfillment === "delivery"
+      ? checkoutConfig.allowCashOnDelivery
+      : checkoutConfig.allowPayAtCounter
+    : true;
   const requirePhone = checkoutConfig ? checkoutConfig.requirePhone : collectFullCustomerDetails;
   const showEmail = checkoutConfig ? checkoutConfig.collectEmail : collectFullCustomerDetails;
   const showBirthday = checkoutConfig ? checkoutConfig.collectBirthday : collectFullCustomerDetails;
@@ -198,7 +281,8 @@ export function CustomerOrderApp({
   }, [category, menu.categories, searchQuery]);
 
   const reset = useCallback(() => {
-    setCart([]);
+    setLocalCart([]);
+    webCart?.clearCart();
     setRemovingKeys(new Set());
     setName("");
     setPhone("");
@@ -248,18 +332,35 @@ export function CustomerOrderApp({
   const loyaltyDiscountPaise = redeemPoints && loyaltyInfo?.loyaltyEnabled ? loyaltyInfo.pointsValuePaise : 0;
   const orderDiscountPaise = (appliedCoupon?.discountPaise ?? 0) + loyaltyDiscountPaise;
 
+  const rawSubtotalPaise = cart.reduce((a, l) => a + l.unitPricePaise * l.quantity, 0);
+  const deliveryFeePaise =
+    embeddedInSite && fulfillment === "delivery" && checkoutConfig
+      ? checkoutConfig.freeDeliveryThresholdPaise > 0 && rawSubtotalPaise >= checkoutConfig.freeDeliveryThresholdPaise
+        ? 0
+        : checkoutConfig.deliveryFeePaise
+      : 0;
+  const activeTipPaise = embeddedInSite && checkoutConfig?.enableTipping ? tipPaise : 0;
+
   const totals = useMemo(
     () =>
       cart.length
         ? calculateOrder({
             lines: cart.map((l) => ({ key: l.key, quantity: l.quantity, unitPricePaise: l.unitPricePaise, rates: l.rates })),
-            charges: menu.channel.packagingChargePaise ? [{ key: "pk", name: "Packaging", amountPaise: menu.channel.packagingChargePaise, rates: menu.chargeTaxRates }] : [],
+            charges: [
+              ...(menu.channel.packagingChargePaise
+                ? [{ key: "pk", name: "Packaging", amountPaise: menu.channel.packagingChargePaise, rates: menu.chargeTaxRates }]
+                : []),
+              ...(deliveryFeePaise > 0
+                ? [{ key: "del", name: "Home Delivery", amountPaise: deliveryFeePaise, rates: menu.chargeTaxRates }]
+                : []),
+              ...(activeTipPaise > 0 ? [{ key: "tip", name: "Kitchen Tip", amountPaise: activeTipPaise, rates: [] }] : []),
+            ],
             orderDiscountPaise,
             pricesIncludeTax: menu.pricesIncludeTax,
             roundToRupee: menu.roundToRupee,
           })
         : null,
-    [cart, menu, orderDiscountPaise],
+    [cart, menu, orderDiscountPaise, deliveryFeePaise, activeTipPaise],
   );
 
   const upsellSuggestions = useMemo(() => {
@@ -290,11 +391,28 @@ export function CustomerOrderApp({
   const count = cart.reduce((a, l) => a + l.quantity, 0);
 
   const addLine = (line: Omit<CartLine, "key">) => {
-    setCart((prev) => {
-      const same = prev.find((l) => l.variantId === line.variantId && l.modifierOptionIds.join() === line.modifierOptionIds.join() && (l.notes ?? "") === (line.notes ?? ""));
-      if (same) return prev.map((l) => (l === same ? { ...l, quantity: Math.min(20, l.quantity + line.quantity) } : l));
-      return [...prev, { ...line, key: crypto.randomUUID() }];
-    });
+    if (embeddedInSite && webCart) {
+      webCart.addItem(
+        {
+          productId: line.productId,
+          variantId: line.variantId,
+          name: line.name,
+          variantName: line.variantName ?? "",
+          unitPricePaise: line.unitPricePaise,
+          imageUrl: productMetaMap.get(line.productId)?.imageUrl ?? null,
+          modifierOptionIds: line.modifierOptionIds,
+          modifierNames: line.modifierNames,
+          notes: line.notes,
+        },
+        line.quantity,
+      );
+    } else {
+      setLocalCart((prev) => {
+        const same = prev.find((l) => l.variantId === line.variantId && l.modifierOptionIds.join() === line.modifierOptionIds.join() && (l.notes ?? "") === (line.notes ?? ""));
+        if (same) return prev.map((l) => (l === same ? { ...l, quantity: Math.min(20, l.quantity + line.quantity) } : l));
+        return [...prev, { ...line, key: crypto.randomUUID() }];
+      });
+    }
     setBurstProductId(line.productId);
     setTimeout(() => setBurstProductId(null), 600);
     chefRef.current?.cheer(line.quantity > 1 ? `${line.quantity}× yum!` : "Yum!");
@@ -318,7 +436,8 @@ export function CustomerOrderApp({
       return next;
     });
     setTimeout(() => {
-      setCart((prev) => prev.filter((l) => l.key !== key));
+      if (embeddedInSite && webCart) webCart.removeItem(key);
+      else setLocalCart((prev) => prev.filter((l) => l.key !== key));
       setRemovingKeys((prev) => {
         const next = new Set(prev);
         next.delete(key);
@@ -328,9 +447,13 @@ export function CustomerOrderApp({
   };
 
   const changeQty = (key: string, delta: number) => {
-    setCart((prev) =>
-      prev.map((l) => (l.key === key ? { ...l, quantity: Math.min(20, Math.max(1, l.quantity + delta)) } : l)),
-    );
+    if (embeddedInSite && webCart) {
+      webCart.updateQuantity(key, delta);
+    } else {
+      setLocalCart((prev) =>
+        prev.map((l) => (l.key === key ? { ...l, quantity: Math.min(20, Math.max(1, l.quantity + delta)) } : l)),
+      );
+    }
   };
 
   const submit = async () => {
@@ -338,12 +461,40 @@ export function CustomerOrderApp({
       return setError("Your cart total must be greater than ₹0 before discounts.");
     }
     if (!name.trim()) return setError("Please enter a name so we can call you when it's ready.");
-    if (requirePhone && phone.trim().replace(/[^\d]/g, "").length < 7) {
-      return setError("Please enter your mobile number so we can save your order & loyalty points.");
+    if ((requirePhone || fulfillment === "delivery") && phone.trim().replace(/[^\d]/g, "").length < 7) {
+      return setError("Please enter your mobile number so we can confirm your order.");
     }
+    if (embeddedInSite && fulfillment === "delivery") {
+      if (deliveryAddress.trim().length < 5) {
+        return setError("Please enter your complete delivery address.");
+      }
+      if (checkoutConfig?.minDeliveryOrderPaise && totals.subtotalPaise < checkoutConfig.minDeliveryOrderPaise) {
+        return setError(`Minimum order for home delivery is ${fmt(checkoutConfig.minDeliveryOrderPaise)}.`);
+      }
+    }
+    if (embeddedInSite && scheduleMode === "later" && !scheduledFor) {
+      return setError("Please select a preferred date & time for your scheduled order.");
+    }
+
     setSubmitting(true);
     setError(null);
     try {
+      if (embeddedInSite) {
+        try {
+          window.localStorage.setItem(
+            "af_delivery_addr_v1",
+            JSON.stringify({
+              address: deliveryAddress,
+              landmark: deliveryLandmark,
+              pincode: deliveryPincode,
+              name,
+              phone,
+            }),
+          );
+        } catch {
+          // ignore
+        }
+      }
       const res = await placeOrder({
         idempotencyKey: orderKey,
         items: cart.map((l) => ({ variantId: l.variantId, quantity: l.quantity, modifierOptionIds: l.modifierOptionIds, notes: l.notes })),
@@ -356,11 +507,23 @@ export function CustomerOrderApp({
         couponCode: appliedCoupon?.code || undefined,
         loyaltyPointsToRedeem: redeemPoints && loyaltyInfo ? loyaltyInfo.pointsBalance : undefined,
         referralCode: referralCode.trim() || undefined,
+        ...(embeddedInSite
+          ? {
+              fulfillment,
+              deliveryAddress: fulfillment === "delivery" ? deliveryAddress.trim() : undefined,
+              deliveryLandmark: fulfillment === "delivery" ? deliveryLandmark.trim() || undefined : undefined,
+              deliveryPincode: fulfillment === "delivery" ? deliveryPincode.trim() || undefined : undefined,
+              tipPaise: activeTipPaise,
+              scheduledFor: scheduleMode === "later" && scheduledFor ? new Date(scheduledFor).toISOString() : undefined,
+              cutleryRequested,
+            }
+          : {}),
       });
       if (res.ok) {
         if (paymentChoice === "online" && razorpayEnabled && onRazorpayPay && res.data.totalPaise > 0) {
           await onRazorpayPay(res.data.publicToken);
         }
+        webCart?.clearCart();
         setResult({ orderNumber: res.data.orderNumber, totalPaise: res.data.totalPaise, status: res.data.status, token: res.data.publicToken });
         setConfetti(true);
         setStep("done");
@@ -586,7 +749,10 @@ export function CustomerOrderApp({
                 <div className="fixed inset-x-0 bottom-0 z-50 border-t border-line bg-surface/95 p-3 sm:p-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom,0px))] shadow-2xl backdrop-blur-md ft-drawer-slide">
                   <div className="mx-auto max-w-3xl">
                     <button
-                      onClick={() => setStep("review")}
+                      onClick={() => {
+                        if (embeddedInSite && webCart) webCart.openDrawer();
+                        else setStep("review");
+                      }}
                       className={cn(
                         "flex w-full items-center justify-between rounded-2xl bg-gradient-to-r from-brand-900 via-brand-800 to-brand-900 px-4 sm:px-6 font-bold text-white shadow-xl ft-press transition-all hover:opacity-95 active:scale-98",
                         big ? "h-16 sm:h-20 text-lg sm:text-xl" : "h-14 text-sm sm:text-base",
@@ -834,10 +1000,24 @@ export function CustomerOrderApp({
                   <dd className="font-semibold">-{fmt(totals.discountPaise)}</dd>
                 </div>
               ) : null}
-              {totals.chargesPaise ? (
+              {menu.channel.packagingChargePaise > 0 ? (
                 <div className="flex justify-between">
                   <dt className="text-muted">Packaging</dt>
-                  <dd className="font-medium text-ink">{fmt(totals.chargesPaise)}</dd>
+                  <dd className="font-medium text-ink">{fmt(menu.channel.packagingChargePaise)}</dd>
+                </div>
+              ) : null}
+              {embeddedInSite && fulfillment === "delivery" ? (
+                <div className="flex justify-between">
+                  <dt className="text-muted">Home Delivery Fee</dt>
+                  <dd className={deliveryFeePaise === 0 ? "font-bold text-emerald-700" : "font-medium text-ink"}>
+                    {deliveryFeePaise === 0 ? "FREE" : fmt(deliveryFeePaise)}
+                  </dd>
+                </div>
+              ) : null}
+              {activeTipPaise > 0 ? (
+                <div className="flex justify-between">
+                  <dt className="text-muted">Kitchen Tip</dt>
+                  <dd className="font-medium text-ink">{fmt(activeTipPaise)}</dd>
                 </div>
               ) : null}
               <div className="flex justify-between">
@@ -851,9 +1031,152 @@ export function CustomerOrderApp({
             </dl>
           </div>
 
-          {/* Pickup details */}
+          {/* Fulfillment, Delivery & Customer Details */}
           <div className="mt-5 space-y-4 rounded-xl border border-line bg-surface p-5 shadow-sm">
-            <h2 className="text-sm font-bold uppercase tracking-wider text-muted">Pickup Details</h2>
+            {embeddedInSite && checkoutConfig && (checkoutConfig.enablePickup || checkoutConfig.enableHomeDelivery || checkoutConfig.enableDineIn) ? (
+              <div className="space-y-2.5 border-b border-line/70 pb-4">
+                <h2 className="text-sm font-bold uppercase tracking-wider text-muted">How Would You Like Your Order?</h2>
+                <div className="grid gap-2 sm:grid-cols-3">
+                  {checkoutConfig.enablePickup ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFulfillment("pickup");
+                        webCart?.setFulfillment("pickup");
+                      }}
+                      className={cn(
+                        "flex items-center gap-2.5 rounded-xl border p-3 text-left text-xs transition",
+                        fulfillment === "pickup" ? "border-brand-700 bg-brand-50 font-bold text-brand-950" : "border-line bg-white text-ink",
+                      )}
+                    >
+                      <Store className="size-4 shrink-0 text-brand-700" />
+                      <div>
+                        <p className="font-bold">Self Pickup</p>
+                        <p className="text-[11px] text-muted">~{checkoutConfig.estimatedPickupMinutes} mins</p>
+                      </div>
+                    </button>
+                  ) : null}
+                  {checkoutConfig.enableHomeDelivery ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFulfillment("delivery");
+                        webCart?.setFulfillment("delivery");
+                      }}
+                      className={cn(
+                        "flex items-center gap-2.5 rounded-xl border p-3 text-left text-xs transition",
+                        fulfillment === "delivery" ? "border-brand-700 bg-brand-50 font-bold text-brand-950" : "border-line bg-white text-ink",
+                      )}
+                    >
+                      <Truck className="size-4 shrink-0 text-brand-700" />
+                      <div>
+                        <p className="font-bold">Home Delivery</p>
+                        <p className="text-[11px] text-muted">
+                          ~{checkoutConfig.estimatedDeliveryMinutes} mins ·{" "}
+                          {checkoutConfig.freeDeliveryThresholdPaise > 0 && rawSubtotalPaise >= checkoutConfig.freeDeliveryThresholdPaise
+                            ? "Free"
+                            : fmt(checkoutConfig.deliveryFeePaise)}
+                        </p>
+                      </div>
+                    </button>
+                  ) : null}
+                  {checkoutConfig.enableDineIn ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFulfillment("dine_in");
+                        webCart?.setFulfillment("dine_in");
+                      }}
+                      className={cn(
+                        "flex items-center gap-2.5 rounded-xl border p-3 text-left text-xs transition",
+                        fulfillment === "dine_in" ? "border-brand-700 bg-brand-50 font-bold text-brand-950" : "border-line bg-white text-ink",
+                      )}
+                    >
+                      <Utensils className="size-4 shrink-0 text-brand-700" />
+                      <div>
+                        <p className="font-bold">Dine-In</p>
+                        <p className="text-[11px] text-muted">Served hot</p>
+                      </div>
+                    </button>
+                  ) : null}
+                </div>
+
+                {fulfillment === "delivery" ? (
+                  <div className="mt-3 space-y-3 rounded-xl border border-brand-200 bg-brand-50/40 p-3.5">
+                    <p className="flex items-center gap-1.5 text-xs font-bold text-brand-900">
+                      <MapPin className="size-3.5" /> Delivery Address
+                    </p>
+                    <input
+                      value={deliveryAddress}
+                      onChange={(e) => setDeliveryAddress(e.target.value)}
+                      placeholder="House / Flat No., Street, Area *"
+                      maxLength={300}
+                      className="h-11 w-full rounded-xl border border-line bg-white px-3.5 text-sm font-medium focus:border-brand-500 focus:outline-none"
+                    />
+                    <div className="grid gap-2.5 sm:grid-cols-2">
+                      <input
+                        value={deliveryLandmark}
+                        onChange={(e) => setDeliveryLandmark(e.target.value)}
+                        placeholder="Landmark (optional)"
+                        maxLength={120}
+                        className="h-10 w-full rounded-xl border border-line bg-white px-3 text-sm font-medium focus:border-brand-500 focus:outline-none"
+                      />
+                      <input
+                        value={deliveryPincode}
+                        onChange={(e) => setDeliveryPincode(e.target.value)}
+                        placeholder={
+                          checkoutConfig.serviceablePincodes
+                            ? `Pin code (${checkoutConfig.serviceablePincodes})`
+                            : "Pin Code (optional)"
+                        }
+                        maxLength={20}
+                        className="h-10 w-full rounded-xl border border-line bg-white px-3 text-sm font-medium focus:border-brand-500 focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                ) : null}
+
+                {checkoutConfig.enableScheduledOrders ? (
+                  <div className="pt-2">
+                    <p className="mb-1.5 text-xs font-bold text-ink">Order Timing</p>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setScheduleMode("asap")}
+                        className={cn(
+                          "rounded-xl border px-3 py-1.5 text-xs font-bold",
+                          scheduleMode === "asap" ? "border-brand-700 bg-brand-50 text-brand-950" : "border-line bg-white text-ink",
+                        )}
+                      >
+                        ASAP
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setScheduleMode("later")}
+                        className={cn(
+                          "rounded-xl border px-3 py-1.5 text-xs font-bold",
+                          scheduleMode === "later" ? "border-brand-700 bg-brand-50 text-brand-950" : "border-line bg-white text-ink",
+                        )}
+                      >
+                        Schedule Later
+                      </button>
+                      {scheduleMode === "later" ? (
+                        <input
+                          type="datetime-local"
+                          value={scheduledFor}
+                          onChange={(e) => setScheduledFor(e.target.value)}
+                          className="h-9 rounded-xl border border-line bg-white px-3 text-xs"
+                        />
+                      ) : null}
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+
+            <h2 className="text-sm font-bold uppercase tracking-wider text-muted">
+              {fulfillment === "delivery" ? "Contact Details" : "Pickup Details"}
+            </h2>
             <label className="block">
               <span className="mb-1.5 block text-sm font-bold text-ink">Name for Pickup *</span>
               <input
@@ -961,12 +1284,61 @@ export function CustomerOrderApp({
                           : "border-line bg-white text-ink",
                       )}
                     >
-                      <p className="font-bold">{checkoutConfig?.counterPayLabel || "Pay at Pickup"}</p>
-                      <p className="mt-0.5 text-[11px] text-muted">Cash or UPI at the counter</p>
+                      <p className="font-bold">
+                        {fulfillment === "delivery"
+                          ? checkoutConfig?.codLabel || "Cash / UPI on Delivery"
+                          : checkoutConfig?.counterPayLabel || "Pay at Pickup"}
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-muted">
+                        {fulfillment === "delivery" ? "Pay when your order arrives" : "Cash or UPI at the counter"}
+                      </p>
                     </button>
                   ) : null}
                 </div>
               </div>
+            ) : null}
+
+            {embeddedInSite && checkoutConfig?.enableTipping && checkoutConfig.tipPresetsPaise.length > 0 ? (
+              <div className="border-t border-line/70 pt-3">
+                <p className="mb-2 text-xs font-bold uppercase tracking-wider text-muted">Tip the Grill Team (Optional)</p>
+                <div className="flex flex-wrap gap-2">
+                  {checkoutConfig.tipPresetsPaise.map((amt) => {
+                    const active = tipPaise === amt;
+                    return (
+                      <button
+                        key={amt}
+                        type="button"
+                        onClick={() => {
+                          const next = active ? 0 : amt;
+                          setTipPaise(next);
+                          webCart?.setTipPaise(next);
+                        }}
+                        className={cn(
+                          "rounded-xl border px-3 py-1.5 text-xs font-bold transition",
+                          active ? "border-brand-700 bg-brand-50 text-brand-950" : "border-line bg-white text-ink",
+                        )}
+                      >
+                        {fmt(amt)}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : null}
+
+            {embeddedInSite && checkoutConfig?.enableCutleryOption ? (
+              <label className="flex items-center gap-2.5 text-xs font-semibold text-ink">
+                <input
+                  type="checkbox"
+                  checked={cutleryRequested}
+                  onChange={(e) => {
+                    setCutleryRequested(e.target.checked);
+                    webCart?.setCutleryRequested(e.target.checked);
+                  }}
+                  className="size-4 accent-brand-700"
+                />
+                <span>Include cutlery &amp; tissues with my order</span>
+              </label>
             ) : null}
 
             {showNotes ? (
