@@ -138,7 +138,7 @@ export function WebsiteSectionRenderer({
                       </div>
                     ))}
                     {(!ctx.menu || ctx.menu.categories.every((c) => c.products.length === 0)) ? (
-                      <p className="text-sm text-brand-200">Fresh protein bowls, grilled chicken, fries, and rolls cooked to order.</p>
+                      <p className="text-sm text-brand-200">Smoky charcoal grills, signature wraps, loaded fries, and chilled drinks cooked fresh to order.</p>
                     ) : null}
                   </div>
                 </div>

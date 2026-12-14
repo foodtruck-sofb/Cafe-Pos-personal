@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowRight,
   Award,
@@ -19,6 +20,7 @@ import type { WebsiteConfig } from "@/lib/website-config";
 import type { ChannelMenu, MenuProduct } from "@/server/services/menu";
 import { formatMoney } from "@/lib/money";
 import { cn } from "@/lib/cn";
+import { useWebCart } from "./cart-context";
 
 export function EmberGrillStorefront({
   config,
@@ -36,6 +38,8 @@ export function EmberGrillStorefront({
   mealPassPlans: { id: string; name: string; mealsCount: number; pricePaise: number; savingsText: string | null }[];
 }) {
   const fmt = (p: number) => formatMoney(p, currency, locale);
+  const cart = useWebCart();
+  const router = useRouter();
   const primary = config.brand.primaryColor === "#194432" ? "#ea580c" : config.brand.primaryColor;
   const [activeCatId, setActiveCatId] = useState<string>("all");
   const [slideIdx, setSlideIdx] = useState(0);
@@ -342,14 +346,34 @@ export function EmberGrillStorefront({
                     <span className="font-display text-sm font-extrabold text-stone-900">
                       {price > 0 ? fmt(price) : "Price TBD"}
                     </span>
-                    <Link
-                      href={`/onlineorders/order?category=${p.categoryIdResolved}`}
+                    <button
+                      type="button"
+                      disabled={price <= 0}
+                      onClick={() => {
+                        const defaultVar = p.variants[0];
+                        const hasRequiredMods = p.modifierGroups.some((g) => g.minSelect > 0);
+                        if (cart && defaultVar && p.variants.length === 1 && !hasRequiredMods) {
+                          cart.addItem({
+                            productId: p.id,
+                            variantId: defaultVar.id,
+                            name: p.displayName,
+                            variantName: defaultVar.name,
+                            unitPricePaise: defaultVar.pricePaise,
+                            imageUrl: p.imageUrl,
+                            modifierOptionIds: [],
+                            modifierNames: [],
+                          });
+                          cart.openDrawer();
+                        } else {
+                          router.push(`/onlineorders/order?item=${p.id}`);
+                        }
+                      }}
                       aria-label={`Order ${p.displayName}`}
-                      className="ft-btn-spring grid size-7 place-items-center rounded-full text-white shadow-xs"
+                      className="ft-btn-spring grid size-7 place-items-center rounded-full text-white shadow-xs disabled:opacity-40"
                       style={{ backgroundColor: primary }}
                     >
                       <Plus className="size-4" />
-                    </Link>
+                    </button>
                   </div>
                 </div>
               );

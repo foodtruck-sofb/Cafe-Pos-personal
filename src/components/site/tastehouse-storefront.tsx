@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowRight,
   Award,
@@ -22,6 +23,7 @@ import type { WebsiteConfig } from "@/lib/website-config";
 import type { ChannelMenu, MenuProduct } from "@/server/services/menu";
 import { formatMoney } from "@/lib/money";
 import { cn } from "@/lib/cn";
+import { useWebCart } from "./cart-context";
 
 const PASTEL_BG = [
   "bg-blue-50/80 border-blue-100",
@@ -47,6 +49,8 @@ export function TasteHouseStorefront({
   mealPassPlans: { id: string; name: string; mealsCount: number; pricePaise: number; savingsText: string | null }[];
 }) {
   const fmt = (p: number) => formatMoney(p, currency, locale);
+  const cart = useWebCart();
+  const router = useRouter();
   const primary = config.brand.primaryColor === "#194432" ? "#f97316" : config.brand.primaryColor;
   const [activeCatId, setActiveCatId] = useState<string>("all");
   const [favorites, setFavorites] = useState<string[]>([]);
@@ -368,14 +372,34 @@ export function TasteHouseStorefront({
                         <Star className="size-3 fill-amber-400" /> 4.8
                       </span>
                     </div>
-                    <Link
-                      href={`/onlineorders/order?category=${p.categoryIdResolved}`}
+                    <button
+                      type="button"
+                      disabled={price <= 0}
+                      onClick={() => {
+                        const defaultVar = p.variants[0];
+                        const hasRequiredMods = p.modifierGroups.some((g) => g.minSelect > 0);
+                        if (cart && defaultVar && p.variants.length === 1 && !hasRequiredMods) {
+                          cart.addItem({
+                            productId: p.id,
+                            variantId: defaultVar.id,
+                            name: p.displayName,
+                            variantName: defaultVar.name,
+                            unitPricePaise: defaultVar.pricePaise,
+                            imageUrl: p.imageUrl,
+                            modifierOptionIds: [],
+                            modifierNames: [],
+                          });
+                          cart.openDrawer();
+                        } else {
+                          router.push(`/onlineorders/order?item=${p.id}`);
+                        }
+                      }}
                       aria-label={`Order ${p.displayName}`}
-                      className="ft-btn-spring grid size-7 place-items-center rounded-lg text-white shadow-xs hover:opacity-90"
+                      className="ft-btn-spring grid size-7 place-items-center rounded-lg text-white shadow-xs hover:opacity-90 disabled:opacity-40"
                       style={{ backgroundColor: primary }}
                     >
                       <Plus className="size-4" />
-                    </Link>
+                    </button>
                   </div>
                 </div>
               );
@@ -423,15 +447,15 @@ export function TasteHouseStorefront({
         <div className="flex items-center justify-between gap-4 rounded-3xl border border-orange-200/70 bg-gradient-to-br from-orange-50 to-amber-50/70 p-6">
           <div className="space-y-2">
             <span className="inline-flex items-center gap-1 text-[11px] font-extrabold uppercase tracking-wider" style={{ color: primary }}>
-              <Sparkles className="size-3.5" /> {topPass ? "Prepaid Meal Pass" : "Weekend Special"}
+              <Sparkles className="size-3.5" /> {topPass ? "Special Value Pass" : "Signature Combos"}
             </span>
             <h3 className="font-display text-2xl font-extrabold text-stone-900">
-              {topPass ? topPass.name : "Family & Gym Combos"}
+              {topPass ? topPass.name : "Charcoal Grill Combos"}
             </h3>
             <p className="text-xs text-stone-600">
               {topPass
                 ? `${topPass.mealsCount} meals for ${fmt(topPass.pricePaise)}${topPass.savingsText ? ` · ${topPass.savingsText}` : ""}`
-                : "High-protein bowls, grilled chicken & street classics cooked fresh."}
+                : "Charcoal grills, signature wraps, loaded fries & chilled drinks cooked fresh."}
             </p>
             <Link
               href="/onlineorders/offers"

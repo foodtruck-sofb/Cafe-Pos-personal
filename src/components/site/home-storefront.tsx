@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowRight,
   Award,
@@ -21,6 +22,7 @@ import { isDarkHex, type WebsiteConfig } from "@/lib/website-config";
 import type { ChannelMenu, MenuProduct } from "@/server/services/menu";
 import { formatMoney } from "@/lib/money";
 import { cn } from "@/lib/cn";
+import { useWebCart } from "./cart-context";
 
 export function HomeStorefront({
   config,
@@ -36,6 +38,8 @@ export function HomeStorefront({
   coupons: { id: string; code: string; name: string; kind: string; value: number; minOrderPaise: number }[];
 }) {
   const fmt = (p: number) => formatMoney(p, currency, locale);
+  const cart = useWebCart();
+  const router = useRouter();
   const [search, setSearch] = useState("");
   const [activeCatId, setActiveCatId] = useState<string>("all");
   const [favorites, setFavorites] = useState<string[]>([]);
@@ -435,14 +439,34 @@ export function HomeStorefront({
                     style={{ borderTop: `1px solid ${borderCol}` }}
                   >
                     <span className="font-display text-lg font-extrabold">{fmt(price)}</span>
-                    <Link
-                      href={`/onlineorders/order?category=${p.categoryIdResolved}`}
-                      className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-extrabold text-white shadow-sm transition hover:opacity-95"
+                    <button
+                      type="button"
+                      disabled={price <= 0}
+                      onClick={() => {
+                        const defaultVar = p.variants[0];
+                        const hasRequiredMods = p.modifierGroups.some((g) => g.minSelect > 0);
+                        if (cart && defaultVar && p.variants.length === 1 && !hasRequiredMods) {
+                          cart.addItem({
+                            productId: p.id,
+                            variantId: defaultVar.id,
+                            name: p.displayName,
+                            variantName: defaultVar.name,
+                            unitPricePaise: defaultVar.pricePaise,
+                            imageUrl: p.imageUrl,
+                            modifierOptionIds: [],
+                            modifierNames: [],
+                          });
+                          cart.openDrawer();
+                        } else {
+                          router.push(`/onlineorders/order?item=${p.id}`);
+                        }
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-extrabold text-white shadow-sm transition hover:opacity-95 disabled:opacity-40"
                       style={{ backgroundColor: config.brand.primaryColor }}
                     >
                       <Plus className="size-3.5" />
-                      <span>Order</span>
-                    </Link>
+                      <span>Add</span>
+                    </button>
                   </div>
                 </div>
               );
@@ -488,11 +512,11 @@ export function HomeStorefront({
           >
             <div className="space-y-1.5">
               <span className="inline-flex items-center gap-1 text-[11px] font-extrabold uppercase tracking-wider text-white/90">
-                <Sparkles className="size-3.5" /> Meal Passes &amp; Combos
+                <Sparkles className="size-3.5" /> Signature Combos &amp; Deals
               </span>
-              <h3 className="font-display text-2xl font-extrabold">Save Daily With Meal Passes</h3>
+              <h3 className="font-display text-2xl font-extrabold">Save With Charcoal Combos</h3>
               <p className="text-sm text-white/90">
-                Lock in lower per-meal prices on your favorite protein bowls and combos.
+                Order our signature wraps, loaded fries, and charcoal grills together for maximum value.
               </p>
             </div>
             <Link

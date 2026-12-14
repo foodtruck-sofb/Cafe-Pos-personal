@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowRight,
   Award,
@@ -25,6 +26,7 @@ import type { WebsiteConfig } from "@/lib/website-config";
 import type { ChannelMenu, MenuProduct } from "@/server/services/menu";
 import { formatMoney } from "@/lib/money";
 import { cn } from "@/lib/cn";
+import { useWebCart } from "./cart-context";
 
 const CATEGORY_STRIP_COLORS = [
   "bg-[#ffba00] text-stone-950",
@@ -50,6 +52,8 @@ export function BurgryGoldStorefront({
   recentFeedback: { id: string; rating: number; comment: string | null; customerName: string | null }[];
 }) {
   const fmt = (p: number) => formatMoney(p, currency, locale);
+  const cart = useWebCart();
+  const router = useRouter();
   const gold = "#ffba00";
   const [activeCatId, setActiveCatId] = useState<string>("all");
   const [slideIdx, setSlideIdx] = useState(0);
@@ -260,9 +264,9 @@ export function BurgryGoldStorefront({
               img: allProducts[0]?.imageUrl,
             },
             {
-              eyebrow: "MEAL PASS",
-              title: mealPassPlans[0]?.name || "SAVE MORE WITH PREPAID MEAL PASSES",
-              desc: mealPassPlans[0]?.savingsText || "Lock in daily savings across bowls, burgers, and drinks.",
+              eyebrow: mealPassPlans[0] ? "VALUE PASS" : "SIGNATURE COMBOS",
+              title: mealPassPlans[0]?.name || "ASH & FLAMES SIGNATURE COMBOS",
+              desc: mealPassPlans[0]?.savingsText || "Smoky charcoal grills, signature wraps, loaded fries, and chilled drinks.",
               href: "/onlineorders/offers",
               img: allProducts[1]?.imageUrl || allProducts[0]?.imageUrl,
             },
@@ -423,14 +427,34 @@ export function BurgryGoldStorefront({
                   <span className="font-display text-base font-extrabold" style={{ color: gold }}>
                     {price > 0 ? fmt(price) : "Price TBD"}
                   </span>
-                  <Link
-                    href={`/onlineorders/order?category=${p.categoryIdResolved}`}
+                  <button
+                    type="button"
+                    disabled={price <= 0}
+                    onClick={() => {
+                      const defaultVar = p.variants[0];
+                      const hasRequiredMods = p.modifierGroups.some((g) => g.minSelect > 0);
+                      if (cart && defaultVar && p.variants.length === 1 && !hasRequiredMods) {
+                        cart.addItem({
+                          productId: p.id,
+                          variantId: defaultVar.id,
+                          name: p.displayName,
+                          variantName: defaultVar.name,
+                          unitPricePaise: defaultVar.pricePaise,
+                          imageUrl: p.imageUrl,
+                          modifierOptionIds: [],
+                          modifierNames: [],
+                        });
+                        cart.openDrawer();
+                      } else {
+                        router.push(`/onlineorders/order?item=${p.id}`);
+                      }
+                    }}
                     aria-label={`Order ${p.displayName}`}
-                    className="ft-btn-spring grid size-8 place-items-center rounded-md text-stone-950"
+                    className="ft-btn-spring grid size-8 place-items-center rounded-md text-stone-950 disabled:opacity-40"
                     style={{ backgroundColor: gold }}
                   >
                     <Plus className="size-4" />
-                  </Link>
+                  </button>
                 </div>
               </div>
             );

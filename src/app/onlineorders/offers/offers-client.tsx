@@ -73,13 +73,22 @@ export function OffersClient({
           ))}
           {coupons.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-line bg-surface p-6 text-sm text-muted sm:col-span-3">
-              No active promo codes right now. Check out our Meal Passes & Loyalty Rewards below!
+              No active promo codes right now. Check out our{" "}
+              <Link href="/onlineorders/rewards" className="font-bold text-brand-700 underline">
+                Loyalty Rewards
+              </Link>{" "}
+              or{" "}
+              <Link href="/onlineorders/order" className="font-bold text-brand-700 underline">
+                explore the menu
+              </Link>
+              .
             </div>
           ) : null}
         </div>
       </section>
 
-      {/* Prepaid Meal Passes */}
+      {/* Prepaid Meal Passes (only shown when active passes exist) */}
+      {plans.length > 0 ? (
       <section>
         <h2 className="font-display text-2xl font-extrabold text-ink">{offersConfig.passesTitle}</h2>
         <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
@@ -112,11 +121,6 @@ export function OffersClient({
               </div>
             </div>
           ))}
-          {plans.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-line bg-surface p-6 text-sm text-muted sm:col-span-3">
-              Admin can create 5-Meal or 10-Meal Protein Passes in Website Studio.
-            </div>
-          ) : null}
         </div>
 
         {selectedPlan ? (
@@ -165,6 +169,7 @@ export function OffersClient({
           </div>
         ) : null}
       </section>
+      ) : null}
 
       {/* Referral Section */}
       <section className="rounded-3xl bg-gradient-to-r from-brand-900 to-emerald-800 p-8 text-white shadow-lg">

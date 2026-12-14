@@ -83,7 +83,7 @@ export default async function FindUsPage() {
                 className="rounded-2xl p-6 text-sm sm:col-span-3"
                 style={{ backgroundColor: "var(--site-surface)", border: "1px dashed var(--site-border)", color: "var(--site-muted)" }}
               >
-                No active truck pitches configured yet. Check back soon or contact us directly.
+                Check back soon for our live locations and hours, or contact us directly.
               </div>
             ) : null}
           </div>
