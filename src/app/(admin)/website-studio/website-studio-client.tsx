@@ -11,6 +11,7 @@ import {
   EyeOff,
   FileText,
   Globe,
+  ImagePlus,
   Layout,
   Palette,
   Plus,
@@ -21,6 +22,7 @@ import {
   Trash2,
   UtensilsCrossed,
 } from "lucide-react";
+import { AssetManagerPanel, AssetPickerField } from "@/components/admin/asset-manager";
 import { Button } from "@/components/ui/button";
 import { Badge, Card, CardBody, CardHeader } from "@/components/ui/layout";
 import { useAction, useToast } from "@/components/ui/client";
@@ -41,6 +43,7 @@ import {
   saveMealPassPlanAction,
   saveWebsiteConfigAction,
   saveWebsiteGatewayAction,
+  syncAshAndFlamesAction,
 } from "./actions";
 
 type PlanRow = {
@@ -69,10 +72,12 @@ type CustomerPassRow = {
 
 const SECTION_TYPES: { value: WebsiteSection["type"]; label: string }[] = [
   { value: "hero", label: "Hero Banner" },
-  { value: "truck_status", label: "Live Truck Locations" },
-  { value: "menu_highlights", label: "Menu Highlights" },
-  { value: "combos_offers", label: "Deals & Meal Passes" },
-  { value: "nutrition_stats", label: "Feature / Nutrition Grid" },
+  { value: "featured_categories", label: "Featured Categories" },
+  { value: "signature_dishes", label: "Signature Dishes" },
+  { value: "truck_status", label: "Location & Hours" },
+  { value: "menu_highlights", label: "Menu Catalogue" },
+  { value: "combos_offers", label: "Signature Combos & Offers" },
+  { value: "nutrition_stats", label: "Feature Highlights" },
   { value: "testimonials", label: "Customer Testimonials" },
   { value: "referral_banner", label: "Referral Banner" },
   { value: "faq", label: "FAQ Accordion" },
@@ -116,7 +121,7 @@ export function WebsiteStudioClient({
 }) {
   const toast = useToast();
   const fmt = (p: number) => formatMoney(p, currency, locale);
-  const [tab, setTab] = useState<"brand" | "sliders" | "menu" | "home" | "pages" | "custom" | "passes" | "checkout" | "offline">("brand");
+  const [tab, setTab] = useState<"brand" | "sliders" | "assets" | "menu" | "home" | "pages" | "custom" | "passes" | "checkout" | "offline">("brand");
   const [config, setConfig] = useState<WebsiteConfig>(initialConfig);
   const [expandedSectionId, setExpandedSectionId] = useState<string | null>(initialConfig.homeSections[0]?.id ?? null);
   const [selectedCustomPageId, setSelectedCustomPageId] = useState<string | null>(initialConfig.customPages[0]?.id ?? null);
@@ -165,6 +170,16 @@ export function WebsiteStudioClient({
     onSuccess: () => toast({ tone: "success", message: "1 meal punch redeemed." }),
   });
 
+  const { run: runSyncAshFlames, pending: syncingAshFlames } = useAction(syncAshAndFlamesAction, {
+    onSuccess: (res) => {
+      toast({
+        tone: "success",
+        message: `Ash & Flames synced: ${res.categoriesUpserted} categories, ${res.productsCreated} created, ${res.productsUpdated} updated.`,
+      });
+      setConfig(defaultWebsiteConfig("ASH & FLAMES"));
+    },
+  });
+
   const moveHomeSection = (idx: number, dir: -1 | 1) => {
     const next = [...config.homeSections];
     const target = idx + dir;
@@ -195,6 +210,7 @@ export function WebsiteStudioClient({
       secondaryCtaLabel: "",
       secondaryCtaHref: "",
       imageUrl: "",
+      bgColor: "",
       items: [],
     };
     setConfig({ ...config, homeSections: [...config.homeSections, sec] });
@@ -259,6 +275,14 @@ export function WebsiteStudioClient({
           <Button
             variant="secondary"
             size="sm"
+            disabled={syncingAshFlames}
+            onClick={() => runSyncAshFlames({ applyBranding: true })}
+          >
+            <Sparkles className="mr-1.5 size-3.5" /> {syncingAshFlames ? "Syncing…" : "Sync Ash & Flames Menu"}
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
             onClick={() => {
               setConfig(defaultWebsiteConfig(businessName));
               toast({ tone: "info", message: "Restored default template (click Save & Publish to apply)." });
@@ -277,6 +301,7 @@ export function WebsiteStudioClient({
         {[
           { id: "brand", label: "Brand, Colors & Nav", icon: Palette },
           { id: "sliders", label: "Hero Sliders", icon: Sparkles },
+          { id: "assets", label: "Asset Library", icon: ImagePlus },
           { id: "menu", label: "Menu Visibility", icon: UtensilsCrossed },
           { id: "home", label: "Home Sections", icon: Layout },
           { id: "pages", label: "Built-in Pages", icon: Globe },
@@ -313,8 +338,9 @@ export function WebsiteStudioClient({
             <CardBody className="space-y-4">
               <div className="space-y-2 rounded-xl border border-line bg-canvas/50 p-3">
                 <p className="text-xs font-bold text-ink">Website Layout Template</p>
-                <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
                   {[
+                    { id: "ash_flames" as const, name: "Ash & Flames (Charcoal)", desc: "Deep charcoal, flame orange, copper & ivory" },
                     { id: "tastehouse" as const, name: "TasteHouse (Light)", desc: "Left sidebar, pastel categories, 5-col cards" },
                     { id: "ember_grill" as const, name: "Ember & Grill", desc: "Charcoal hero, circular categories, app bottom bar" },
                     { id: "burgry_gold" as const, name: "Burgry Gold (Dark & Yellow)", desc: "Obsidian dark, gold #FFBA00 accents, 4-col menu" },
@@ -331,13 +357,15 @@ export function WebsiteStudioClient({
                             brand: {
                               ...config.brand,
                               layoutTemplate: tpl.id,
-                              ...(tpl.id === "tastehouse"
-                                ? { primaryColor: "#f97316", accentColor: "#ea580c", backgroundColor: "#f9f8f6", surfaceColor: "#ffffff", textColor: "#1c1917" }
-                                : tpl.id === "ember_grill"
-                                  ? { primaryColor: "#ea580c", accentColor: "#fb923c", backgroundColor: "#faf7f2", surfaceColor: "#ffffff", textColor: "#1c1917" }
-                                  : tpl.id === "burgry_gold"
-                                    ? { primaryColor: "#ffba00", accentColor: "#ffba00", backgroundColor: "#090909", surfaceColor: "#141414", textColor: "#ffffff" }
-                                    : { primaryColor: "#ea580c", accentColor: "#f59e0b", backgroundColor: "#0c0b0a", surfaceColor: "#171412", textColor: "#fafaf9" }),
+                              ...(tpl.id === "ash_flames"
+                                ? { primaryColor: "#F36A18", accentColor: "#B85B2A", backgroundColor: "#101010", surfaceColor: "#1B1917", textColor: "#F2E8D8" }
+                                : tpl.id === "tastehouse"
+                                  ? { primaryColor: "#f97316", accentColor: "#ea580c", backgroundColor: "#f9f8f6", surfaceColor: "#ffffff", textColor: "#1c1917" }
+                                  : tpl.id === "ember_grill"
+                                    ? { primaryColor: "#ea580c", accentColor: "#fb923c", backgroundColor: "#faf7f2", surfaceColor: "#ffffff", textColor: "#1c1917" }
+                                    : tpl.id === "burgry_gold"
+                                      ? { primaryColor: "#ffba00", accentColor: "#ffba00", backgroundColor: "#090909", surfaceColor: "#141414", textColor: "#ffffff" }
+                                      : { primaryColor: "#ea580c", accentColor: "#f59e0b", backgroundColor: "#0c0b0a", surfaceColor: "#171412", textColor: "#fafaf9" }),
                             },
                           })
                         }
@@ -376,6 +404,7 @@ export function WebsiteStudioClient({
                 <p className="text-xs font-bold text-ink">Quick Brand Color Presets</p>
                 <div className="flex flex-wrap gap-2">
                   {[
+                    { name: "Ash & Flames (Charcoal)", primary: "#F36A18", accent: "#B85B2A", bg: "#101010", surface: "#1B1917", text: "#F2E8D8" },
                     { name: "Midnight Grill (Dark Ref)", primary: "#ea580c", accent: "#f59e0b", bg: "#0c0b0a", surface: "#171412", text: "#fafaf9" },
                     { name: "Warm Terracotta (Light)", primary: "#9a3412", accent: "#ea580c", bg: "#faf5ee", surface: "#ffffff", text: "#1c1917" },
                     { name: "Crispy Red & Gold", primary: "#991b1b", accent: "#ea580c", bg: "#fdf6f0", surface: "#ffffff", text: "#18181b" },
@@ -489,24 +518,24 @@ export function WebsiteStudioClient({
                   </div>
                 </label>
               </div>
-              <label className="block text-xs font-bold text-ink">
-                Logo Image URL (optional)
-                <input
-                  value={config.brand.logoUrl}
-                  onChange={(e) => setConfig({ ...config, brand: { ...config.brand, logoUrl: e.target.value } })}
-                  placeholder="https://... or /uploads/..."
-                  className="mt-1 h-10 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
-                />
-              </label>
-              <label className="block text-xs font-bold text-ink">
-                Hero Image URL (optional)
-                <input
-                  value={config.brand.heroImageUrl}
-                  onChange={(e) => setConfig({ ...config, brand: { ...config.brand, heroImageUrl: e.target.value } })}
-                  placeholder="Leave blank to show live menu preview card"
-                  className="mt-1 h-10 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
-                />
-              </label>
+              <AssetPickerField
+                label="Brand Logo (Header & Footer)"
+                category="brand"
+                value={config.brand.logoUrl}
+                onChange={(url) => setConfig({ ...config, brand: { ...config.brand, logoUrl: url } })}
+              />
+              <AssetPickerField
+                label="Favicon Icon"
+                category="brand"
+                value={config.brand.faviconUrl}
+                onChange={(url) => setConfig({ ...config, brand: { ...config.brand, faviconUrl: url } })}
+              />
+              <AssetPickerField
+                label="Hero Banner Image"
+                category="banner"
+                value={config.brand.heroImageUrl}
+                onChange={(url) => setConfig({ ...config, brand: { ...config.brand, heroImageUrl: url } })}
+              />
               <label className="block text-xs font-bold text-ink">
                 Footer Description
                 <textarea
@@ -630,6 +659,49 @@ export function WebsiteStudioClient({
                   <input
                     value={config.contact.instagramUrl}
                     onChange={(e) => setConfig({ ...config, contact: { ...config.contact, instagramUrl: e.target.value } })}
+                    className="mt-1 h-10 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
+                  />
+                </label>
+                <label className="block text-xs font-bold text-ink">
+                  Contact Email
+                  <input
+                    value={config.contact.email}
+                    onChange={(e) => setConfig({ ...config, contact: { ...config.contact, email: e.target.value } })}
+                    placeholder="orders@ashandflames.in"
+                    className="mt-1 h-10 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
+                  />
+                </label>
+                <label className="block text-xs font-bold text-ink">
+                  Operating Hours
+                  <input
+                    value={config.contact.operatingHours}
+                    onChange={(e) => setConfig({ ...config, contact: { ...config.contact, operatingHours: e.target.value } })}
+                    placeholder="e.g. Daily 5:00 PM – 11:30 PM"
+                    className="mt-1 h-10 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
+                  />
+                </label>
+                <label className="block text-xs font-bold text-ink sm:col-span-2">
+                  Business Address
+                  <input
+                    value={config.contact.address}
+                    onChange={(e) => setConfig({ ...config, contact: { ...config.contact, address: e.target.value } })}
+                    placeholder="Full street address or landmark"
+                    className="mt-1 h-10 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
+                  />
+                </label>
+                <label className="block text-xs font-bold text-ink">
+                  Facebook URL
+                  <input
+                    value={config.contact.facebookUrl}
+                    onChange={(e) => setConfig({ ...config, contact: { ...config.contact, facebookUrl: e.target.value } })}
+                    className="mt-1 h-10 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
+                  />
+                </label>
+                <label className="block text-xs font-bold text-ink">
+                  YouTube URL
+                  <input
+                    value={config.contact.youtubeUrl}
+                    onChange={(e) => setConfig({ ...config, contact: { ...config.contact, youtubeUrl: e.target.value } })}
                     className="mt-1 h-10 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
                   />
                 </label>
@@ -769,7 +841,10 @@ export function WebsiteStudioClient({
                   ctaHref: "/onlineorders/order",
                   bannerHref: "/onlineorders/order",
                   imageUrl: "",
+                  mobileImageUrl: "",
                   bgColor: config.brand.primaryColor,
+                  startsAt: "",
+                  endsAt: "",
                 };
                 setConfig({ ...config, heroSlides: [...config.heroSlides, newSlide] });
               }}
@@ -935,24 +1010,77 @@ export function WebsiteStudioClient({
                     />
                   </div>
                 </label>
-                <label className="block text-xs font-bold text-ink sm:col-span-2">
-                  Banner Image URL (optional)
-                  <input
+                <div className="sm:col-span-2">
+                  <AssetPickerField
+                    label="Desktop Banner Image"
+                    category="banner"
                     value={sl.imageUrl}
+                    onChange={(url) =>
+                      setConfig({
+                        ...config,
+                        heroSlides: config.heroSlides.map((x) => (x.id === sl.id ? { ...x, imageUrl: url } : x)),
+                      })
+                    }
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <AssetPickerField
+                    label="Mobile Banner Image (optional)"
+                    category="banner"
+                    value={sl.mobileImageUrl}
+                    onChange={(url) =>
+                      setConfig({
+                        ...config,
+                        heroSlides: config.heroSlides.map((x) => (x.id === sl.id ? { ...x, mobileImageUrl: url } : x)),
+                      })
+                    }
+                  />
+                </div>
+                <label className="block text-xs font-bold text-ink">
+                  Schedule Start (optional)
+                  <input
+                    type="datetime-local"
+                    value={sl.startsAt}
                     onChange={(e) =>
                       setConfig({
                         ...config,
-                        heroSlides: config.heroSlides.map((x) => (x.id === sl.id ? { ...x, imageUrl: e.target.value } : x)),
+                        heroSlides: config.heroSlides.map((x) => (x.id === sl.id ? { ...x, startsAt: e.target.value } : x)),
                       })
                     }
-                    placeholder="https://... or /uploads/..."
-                    className="mt-1 h-9 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
+                    className="mt-1 h-9 w-full rounded-xl border border-line bg-white px-3 text-xs font-normal"
+                  />
+                </label>
+                <label className="block text-xs font-bold text-ink">
+                  Schedule End (optional)
+                  <input
+                    type="datetime-local"
+                    value={sl.endsAt}
+                    onChange={(e) =>
+                      setConfig({
+                        ...config,
+                        heroSlides: config.heroSlides.map((x) => (x.id === sl.id ? { ...x, endsAt: e.target.value } : x)),
+                      })
+                    }
+                    className="mt-1 h-9 w-full rounded-xl border border-line bg-white px-3 text-xs font-normal"
                   />
                 </label>
               </CardBody>
             </Card>
           ))}
         </div>
+      ) : null}
+
+      {/* TAB: ASSET LIBRARY */}
+      {tab === "assets" ? (
+        <Card>
+          <CardHeader
+            title="Central Asset Library"
+            description="Upload, preview, replace, and manage images for products, categories, banners, and brand logos."
+          />
+          <CardBody>
+            <AssetManagerPanel />
+          </CardBody>
+        </Card>
       ) : null}
 
       {/* TAB: MENU VISIBILITY */}
@@ -1459,6 +1587,7 @@ export function WebsiteStudioClient({
                           secondaryCtaLabel: "",
                           secondaryCtaHref: "",
                           imageUrl: "",
+                          bgColor: "",
                           items: [],
                         },
                       ],
@@ -1579,6 +1708,7 @@ export function WebsiteStudioClient({
                                 secondaryCtaLabel: "",
                                 secondaryCtaHref: "",
                                 imageUrl: "",
+                                bgColor: "",
                                 items: [],
                               },
                             ],

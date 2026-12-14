@@ -8,11 +8,22 @@ import { conflict, forbidden, invalid, isUniqueViolation, notFound } from "../er
 
 const money = z.number().int().min(0).max(10_000_000);
 
+const imageUrlSchema = z
+  .string()
+  .trim()
+  .max(500)
+  .refine((v) => !v || /^(https:\/\/|\/uploads\/|\/api\/media\/|\/brand\/)/.test(v), "Use an https:// URL or an uploaded image");
+
 export const CategoryInput = z.object({
   id: z.uuid().optional(),
   name: z.string().trim().min(1, "Name is required").max(60),
   menuGroup: z.string().trim().max(40).nullish(),
   description: z.string().trim().max(300).nullish(),
+  imageUrl: imageUrlSchema.nullish(),
+  icon: z.string().trim().max(40).nullish(),
+  isFeatured: z.boolean().default(false),
+  seoTitle: z.string().trim().max(120).nullish(),
+  seoDescription: z.string().trim().max(240).nullish(),
   sortOrder: z.number().int().min(0).max(10_000).default(0),
   kdsStation: z.string().trim().max(40).nullish(),
   isActive: z.boolean().default(true),
@@ -43,6 +54,31 @@ export async function saveCategory(db: Db, actor: Actor, raw: z.input<typeof Cat
   }
 }
 
+export async function deleteCategory(db: Db, actor: Actor, categoryId: string) {
+  assertCan(actor, "menu.manage");
+  return db.transaction(async (tx) => {
+    const [existing] = await tx
+      .select()
+      .from(s.categories)
+      .where(and(eq(s.categories.id, categoryId), eq(s.categories.businessId, actor.businessId)));
+    if (!existing) throw notFound("Category");
+
+    const [{ n }] = await tx
+      .select({ n: count() })
+      .from(s.products)
+      .where(and(eq(s.products.businessId, actor.businessId), eq(s.products.categoryId, categoryId)));
+    if (Number(n) > 0) {
+      throw invalid(`Cannot delete "${existing.name}" because ${n} product(s) still belong to it. Move or remove them first.`);
+    }
+
+    await tx.delete(s.categories).where(eq(s.categories.id, categoryId));
+    await audit(tx, actor, { action: "category.deleted", entityType: "category", entityId: categoryId, summary: existing.name });
+  }).then(async () => {
+    const { invalidateCache } = await import("../cache");
+    invalidateCache(`categories:${actor.businessId}`);
+  });
+}
+
 export const VariantInput = z.object({
   id: z.uuid().optional(),
   name: z.string().trim().min(1).max(40),
@@ -53,6 +89,7 @@ export const VariantInput = z.object({
     .transform((v) => v || null)
     .nullish(),
   basePricePaise: money,
+  compareAtPricePaise: money.nullish(),
   isDefault: z.boolean().default(false),
   isActive: z.boolean().default(true),
 });
@@ -61,14 +98,11 @@ export const ProductInput = z.object({
   id: z.uuid().optional(),
   categoryId: z.uuid().nullish(),
   name: z.string().trim().min(2, "Name is required").max(80),
-  description: z.string().trim().max(500).nullish(),
+  shortDescription: z.string().trim().max(200).nullish(),
+  description: z.string().trim().max(1000).nullish(),
   kind: z.enum(["standard", "combo"]).default("standard"),
-  imageUrl: z
-    .string()
-    .trim()
-    .max(500)
-    .refine((v) => !v || /^(https:\/\/|\/uploads\/)/.test(v), "Use an https:// URL or an uploaded image")
-    .nullish(),
+  imageUrl: imageUrlSchema.nullish(),
+  imageUrls: z.array(imageUrlSchema).max(10).default([]),
   ingredientsText: z.string().trim().max(500).nullish(),
   servingText: z.string().trim().max(80).nullish(),
   proteinGrams: z.number().int().min(0).max(500).nullish(),
@@ -78,6 +112,12 @@ export const ProductInput = z.object({
   dietaryLabels: z.array(z.string().trim().min(1).max(30)).max(20).default([]),
   taxCategoryId: z.uuid().nullish(),
   prepMinutes: z.number().int().min(0).max(240).nullish(),
+  isBestseller: z.boolean().default(false),
+  isSignature: z.boolean().default(false),
+  isNewArrival: z.boolean().default(false),
+  seoTitle: z.string().trim().max(120).nullish(),
+  seoDescription: z.string().trim().max(240).nullish(),
+  status: z.enum(["active", "inactive"]).optional(),
   sortOrder: z.number().int().min(0).max(10_000).default(0),
   variants: z.array(VariantInput).min(1, "Add at least one size/variant").max(10),
   modifierGroupIds: z.array(z.uuid()).max(10).default([]),
@@ -106,12 +146,19 @@ export async function saveProduct(db: Db, actor: Actor, raw: ProductInput) {
         const [c] = await tx.select({ id: s.categories.id }).from(s.categories).where(and(eq(s.categories.id, input.categoryId), eq(s.categories.businessId, actor.businessId)));
         if (!c) throw invalid("Unknown category.");
       }
+      if (input.status === "active" && !input.variants.some((v) => v.isActive && v.basePricePaise > 0)) {
+        throw invalid("Set a positive price before publishing this product.", { variants: ["Price required to publish"] });
+      }
+      const normalizedGallery = input.imageUrls.filter((u): u is string => Boolean(u));
+      const primaryImage = input.imageUrl ?? normalizedGallery[0] ?? null;
       const productValues = {
         categoryId: input.categoryId ?? null,
         name: input.name,
+        shortDescription: input.shortDescription ?? null,
         description: input.description ?? null,
         kind: input.kind,
-        imageUrl: input.imageUrl ?? null,
+        imageUrl: primaryImage,
+        imageUrls: normalizedGallery,
         ingredientsText: input.ingredientsText ?? null,
         servingText: input.servingText ?? null,
         proteinGrams: input.proteinGrams ?? null,
@@ -121,6 +168,12 @@ export async function saveProduct(db: Db, actor: Actor, raw: ProductInput) {
         dietaryLabels: input.dietaryLabels,
         taxCategoryId: input.taxCategoryId ?? null,
         prepMinutes: input.prepMinutes ?? null,
+        isBestseller: input.isBestseller,
+        isSignature: input.isSignature,
+        isNewArrival: input.isNewArrival,
+        seoTitle: input.seoTitle ?? null,
+        seoDescription: input.seoDescription ?? null,
+        ...(input.status !== undefined ? { status: input.status } : {}),
         sortOrder: input.sortOrder,
         updatedAt: new Date(),
       };
@@ -145,7 +198,7 @@ export async function saveProduct(db: Db, actor: Actor, raw: ProductInput) {
           keepIds.add(prior.id);
           await tx
             .update(s.productVariants)
-            .set({ name: v.name, sku: v.sku ?? null, basePricePaise: v.basePricePaise, isDefault: v.isDefault, isActive: v.isActive, sortOrder: i, priceIsDemo: prior.basePricePaise === v.basePricePaise ? prior.priceIsDemo : false })
+            .set({ name: v.name, sku: v.sku ?? null, basePricePaise: v.basePricePaise, compareAtPricePaise: v.compareAtPricePaise ?? null, isDefault: v.isDefault, isActive: v.isActive, sortOrder: i, priceIsDemo: prior.basePricePaise === v.basePricePaise ? prior.priceIsDemo : false })
             .where(eq(s.productVariants.id, prior.id));
           if (prior.basePricePaise !== v.basePricePaise) {
             await tx.insert(s.priceHistory).values({
@@ -163,7 +216,7 @@ export async function saveProduct(db: Db, actor: Actor, raw: ProductInput) {
         } else {
           const [row] = await tx
             .insert(s.productVariants)
-            .values({ productId, name: v.name, sku: v.sku ?? null, basePricePaise: v.basePricePaise, isDefault: v.isDefault, isActive: v.isActive, sortOrder: i })
+            .values({ productId, name: v.name, sku: v.sku ?? null, basePricePaise: v.basePricePaise, compareAtPricePaise: v.compareAtPricePaise ?? null, isDefault: v.isDefault, isActive: v.isActive, sortOrder: i })
             .returning({ id: s.productVariants.id });
           keepIds.add(row.id);
           await tx.insert(s.priceHistory).values({
@@ -449,4 +502,77 @@ export async function ensureNotDuplicateName(db: DbOrTx, businessId: string, nam
     .where(and(eq(s.products.businessId, businessId), sql`lower(${s.products.name}) = lower(${name})`, exceptId ? ne(s.products.id, exceptId) : undefined, ne(s.products.status, "archived")))
     .limit(1);
   if (dup) throw conflict(`A product named "${name}" already exists.`);
+}
+
+export async function duplicateProduct(db: Db, actor: Actor, productId: string) {
+  assertCan(actor, "menu.manage");
+  return db.transaction(async (tx) => {
+    const [source] = await tx
+      .select()
+      .from(s.products)
+      .where(and(eq(s.products.id, productId), eq(s.products.businessId, actor.businessId)));
+    if (!source) throw notFound("Product");
+
+    const variants = await tx.select().from(s.productVariants).where(eq(s.productVariants.productId, productId)).orderBy(s.productVariants.sortOrder);
+    const modLinks = await tx.select().from(s.productModifierGroups).where(eq(s.productModifierGroups.productId, productId)).orderBy(s.productModifierGroups.sortOrder);
+
+    const [copy] = await tx
+      .insert(s.products)
+      .values({
+        businessId: actor.businessId,
+        categoryId: source.categoryId,
+        name: `${source.name} (Copy)`.slice(0, 80),
+        shortDescription: source.shortDescription,
+        description: source.description,
+        kind: source.kind,
+        imageUrl: source.imageUrl,
+        imageUrls: source.imageUrls,
+        ingredientsText: source.ingredientsText,
+        servingText: source.servingText,
+        proteinGrams: source.proteinGrams,
+        calories: source.calories,
+        nutritionVerified: source.nutritionVerified,
+        allergens: source.allergens,
+        dietaryLabels: source.dietaryLabels,
+        taxCategoryId: source.taxCategoryId,
+        prepMinutes: source.prepMinutes,
+        isBestseller: false,
+        isSignature: false,
+        isNewArrival: source.isNewArrival,
+        seoTitle: source.seoTitle,
+        seoDescription: source.seoDescription,
+        status: "inactive",
+        isAvailable: false,
+        unavailableReason: "Draft copy",
+        sortOrder: source.sortOrder + 1,
+      })
+      .returning({ id: s.products.id });
+
+    for (const v of variants) {
+      await tx.insert(s.productVariants).values({
+        productId: copy.id,
+        name: v.name,
+        sku: null,
+        basePricePaise: v.basePricePaise,
+        compareAtPricePaise: v.compareAtPricePaise,
+        isDefault: v.isDefault,
+        isActive: v.isActive,
+        sortOrder: v.sortOrder,
+      });
+    }
+
+    if (modLinks.length) {
+      await tx.insert(s.productModifierGroups).values(
+        modLinks.map((m) => ({ productId: copy.id, groupId: m.groupId, sortOrder: m.sortOrder })),
+      );
+    }
+
+    await audit(tx, actor, {
+      action: "product.duplicated",
+      entityType: "product",
+      entityId: copy.id,
+      summary: `Duplicated "${source.name}"`,
+    });
+    return { id: copy.id };
+  });
 }

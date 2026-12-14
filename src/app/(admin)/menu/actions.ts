@@ -7,6 +7,8 @@ import {
   BulkProductInput,
   bulkUpdateProducts,
   CategoryInput,
+  deleteCategory,
+  duplicateProduct,
   ModifierGroupInput,
   ProductInput,
   removeProduct,
@@ -16,7 +18,7 @@ import {
   saveProduct,
   setProductAvailability,
 } from "@/server/services/catalog";
-import { saveUpload } from "@/server/uploads";
+import { uploadMediaAsset } from "@/server/services/media-assets";
 
 export const saveProductAction = action({ schema: ProductInput, permission: "menu.manage", revalidate: ["/menu"] }, async (input, actor) => saveProduct(db, actor, input));
 
@@ -37,12 +39,22 @@ export const restoreProductAction = action({ schema: z.object({ productId: z.uui
 
 export const bulkProductsAction = action({ schema: BulkProductInput, permission: "menu.view", revalidate: ["/menu"] }, async (i, actor) => bulkUpdateProducts(db, actor, i));
 
-export const saveCategoryAction = action({ schema: CategoryInput, permission: "menu.manage" }, async (i, actor) => saveCategory(db, actor, i));
+export const saveCategoryAction = action({ schema: CategoryInput, permission: "menu.manage", revalidate: ["/menu", "/menu/categories", "/onlineorders"] }, async (i, actor) => saveCategory(db, actor, i));
+
+export const deleteCategoryAction = action({ schema: z.object({ categoryId: z.uuid() }), permission: "menu.manage", revalidate: ["/menu", "/menu/categories", "/onlineorders"] }, async (i, actor) => {
+  await deleteCategory(db, actor, i.categoryId);
+  return null;
+});
+
+export const duplicateProductAction = action({ schema: z.object({ productId: z.uuid() }), permission: "menu.manage", revalidate: ["/menu"] }, async (i, actor) => duplicateProduct(db, actor, i.productId));
 
 export const saveModifierGroupAction = action({ schema: ModifierGroupInput, permission: "menu.manage" }, async (i, actor) => saveModifierGroup(db, actor, i));
 
 export async function uploadProductImageAction(form: FormData) {
-  return action({ schema: z.object({ file: z.instanceof(File) }), permission: "menu.manage" }, async ({ file }, actor) => saveUpload(actor, file, "menu"))({
+  return action({ schema: z.object({ file: z.instanceof(File) }), permission: "menu.manage" }, async ({ file }, actor) => {
+    const asset = await uploadMediaAsset(db, actor, file, { category: "product" });
+    return { path: asset.url, public: true, type: asset.mimeType };
+  })({
     file: form.get("file") as File,
   });
 }

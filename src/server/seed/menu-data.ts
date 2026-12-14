@@ -1,12 +1,19 @@
 /**
- * Source: ../menu/Food_Truck_Final_Menu.pdf ("Updated Internal Menu").
- * Prices are NOT in the source document and are intentionally absent.
- * Protein/kcal are preliminary (source note: recalculate after recipes are locked) → nutritionVerified=false.
- * General-menu nutrition is TBD in the source → null.
+ * Approved ASH & FLAMES Menu (10 categories, 41 menu entries + 1 draft Signature Platter).
+ * Only Beverages have confirmed prices (₹10 / ₹20).
+ * All unpriced items are created as draft/unpublished (status="inactive", isAvailable=false)
+ * until confirmed prices are entered by the admin.
  */
 export type SeedItem = {
   name: string;
   serving: string;
+  shortDescription?: string;
+  description?: string;
+  kind?: "standard" | "combo";
+  pricePaise?: number;
+  isSignature?: boolean;
+  isBestseller?: boolean;
+  status?: "active" | "inactive";
   protein: number | null;
   kcal: number | null;
   ingredients: string;
@@ -14,122 +21,178 @@ export type SeedItem = {
   dietary: string[];
 };
 
-export type SeedCategory = { name: string; group: "Healthy" | "General"; station: string; items: SeedItem[] };
+export type SeedCategory = {
+  name: string;
+  group: string;
+  station: string;
+  isFeatured?: boolean;
+  description?: string;
+  items: SeedItem[];
+};
 
-const egg = ["egg"];
 const dairy = ["dairy"];
+const wheat = ["wheat"];
 
 export const MENU: SeedCategory[] = [
   {
-    name: "Eggs",
-    group: "Healthy",
+    name: "Chicken Charcoal Specials",
+    group: "Charcoal Grill",
     station: "grill",
+    isFeatured: true,
+    description: "Juicy charcoal-grilled chicken tikkas and kebabs cooked over live embers.",
     items: [
-      { name: "Steamed Omelette", serving: "2 eggs / ~120g", protein: 13, kcal: 150, ingredients: "Eggs, onion, tomato, capsicum, coriander, green chilli, black pepper, salt", allergens: egg, dietary: ["eggetarian", "high-protein"] },
-      { name: "Omelette Salad", serving: "2 eggs + ~150g salad", protein: 15, kcal: 220, ingredients: "Eggs, cucumber, tomato, onion, cabbage/lettuce, lemon dressing, herbs, salt", allergens: egg, dietary: ["eggetarian"] },
-      { name: "Masala Steamed Omelette", serving: "2 eggs / ~140g", protein: 13, kcal: 175, ingredients: "Eggs, onion, tomato, capsicum, green chilli, coriander, Indian masala, black pepper, salt", allergens: egg, dietary: ["eggetarian"] },
+      { name: "Ash & Flames Malai Tikka", serving: "", isSignature: true, protein: null, kcal: null, ingredients: "", allergens: dairy, dietary: ["non-veg"] },
+      { name: "Classic Charcoal Tikka", serving: "", protein: null, kcal: null, ingredients: "", allergens: [], dietary: ["non-veg"] },
+      { name: "Inferno Peri Peri Tikka", serving: "", protein: null, kcal: null, ingredients: "", allergens: [], dietary: ["non-veg"] },
+      { name: "Lehsuni Flame Kebab", serving: "", protein: null, kcal: null, ingredients: "", allergens: [], dietary: ["non-veg"] },
+      { name: "Royal Charcoal Seekh", serving: "", isSignature: true, protein: null, kcal: null, ingredients: "", allergens: [], dietary: ["non-veg"] },
+      {
+        name: "The Ash & Flames Signature Platter",
+        serving: "",
+        shortDescription: "Charcoal chicken · Royal Charcoal Seekh · Rumali Roti · Mint chutney · Garden salad",
+        description: "Proposed signature platter featuring charcoal chicken, Royal Charcoal Seekh, Rumali Roti, mint chutney, and garden salad.",
+        isSignature: true,
+        status: "inactive",
+        protein: null,
+        kcal: null,
+        ingredients: "",
+        allergens: [],
+        dietary: ["non-veg"],
+      },
     ],
   },
   {
-    name: "Chicken Drumsticks",
-    group: "Healthy",
+    name: "Veg Charcoal Specials",
+    group: "Charcoal Grill",
     station: "grill",
+    isFeatured: true,
+    description: "Smoky vegetarian kebabs and paneer tikkas charred over charcoal.",
     items: [
-      { name: "Peri Peri Drumsticks", serving: "2 pcs / ~220g", protein: 38, kcal: 330, ingredients: "Chicken drumsticks, yogurt/light marinade, peri-peri spice, garlic, ginger, lemon, black pepper, salt, coriander", allergens: dairy, dietary: ["non-veg", "high-protein"] },
-      { name: "Lemon Pepper Drumsticks", serving: "2 pcs / ~220g", protein: 38, kcal: 320, ingredients: "Chicken drumsticks, lemon juice/zest, black pepper, garlic, mixed herbs, salt, coriander", allergens: [], dietary: ["non-veg", "high-protein"] },
-      { name: "Malai Drumsticks", serving: "2 pcs / ~230g", protein: 37, kcal: 370, ingredients: "Chicken drumsticks, yogurt, light cream/malai, ginger-garlic, green chilli, cardamom, garam masala, lemon, salt", allergens: dairy, dietary: ["non-veg", "high-protein"] },
-      { name: "Pepper Herb Drumsticks", serving: "2 pcs / ~220g", protein: 38, kcal: 325, ingredients: "Chicken drumsticks, black pepper, garlic, mixed herbs, lemon, ginger, salt, coriander", allergens: [], dietary: ["non-veg", "high-protein"] },
-      { name: "Spicy Tikka Drumsticks", serving: "2 pcs / ~230g", protein: 38, kcal: 350, ingredients: "Chicken drumsticks, yogurt, ginger-garlic, Kashmiri chilli, cumin, coriander, garam masala, lemon, salt", allergens: dairy, dietary: ["non-veg", "high-protein"] },
+      { name: "Green Ember Kebab", serving: "", protein: null, kcal: null, ingredients: "", allergens: [], dietary: ["vegetarian"] },
+      { name: "Charcoal Paneer Tikka", serving: "", protein: null, kcal: null, ingredients: "", allergens: dairy, dietary: ["vegetarian"] },
+      { name: "Achari Ember Paneer", serving: "", protein: null, kcal: null, ingredients: "", allergens: dairy, dietary: ["vegetarian"] },
     ],
   },
   {
-    name: "Chicken Thighs",
-    group: "Healthy",
+    name: "Signature Wraps",
+    group: "Wraps",
     station: "grill",
+    isFeatured: true,
+    description: "Hand-rolled wraps packed with charcoal-grilled fillings and house sauces.",
     items: [
-      { name: "Peri Peri Chicken Thighs", serving: "1 thigh / ~200g", protein: 36, kcal: 330, ingredients: "Chicken thigh, yogurt/light marinade, peri-peri spice, garlic, ginger, lemon, herbs", allergens: dairy, dietary: ["non-veg", "high-protein"] },
-      { name: "Lemon Pepper Chicken Thighs", serving: "1 thigh / ~200g", protein: 36, kcal: 320, ingredients: "Chicken thigh, lemon, black pepper, garlic, mixed herbs, salt", allergens: [], dietary: ["non-veg", "high-protein"] },
-      { name: "Malai Tikka Chicken Thighs", serving: "1 thigh / ~210g", protein: 35, kcal: 365, ingredients: "Chicken thigh, yogurt, malai/cream, ginger-garlic, cardamom, garam masala, green chilli, lemon, salt", allergens: dairy, dietary: ["non-veg", "high-protein"] },
-      { name: "Pepper Herb Chicken Thighs", serving: "1 thigh / ~200g", protein: 36, kcal: 325, ingredients: "Chicken thigh, black pepper, rosemary/oregano/mixed herbs, garlic, lemon, salt", allergens: [], dietary: ["non-veg", "high-protein"] },
-      { name: "Spicy Tikka Chicken Thighs", serving: "1 thigh / ~210g", protein: 35, kcal: 345, ingredients: "Chicken thigh, yogurt, ginger-garlic, Kashmiri chilli, cumin, coriander, garam masala, lemon, salt", allergens: dairy, dietary: ["non-veg", "high-protein"] },
+      { name: "Inferno Chicken Wrap", serving: "", protein: null, kcal: null, ingredients: "", allergens: wheat, dietary: ["non-veg"] },
+      { name: "Ash & Flames Cheese Tikka Wrap", serving: "", protein: null, kcal: null, ingredients: "", allergens: [...wheat, ...dairy], dietary: ["non-veg"] },
+      { name: "Creamy Flame Chicken Wrap", serving: "", protein: null, kcal: null, ingredients: "", allergens: [...wheat, ...dairy], dietary: ["non-veg"] },
+      { name: "Lehsuni Chicken Wrap", serving: "", protein: null, kcal: null, ingredients: "", allergens: wheat, dietary: ["non-veg"] },
+      { name: "Paneer Cheese Ember Wrap", serving: "", protein: null, kcal: null, ingredients: "", allergens: [...wheat, ...dairy], dietary: ["vegetarian"] },
     ],
   },
   {
-    name: "Protein Bowls",
-    group: "Healthy",
-    station: "assembly",
-    items: [
-      { name: "Chicken Protein Bowl", serving: "~250g", protein: 38, kcal: 330, ingredients: "Steamed chicken, mixed vegetables, sweet corn, lemon, house herbs, black pepper, salt", allergens: [], dietary: ["non-veg", "high-protein"] },
-      { name: "Chicken & Egg Protein Bowl", serving: "~300g", protein: 48, kcal: 410, ingredients: "Steamed chicken, 2 boiled eggs, mixed vegetables, sweet corn, herbs, lemon, black pepper, salt", allergens: egg, dietary: ["non-veg", "high-protein"] },
-      { name: "Paneer Protein Bowl", serving: "~280g", protein: 25, kcal: 390, ingredients: "Paneer, mixed vegetables, sweet corn, coriander, Indian spices, lemon, salt", allergens: dairy, dietary: ["vegetarian", "high-protein"] },
-      { name: "Chicken Rice Protein Bowl", serving: "~350g", protein: 36, kcal: 430, ingredients: "Steamed chicken, cooked rice, mixed vegetables, herbs, lemon, black pepper, salt", allergens: [], dietary: ["non-veg"] },
-      { name: "Chicken Egg Rice Bowl", serving: "~380g", protein: 43, kcal: 500, ingredients: "Steamed chicken, 1 egg, cooked rice, mixed vegetables, herbs, lemon, salt", allergens: egg, dietary: ["non-veg"] },
-    ],
-  },
-  {
-    name: "Salads",
-    group: "Healthy",
-    station: "assembly",
-    items: [
-      { name: "Chicken Salad", serving: "~300g", protein: 34, kcal: 300, ingredients: "Steamed chicken, cucumber, tomato, onion, cabbage/lettuce, sweet corn, lemon-herb dressing", allergens: [], dietary: ["non-veg", "high-protein"] },
-      { name: "Peri Peri Chicken Salad", serving: "~300g", protein: 34, kcal: 315, ingredients: "Steamed chicken, cucumber, tomato, onion, cabbage/lettuce, corn, peri-peri seasoning, lemon dressing", allergens: [], dietary: ["non-veg", "high-protein"] },
-      { name: "Lemon Pepper Chicken Salad", serving: "~300g", protein: 34, kcal: 305, ingredients: "Steamed chicken, cucumber, tomato, onion, cabbage/lettuce, corn, lemon, black pepper, herbs", allergens: [], dietary: ["non-veg", "high-protein"] },
-      { name: "Paneer Salad", serving: "~280g", protein: 22, kcal: 340, ingredients: "Paneer, cucumber, tomato, onion, cabbage/lettuce, corn, lemon-herb dressing", allergens: dairy, dietary: ["vegetarian"] },
-      { name: "Garden Salad", serving: "~220g", protein: 5, kcal: 150, ingredients: "Cucumber, tomato, onion, cabbage/lettuce, carrot, corn, lemon, herbs, salt", allergens: [], dietary: ["vegan"] },
-    ],
-  },
-  {
-    name: "Sides",
-    group: "Healthy",
-    station: "assembly",
-    items: [
-      { name: "Corn Cup", serving: "~150g", protein: 5, kcal: 145, ingredients: "Sweet corn, lemon, black pepper, herbs, salt", allergens: [], dietary: ["vegan"] },
-      { name: "Boiled Egg", serving: "1 egg / ~50g", protein: 6, kcal: 75, ingredients: "Egg, black pepper, salt", allergens: egg, dietary: ["eggetarian"] },
-      { name: "Steamed Vegetables", serving: "~180g", protein: 5, kcal: 100, ingredients: "Broccoli, carrot, cauliflower, beans, cabbage/zucchini, herbs, salt", allergens: [], dietary: ["vegan"] },
-      { name: "Cucumber Lemon Salad", serving: "~150g", protein: 1, kcal: 35, ingredients: "Cucumber, lemon juice, herbs, black pepper, salt", allergens: [], dietary: ["vegan"] },
-    ],
-  },
-  {
-    name: "Drinks",
-    group: "Healthy",
-    station: "drinks",
-    items: [
-      { name: "Lemon Mint Cooler", serving: "~300ml", protein: 0, kcal: 45, ingredients: "Lemon, mint, water, ice, optional controlled sweetener", allergens: [], dietary: ["vegan"] },
-      { name: "Jaljeera", serving: "~300ml", protein: 0, kcal: 35, ingredients: "Water, roasted cumin, mint, lemon, black salt, ginger, spices", allergens: [], dietary: ["vegan"] },
-      { name: "Buttermilk", serving: "~300ml", protein: 4, kcal: 80, ingredients: "Curd, water, roasted cumin, coriander, mint, black salt", allergens: dairy, dietary: ["vegetarian"] },
-      { name: "Unsweetened Iced Tea", serving: "~300ml", protein: 0, kcal: 5, ingredients: "Tea, water, lemon, ice, no added sugar", allergens: [], dietary: ["vegan"] },
-    ],
-  },
-  {
-    name: "Maggi",
-    group: "General",
-    station: "stove",
-    items: [
-      { name: "Cheese Chilli Maggi", serving: "1 serving", protein: null, kcal: null, ingredients: "Maggi noodles, tastemaker, cheese, green chilli, garlic, onion, capsicum, chilli flakes", allergens: ["wheat", "dairy"], dietary: ["vegetarian"] },
-      { name: "Masala Maggi", serving: "1 serving", protein: null, kcal: null, ingredients: "Maggi noodles, tastemaker, onion, tomato, green chilli, coriander, spices", allergens: ["wheat"], dietary: ["vegetarian"] },
-      { name: "All Mix Veggie Maggi", serving: "1 serving", protein: null, kcal: null, ingredients: "Maggi noodles, tastemaker, carrot, peas, capsicum, corn, onion, tomato", allergens: ["wheat"], dietary: ["vegetarian"] },
-      { name: "Garlic Maggi", serving: "1 serving", protein: null, kcal: null, ingredients: "Maggi noodles, tastemaker, fresh garlic, garlic flakes, black pepper, spring onion, chilli flakes", allergens: ["wheat"], dietary: ["vegetarian"] },
-    ],
-  },
-  {
-    name: "Fries",
-    group: "General",
+    name: "Fries & Loaded Fries",
+    group: "Fries",
     station: "fryer",
+    isFeatured: true,
+    description: "Golden crispy fries and loaded ember bowls topped with sauces and grilled chicken.",
     items: [
-      { name: "Salty Fries", serving: "1 serving", protein: null, kcal: null, ingredients: "Potato fries, frying oil, salt", allergens: [], dietary: ["vegan"] },
-      { name: "Cheese Fries", serving: "1 serving", protein: null, kcal: null, ingredients: "Potato fries, frying oil, cheese/cheese sauce, spring onion, seasoning", allergens: dairy, dietary: ["vegetarian"] },
-      { name: "Chicken Cheese Fries", serving: "1 serving", protein: null, kcal: null, ingredients: "Potato fries, frying oil, cooked chicken, cheese/cheese sauce, peri-peri/house seasoning", allergens: dairy, dietary: ["non-veg"] },
-      { name: "Peri Peri Fries", serving: "1 serving", protein: null, kcal: null, ingredients: "Potato fries, frying oil, peri-peri seasoning, salt, herbs", allergens: [], dietary: ["vegan"] },
+      { name: "Classic Crispy Fries", serving: "", protein: null, kcal: null, ingredients: "", allergens: [], dietary: ["vegetarian"] },
+      { name: "Inferno Fries", serving: "", protein: null, kcal: null, ingredients: "", allergens: [], dietary: ["vegetarian"] },
+      { name: "Inferno Cheese Fries", serving: "", protein: null, kcal: null, ingredients: "", allergens: dairy, dietary: ["vegetarian"] },
+      { name: "Cheesy Ember Fries", serving: "", protein: null, kcal: null, ingredients: "", allergens: dairy, dietary: ["vegetarian"] },
+      { name: "Ash & Flames Chicken Loaded Fries", serving: "", isSignature: true, protein: null, kcal: null, ingredients: "", allergens: dairy, dietary: ["non-veg"] },
+      { name: "Smoky BBQ Chicken Fries", serving: "", protein: null, kcal: null, ingredients: "", allergens: [], dietary: ["non-veg"] },
+      { name: "Tandoori Ember Fries", serving: "", protein: null, kcal: null, ingredients: "", allergens: dairy, dietary: ["vegetarian"] },
     ],
   },
   {
-    name: "Rolls",
-    group: "General",
-    station: "grill",
+    name: "Signature Dips & Sauces",
+    group: "Sides",
+    station: "assembly",
+    description: "House-crafted chutneys and signature creamy dips.",
     items: [
-      { name: "Double Egg Roll", serving: "1 roll", protein: null, kcal: null, ingredients: "Roll/paratha, 2 eggs, onion, green chilli, coriander, spices, sauce", allergens: ["wheat", "egg"], dietary: ["eggetarian"] },
-      { name: "Chicken Roll", serving: "1 roll", protein: null, kcal: null, ingredients: "Roll/paratha, cooked chicken, onion, capsicum, spices, house sauce", allergens: ["wheat"], dietary: ["non-veg"] },
-      { name: "Cheese Chicken Roll", serving: "1 roll", protein: null, kcal: null, ingredients: "Roll/paratha, cooked chicken, cheese, onion, capsicum, spices, house sauce", allergens: ["wheat", "dairy"], dietary: ["non-veg"] },
+      { name: "Ash & Flames Signature Mint Chutney", serving: "", protein: null, kcal: null, ingredients: "", allergens: [], dietary: ["vegetarian"] },
+      { name: "Classic Mayo", serving: "", protein: null, kcal: null, ingredients: "", allergens: [], dietary: ["vegetarian"] },
+      { name: "Roasted Garlic Mayo", serving: "", protein: null, kcal: null, ingredients: "", allergens: [], dietary: ["vegetarian"] },
+      { name: "Inferno Peri-Peri Mayo", serving: "", protein: null, kcal: null, ingredients: "", allergens: [], dietary: ["vegetarian"] },
+    ],
+  },
+  {
+    name: "Fresh Salads",
+    group: "Sides",
+    station: "assembly",
+    description: "Crisp garden-fresh accompaniments.",
+    items: [
+      { name: "Fresh Garden Salad", serving: "", protein: null, kcal: null, ingredients: "", allergens: [], dietary: ["vegetarian"] },
+    ],
+  },
+  {
+    name: "Breads",
+    group: "Sides",
+    station: "grill",
+    description: "Freshly prepared breads to pair with your grill.",
+    items: [
+      { name: "Classic Rumali Roti", serving: "", protein: null, kcal: null, ingredients: "", allergens: wheat, dietary: ["vegetarian"] },
+    ],
+  },
+  {
+    name: "Chicken Barbeque",
+    group: "Charcoal Grill",
+    station: "grill",
+    isFeatured: true,
+    description: "Whole and half charcoal barbeque chicken served with Rumali Roti and garlic sauce.",
+    items: [
+      {
+        name: "Ash & Flames Full Chicken Barbeque",
+        serving: "One whole chicken · Includes 2 Rumali Rotis and Garlic Sauce",
+        shortDescription: "One whole chicken · Includes 2 Rumali Rotis & Garlic Sauce",
+        description: "Smoky, juicy and packed with barbeque flavour. Served with fresh Rumali Roti and our signature garlic sauce.",
+        isSignature: true,
+        protein: null,
+        kcal: null,
+        ingredients: "",
+        allergens: wheat,
+        dietary: ["non-veg"],
+      },
+      {
+        name: "Ash & Flames Half Chicken Barbeque",
+        serving: "Half chicken · Includes 1 Rumali Roti and Garlic Sauce",
+        shortDescription: "Half chicken · Includes 1 Rumali Roti & Garlic Sauce",
+        description: "Smoky, juicy and packed with barbeque flavour. Served with fresh Rumali Roti and our signature garlic sauce.",
+        protein: null,
+        kcal: null,
+        ingredients: "",
+        allergens: wheat,
+        dietary: ["non-veg"],
+      },
+    ],
+  },
+  {
+    name: "Beverages",
+    group: "Drinks",
+    station: "drinks",
+    description: "Chilled bottled water and refreshing beverages.",
+    items: [
+      { name: "Water Bottle Small", serving: "", pricePaise: 1000, status: "active", protein: null, kcal: null, ingredients: "", allergens: [], dietary: ["vegetarian"] },
+      { name: "Water Bottle Large", serving: "", pricePaise: 2000, status: "active", protein: null, kcal: null, ingredients: "", allergens: [], dietary: ["vegetarian"] },
+      { name: "Campa Cola", serving: "", pricePaise: 2000, status: "active", protein: null, kcal: null, ingredients: "", allergens: [], dietary: ["vegetarian"] },
+      { name: "Campa Orange", serving: "", pricePaise: 2000, status: "active", protein: null, kcal: null, ingredients: "", allergens: [], dietary: ["vegetarian"] },
+      { name: "Campa Lemon", serving: "", pricePaise: 2000, status: "active", protein: null, kcal: null, ingredients: "", allergens: [], dietary: ["vegetarian"] },
+      { name: "Campa Energy (Bottle)", serving: "", pricePaise: 2000, status: "active", protein: null, kcal: null, ingredients: "", allergens: [], dietary: ["vegetarian"] },
+      { name: "Sprite", serving: "", pricePaise: 2000, status: "active", protein: null, kcal: null, ingredients: "", allergens: [], dietary: ["vegetarian"] },
+      { name: "Thums Up", serving: "", pricePaise: 2000, status: "active", protein: null, kcal: null, ingredients: "", allergens: [], dietary: ["vegetarian"] },
+    ],
+  },
+  {
+    name: "Signature Combos",
+    group: "Combos",
+    station: "assembly",
+    isFeatured: true,
+    description: "Curated Ash & Flames meal boxes.",
+    items: [
+      { name: "Ash & Flames Solo Box", serving: "", kind: "combo", shortDescription: "Chicken wrap · Fries · One drink", description: "Includes Chicken wrap, Fries, and One drink.", protein: null, kcal: null, ingredients: "", allergens: wheat, dietary: ["non-veg"] },
+      { name: "Royal Kebab Box", serving: "", kind: "combo", shortDescription: "Chicken tikka · Rumali Roti · Signature dip", description: "Includes Chicken tikka, Rumali Roti, and Signature dip.", protein: null, kcal: null, ingredients: "", allergens: wheat, dietary: ["non-veg"] },
+      { name: "Inferno Loaded Box", serving: "", kind: "combo", shortDescription: "Loaded chicken fries · One drink", description: "Includes Loaded chicken fries and One drink.", protein: null, kcal: null, ingredients: "", allergens: dairy, dietary: ["non-veg"] },
+      { name: "Green Ember Box", serving: "", kind: "combo", shortDescription: "Paneer wrap · Fries · One drink", description: "Includes Paneer wrap, Fries, and One drink.", protein: null, kcal: null, ingredients: "", allergens: [...wheat, ...dairy], dietary: ["vegetarian"] },
+      { name: "Ash & Flames Duo Box", serving: "", kind: "combo", shortDescription: "Two wraps · Large fries · Two drinks", description: "Includes Two wraps, Large fries, and Two drinks.", protein: null, kcal: null, ingredients: "", allergens: wheat, dietary: ["non-veg"] },
     ],
   },
 ];

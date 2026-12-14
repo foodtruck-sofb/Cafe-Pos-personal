@@ -38,7 +38,7 @@ export async function getWebsiteConfig(db: DbOrTx, businessId: string): Promise<
     .where(eq(s.websiteConfig.businessId, businessId))
     .limit(1);
 
-  const merged = mergeWebsiteConfig(row?.config, settings?.displayName ?? "Green Fork Kitchen");
+  const merged = mergeWebsiteConfig(row?.config, settings?.displayName ?? "ASH & FLAMES");
   if (!merged.brand.logoUrl && settings?.logoUrl) merged.brand.logoUrl = settings.logoUrl;
   if (!merged.contact.phone && settings?.phone) merged.contact.phone = settings.phone;
   if (!merged.contact.email && settings?.email) merged.contact.email = settings.email;

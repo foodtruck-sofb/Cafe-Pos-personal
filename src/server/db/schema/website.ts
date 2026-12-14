@@ -49,3 +49,22 @@ export const customerMealPasses = pgTable("customer_meal_passes", {
   expiresAt: ts("expires_at"),
   createdAt: createdAt(),
 });
+
+/** Central Media Asset Library: persists uploaded images in PostgreSQL for Vercel-safe serving. */
+export const mediaAssets = pgTable("media_assets", {
+  id: id(),
+  businessId: businessRef(),
+  filename: text("filename").notNull(),
+  altText: text("alt_text").notNull().default(""),
+  category: text("category")
+    .$type<"product" | "category" | "banner" | "brand" | "general">()
+    .notNull()
+    .default("general"),
+  mimeType: text("mime_type").notNull(),
+  sizeBytes: integer("size_bytes").notNull(),
+  dataBase64: text("data_base64").notNull(),
+  width: integer("width"),
+  height: integer("height"),
+  createdBy: uuid("created_by").references(() => users.id),
+  createdAt: createdAt(),
+});

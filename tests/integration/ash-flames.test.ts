@@ -1,0 +1,112 @@
+import { eq } from "drizzle-orm";
+import { describe, expect, it } from "vitest";
+import * as s from "@/server/db/schema";
+import { syncAshAndFlamesCatalog } from "@/server/services/ash-flames-sync";
+import { deleteCategory, duplicateProduct, saveCategory, saveProduct } from "@/server/services/catalog";
+import { deleteMediaAsset, listMediaAssets, uploadMediaAsset } from "@/server/services/media-assets";
+import { getPublicWebsiteBundle } from "@/server/services/website";
+import { MENU } from "@/server/seed/menu-data";
+import { freshDb, setupBusiness } from "../helpers/db";
+
+describe("Ash & Flames Platform Upgrade", () => {
+  it("syncs 10 categories, 41 menu entries + 1 draft platter idempotently without overwriting confirmed prices", async () => {
+    const db = await freshDb();
+    const { owner: actor, businessId } = await setupBusiness(db);
+
+    const res1 = await syncAshAndFlamesCatalog(db, actor, { applyBranding: true });
+    expect(res1.categoriesUpserted).toBe(10);
+    expect(res1.brandingApplied).toBe(true);
+
+    const cats = await db.select().from(s.categories).where(eq(s.categories.businessId, businessId));
+    expect(cats.filter((c) => c.isActive)).toHaveLength(10);
+
+    const prods = await db.select().from(s.products).where(eq(s.products.businessId, businessId));
+    const expectedTotal = MENU.reduce((acc, c) => acc + c.items.length, 0);
+    expect(expectedTotal).toBe(42); // 41 menu entries + 1 Signature Platter draft
+
+    const activeProds = prods.filter((p) => p.status === "active");
+    expect(activeProds).toHaveLength(8); // Only the 8 confirmed Beverages are active
+
+    const draftPlatter = prods.find((p) => p.name === "The Ash & Flames Signature Platter");
+    expect(draftPlatter?.status).toBe("inactive");
+    expect(draftPlatter?.isAvailable).toBe(false);
+
+    // Confirm a price on Malai Tikka (24900)
+    const tikka = prods.find((p) => p.name === "Ash & Flames Malai Tikka")!;
+    const [tikkaVar] = await db.select().from(s.productVariants).where(eq(s.productVariants.productId, tikka.id));
+    await saveProduct(db, actor, {
+      id: tikka.id,
+      categoryId: tikka.categoryId,
+      name: tikka.name,
+      status: "active",
+      variants: [{ id: tikkaVar.id, name: tikkaVar.name, basePricePaise: 24900, isDefault: true, isActive: true }],
+    });
+
+    // Re-run sync: must NOT overwrite 24900!
+    const res2 = await syncAshAndFlamesCatalog(db, actor, { applyBranding: false });
+    expect(res2.productsCreated).toBe(0);
+    const [tikkaVarAfter] = await db.select().from(s.productVariants).where(eq(s.productVariants.productId, tikka.id));
+    expect(tikkaVarAfter.basePricePaise).toBe(24900);
+
+    const bundle = await getPublicWebsiteBundle(db);
+    expect(bundle?.config.brand.layoutTemplate).toBe("ash_flames");
+    expect(bundle?.config.brand.siteTitle).toBe("ASH & FLAMES");
+  });
+
+  it("enforces dependency checks on category delete and duplicates products as drafts", async () => {
+    const db = await freshDb();
+    const { owner: actor } = await setupBusiness(db);
+
+    const cat = await saveCategory(db, actor, { name: "Test Grill", isActive: true });
+    const prod = await saveProduct(db, actor, {
+      categoryId: cat.id,
+      name: "Test Kebab",
+      status: "active",
+      variants: [{ name: "Regular", basePricePaise: 19900, isDefault: true, isActive: true }],
+    });
+
+    await expect(deleteCategory(db, actor, cat.id)).rejects.toThrow(/Cannot delete/);
+
+    const copy = await duplicateProduct(db, actor, prod.id);
+    const [copyRow] = await db.select().from(s.products).where(eq(s.products.id, copy.id));
+    expect(copyRow.status).toBe("inactive");
+    expect(copyRow.name).toContain("(Copy)");
+
+    const emptyCat = await saveCategory(db, actor, { name: "Empty Cat", isActive: true });
+    await deleteCategory(db, actor, emptyCat.id);
+  });
+
+  it("uploads media assets to PostgreSQL and blocks deletion when in use", async () => {
+    const db = await freshDb();
+    const { owner: actor, businessId } = await setupBusiness(db);
+
+    const png1x1 = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+      "base64",
+    );
+    const file = new File([png1x1], "tikka.png", { type: "image/png" });
+    const uploaded = await uploadMediaAsset(db, actor, file, { category: "product", altText: "Tikka photo" });
+    expect(uploaded.url).toBe(`/api/media/${uploaded.id}`);
+
+    const listed = await listMediaAssets(db, businessId);
+    expect(listed.some((a) => a.id === uploaded.id)).toBe(true);
+
+    const prod = await saveProduct(db, actor, {
+      name: "Photo Dish",
+      imageUrl: uploaded.url,
+      variants: [{ name: "Regular", basePricePaise: 10000, isDefault: true, isActive: true }],
+    });
+
+    await expect(deleteMediaAsset(db, actor, uploaded.id)).rejects.toThrow(/assigned to product/);
+
+    await saveProduct(db, actor, {
+      id: prod.id,
+      name: "Photo Dish",
+      imageUrl: null,
+      variants: [{ name: "Regular", basePricePaise: 10000, isDefault: true, isActive: true }],
+    });
+    await deleteMediaAsset(db, actor, uploaded.id);
+    const after = await listMediaAssets(db, businessId);
+    expect(after.some((a) => a.id === uploaded.id)).toBe(false);
+  });
+});

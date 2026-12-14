@@ -18,9 +18,11 @@ export const metadata = { title: "Product" };
 const EMPTY: ProductFormData = {
   categoryId: "",
   name: "",
+  shortDescription: "",
   description: "",
   kind: "standard",
   imageUrl: "",
+  imageUrls: [],
   ingredientsText: "",
   servingText: "",
   proteinGrams: "",
@@ -30,10 +32,16 @@ const EMPTY: ProductFormData = {
   dietaryLabels: "",
   taxCategoryId: "",
   prepMinutes: "",
+  isBestseller: false,
+  isSignature: false,
+  isNewArrival: false,
+  seoTitle: "",
+  seoDescription: "",
   sortOrder: "0",
-  variants: [{ name: "Regular", sku: "", price: "", isDefault: true, isActive: true }],
+  variants: [{ name: "Regular", sku: "", price: "", compareAtPrice: "", isDefault: true, isActive: true }],
   modifierGroupIds: [],
   comboComponents: [],
+  status: "active",
 };
 
 export default async function ProductPage({ params }: { params: Promise<{ id: string }> }) {

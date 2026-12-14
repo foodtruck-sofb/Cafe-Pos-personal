@@ -2,25 +2,15 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import {
-  ChevronLeft,
-  ChevronRight,
-  Layers,
-  Plus,
-  Salad,
-  Sparkles,
-  Tag,
-  Trash2,
-  Upload,
-  UtensilsCrossed,
-} from "lucide-react";
+import { Copy, ChevronLeft, ChevronRight, Layers, Plus, Salad, Sparkles, Tag, Trash2, UtensilsCrossed } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, Notice } from "@/components/ui/layout";
 import { Checkbox, Field, FormGrid, Input, Select, Textarea } from "@/components/ui/form";
 import { ConfirmButton, useAction, useToast } from "@/components/ui/client";
+import { AssetPickerField } from "@/components/admin/asset-manager";
 import { parseMoney } from "@/lib/money";
 import { cn } from "@/lib/cn";
-import { removeProductAction, restoreProductAction, saveProductAction, uploadProductImageAction } from "../../actions";
+import { duplicateProductAction, removeProductAction, restoreProductAction, saveProductAction } from "../../actions";
 import type { ProductFormData } from "./product-form-data";
 
 const ALLERGENS = ["egg", "dairy", "wheat", "gluten", "nuts", "peanut", "soy", "sesame", "fish", "shellfish", "mustard", "celery"];
@@ -54,7 +44,6 @@ export function ProductForm({
   const toast = useToast();
   const [activeTab, setActiveTab] = useState<TabStep>("basics");
   const [f, setF] = useState(initial);
-  const [uploading, setUploading] = useState(false);
   const set = <K extends keyof ProductFormData>(k: K, v: ProductFormData[K]) => setF((p) => ({ ...p, [k]: v }));
 
   const { run, pending, fieldErrors } = useAction(saveProductAction, {
@@ -62,6 +51,11 @@ export function ProductForm({
     onSuccess: (d) => {
       if (!initial.id) router.replace(`/menu/products/${d.id}`);
     },
+  });
+
+  const dup = useAction(duplicateProductAction, {
+    success: "Product duplicated as draft.",
+    onSuccess: (d) => router.push(`/menu/products/${d.id}`),
   });
 
   const intOrNull = (v: string) => (v.trim() === "" ? null : Number.parseInt(v, 10));
@@ -72,6 +66,7 @@ export function ProductForm({
       name: v.name,
       sku: v.sku || null,
       basePricePaise: parseMoney(v.price) ?? -1,
+      compareAtPricePaise: v.compareAtPrice.trim() ? (parseMoney(v.compareAtPrice) ?? -1) : null,
       isDefault: v.isDefault,
       isActive: v.isActive,
     }));
@@ -81,7 +76,7 @@ export function ProductForm({
       return toast({ tone: "error", message: "Product name is required." });
     }
 
-    if (variants.some((v) => v.basePricePaise < 0)) {
+    if (variants.some((v) => v.basePricePaise < 0 || (v.compareAtPricePaise !== null && v.compareAtPricePaise < 0))) {
       setActiveTab("pricing");
       return toast({ tone: "error", message: "Enter a valid price for every size (e.g. 150 or 149.50)." });
     }
@@ -90,9 +85,11 @@ export function ProductForm({
       id: f.id,
       categoryId: f.categoryId || null,
       name: f.name,
+      shortDescription: f.shortDescription || null,
       description: f.description || null,
       kind: f.kind,
       imageUrl: f.imageUrl || null,
+      imageUrls: f.imageUrls.filter(Boolean),
       ingredientsText: f.ingredientsText || null,
       servingText: f.servingText || null,
       proteinGrams: intOrNull(f.proteinGrams),
@@ -108,24 +105,17 @@ export function ProductForm({
         .filter(Boolean),
       taxCategoryId: f.taxCategoryId || null,
       prepMinutes: intOrNull(f.prepMinutes),
+      isBestseller: f.isBestseller,
+      isSignature: f.isSignature,
+      isNewArrival: f.isNewArrival,
+      seoTitle: f.seoTitle || null,
+      seoDescription: f.seoDescription || null,
+      status: f.status === "inactive" ? "inactive" : f.status === "active" ? "active" : undefined,
       sortOrder: intOrNull(f.sortOrder) ?? 0,
       variants,
       modifierGroupIds: f.modifierGroupIds,
       comboComponents: f.comboComponents,
     });
-  };
-
-  const upload = async (file: File) => {
-    setUploading(true);
-    try {
-      const fd = new FormData();
-      fd.set("file", file);
-      const res = await uploadProductImageAction(fd);
-      if (res.ok) set("imageUrl", res.data.path);
-      else toast({ tone: "error", message: res.error });
-    } finally {
-      setUploading(false);
-    }
   };
 
   const disabled = !canManage;
@@ -224,16 +214,35 @@ export function ProductForm({
                     </Select>
                   )}
                 </Field>
-                <Field label="Description (Customer Facing)" className="sm:col-span-2">
+                <Field label="Short Description (Card Subtitle)" className="sm:col-span-2">
+                  {(p) => (
+                    <Input
+                      {...p}
+                      value={f.shortDescription}
+                      onChange={(e) => set("shortDescription", e.target.value)}
+                      placeholder="Concise 1-line summary shown on product cards"
+                      maxLength={200}
+                    />
+                  )}
+                </Field>
+                <Field label="Full Description (Customer Facing)" className="sm:col-span-2">
                   {(p) => (
                     <Textarea
                       {...p}
                       value={f.description}
                       onChange={(e) => set("description", e.target.value)}
                       placeholder="Describe flavours, cooking style, and fresh ingredients..."
-                      maxLength={500}
+                      maxLength={1000}
                       rows={3}
                     />
+                  )}
+                </Field>
+                <Field label="Publication Status" hint="Draft products are hidden from customers until priced and published.">
+                  {(p) => (
+                    <Select {...p} value={f.status === "inactive" ? "inactive" : "active"} onChange={(e) => set("status", e.target.value)}>
+                      <option value="active">Published (Active)</option>
+                      <option value="inactive">Draft / Unpublished</option>
+                    </Select>
                   )}
                 </Field>
                 <Field label="Estimated Prep Time (minutes)" hint="Used by kitchen KDS to time orders.">
@@ -287,7 +296,7 @@ export function ProductForm({
               {f.variants.map((v, i) => (
                 <div
                   key={v.id ?? `new-${i}`}
-                  className="grid grid-cols-2 gap-3 rounded-xl border border-line bg-canvas/30 p-3.5 sm:grid-cols-[1.5fr_1.2fr_1fr_auto_auto]"
+                  className="grid grid-cols-2 gap-3 rounded-xl border border-line bg-canvas/30 p-3.5 sm:grid-cols-[1.3fr_1fr_1fr_1fr_auto_auto]"
                 >
                   <Field label="Size / Portion Name">
                     {(p) => (
@@ -317,6 +326,22 @@ export function ProductForm({
                           )
                         }
                         placeholder="e.g. 150"
+                      />
+                    )}
+                  </Field>
+                  <Field label="Compare-at / MRP (₹)" hint="Optional strikethrough">
+                    {(p) => (
+                      <Input
+                        {...p}
+                        inputMode="decimal"
+                        value={v.compareAtPrice}
+                        onChange={(e) =>
+                          set(
+                            "variants",
+                            f.variants.map((x, j) => (j === i ? { ...x, compareAtPrice: e.target.value } : x)),
+                          )
+                        }
+                        placeholder="Optional"
                       />
                     )}
                   </Field>
@@ -362,7 +387,7 @@ export function ProductForm({
               <Button
                 variant="secondary"
                 onClick={() =>
-                  set("variants", [...f.variants, { name: "", sku: "", price: "", isDefault: false, isActive: true }])
+                  set("variants", [...f.variants, { name: "", sku: "", price: "", compareAtPrice: "", isDefault: false, isActive: true }])
                 }
               >
                 <Plus className="size-4" /> Add size / portion
@@ -480,57 +505,68 @@ export function ProductForm({
         {activeTab === "photos" && (
           <Card className="animate-in fade-in duration-150">
             <CardHeader
-              title="4. Photos &amp; Customer Display"
-              description="High quality imagery and serving information shown on Kiosk screens and QR phone menus."
+              title="4. Photos, Badges &amp; SEO"
+              description="Manage primary & gallery images, merchandising badges, and search metadata."
             />
             <CardBody>
               <FormGrid>
-                <Field
-                  label="Product Photo"
-                  hint="Recommended 600x600 WebP/JPG or paste image URL."
-                  className="sm:col-span-2"
-                >
-                  {(p) => (
-                    <div className="flex flex-wrap items-center gap-4">
-                      {f.imageUrl ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={f.imageUrl}
-                          alt="Dish preview"
-                          className="size-24 rounded-xl border border-line object-cover shadow-xs"
+                <div className="sm:col-span-2">
+                  <AssetPickerField
+                    label="Primary Product Photo"
+                    category="product"
+                    value={f.imageUrl}
+                    onChange={(url) => set("imageUrl", url)}
+                  />
+                </div>
+                <div className="sm:col-span-2 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-medium text-ink">Additional Gallery Images ({f.imageUrls.length})</span>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => set("imageUrls", [...f.imageUrls, ""])}
+                    >
+                      <Plus className="size-3.5" /> Add Gallery Image
+                    </Button>
+                  </div>
+                  {f.imageUrls.map((url, idx) => (
+                    <div key={idx} className="flex items-end gap-2">
+                      <div className="flex-1">
+                        <AssetPickerField
+                          label={`Gallery Image ${idx + 1}`}
+                          category="product"
+                          value={url}
+                          onChange={(next) =>
+                            set(
+                              "imageUrls",
+                              f.imageUrls.map((u, j) => (j === idx ? next : u)),
+                            )
+                          }
                         />
-                      ) : (
-                        <div className="grid size-24 place-items-center rounded-xl border border-dashed border-line bg-canvas text-muted">
-                          <UtensilsCrossed className="size-8 opacity-40" />
-                        </div>
-                      )}
-                      <div className="flex-1 min-w-64 space-y-2">
-                        <Input
-                          {...p}
-                          value={f.imageUrl}
-                          onChange={(e) => set("imageUrl", e.target.value)}
-                          placeholder="https://… or upload file"
-                        />
-                        <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-line bg-white px-3 text-xs font-semibold hover:bg-canvas shadow-2xs">
-                          <Upload className="size-3.5" /> {uploading ? "Uploading…" : "Upload Photo"}
-                          <input
-                            type="file"
-                            accept="image/png,image/jpeg,image/webp"
-                            className="sr-only"
-                            onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])}
-                          />
-                        </label>
                       </div>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        onClick={() => set("imageUrls", f.imageUrls.filter((_, j) => j !== idx))}
+                      >
+                        <Trash2 className="size-4 text-red-600" />
+                      </Button>
                     </div>
-                  )}
-                </Field>
+                  ))}
+                </div>
+                <div className="sm:col-span-2 flex flex-wrap gap-5 rounded-xl border border-line bg-canvas/30 p-3.5">
+                  <Checkbox label="Bestseller" checked={f.isBestseller} onChange={(e) => set("isBestseller", e.target.checked)} />
+                  <Checkbox label="Signature Dish" checked={f.isSignature} onChange={(e) => set("isSignature", e.target.checked)} />
+                  <Checkbox label="New Arrival" checked={f.isNewArrival} onChange={(e) => set("isNewArrival", e.target.checked)} />
+                </div>
                 <Field label="Serving Size">
                   {(p) => (
                     <Input
                       {...p}
                       value={f.servingText}
                       onChange={(e) => set("servingText", e.target.value)}
-                      placeholder="e.g. 2 pcs / ~220g"
+                      placeholder="e.g. One whole chicken · Includes 2 Rumali Rotis & Garlic Sauce"
                     />
                   )}
                 </Field>
@@ -540,9 +576,15 @@ export function ProductForm({
                       {...p}
                       value={f.ingredientsText}
                       onChange={(e) => set("ingredientsText", e.target.value)}
-                      placeholder="e.g. Corn tortillas, braised pork shoulder, salsa verde"
+                      placeholder="e.g. Charcoal chicken, mint chutney, rumali roti"
                     />
                   )}
+                </Field>
+                <Field label="SEO Title">
+                  {(p) => <Input {...p} value={f.seoTitle} onChange={(e) => set("seoTitle", e.target.value)} placeholder="Optional search title" />}
+                </Field>
+                <Field label="SEO Description">
+                  {(p) => <Input {...p} value={f.seoDescription} onChange={(e) => set("seoDescription", e.target.value)} placeholder="Optional search description" />}
                 </Field>
               </FormGrid>
             </CardBody>
@@ -644,6 +686,17 @@ export function ProductForm({
               Next: {TABS[currentTabIndex + 1].label} <ChevronRight className="size-4" />
             </Button>
           )}
+
+          {initial.id ? (
+            <Button
+              type="button"
+              variant="secondary"
+              loading={dup.pending}
+              onClick={() => dup.run({ productId: initial.id! })}
+            >
+              <Copy className="size-4" /> Duplicate
+            </Button>
+          ) : null}
 
           {initial.id && initial.status !== "archived" ? (
             <ConfirmButton

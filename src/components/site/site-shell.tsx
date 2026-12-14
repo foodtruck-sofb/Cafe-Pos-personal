@@ -844,13 +844,18 @@ export function SiteShell({
       >
         <div className="mx-auto grid max-w-6xl gap-8 px-4 py-12 sm:px-6 md:grid-cols-4">
           <div className="md:col-span-2 space-y-3">
-            <div className="flex items-center gap-2">
-              <span
-                className="grid size-8 place-items-center rounded-lg text-white"
-                style={{ backgroundColor: config.brand.primaryColor }}
-              >
-                <Flame className="size-4" />
-              </span>
+            <div className="flex items-center gap-2.5">
+              {config.brand.logoUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={config.brand.logoUrl} alt={config.brand.siteTitle} className="h-9 w-auto rounded-lg object-contain" />
+              ) : (
+                <span
+                  className="grid size-8 place-items-center rounded-lg text-white"
+                  style={{ backgroundColor: config.brand.primaryColor }}
+                >
+                  <Flame className="size-4" />
+                </span>
+              )}
               <p className="font-display text-lg font-extrabold text-white">{config.brand.siteTitle}</p>
             </div>
             <p className="max-w-md text-sm text-stone-400">{config.brand.footerTagline || config.brand.tagline}</p>
@@ -873,6 +878,26 @@ export function SiteShell({
                   className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-white/20"
                 >
                   <Camera className="size-3.5" /> {config.contact.instagramHandle || "Instagram"}
+                </a>
+              ) : null}
+              {config.contact.facebookUrl ? (
+                <a
+                  href={config.contact.facebookUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-white/20"
+                >
+                  Facebook
+                </a>
+              ) : null}
+              {config.contact.youtubeUrl ? (
+                <a
+                  href={config.contact.youtubeUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-white/20"
+                >
+                  YouTube
                 </a>
               ) : null}
               {config.contact.googleMapsUrl ? (
@@ -908,6 +933,14 @@ export function SiteShell({
                 <li className="flex items-center gap-1.5">
                   <Phone className="size-3.5 shrink-0 text-stone-400" /> {config.contact.phone}
                 </li>
+              ) : null}
+              {config.contact.operatingHours ? (
+                <li className="text-xs text-stone-400">
+                  Hours: <span className="text-stone-200">{config.contact.operatingHours}</span>
+                </li>
+              ) : null}
+              {config.contact.email ? (
+                <li className="text-xs text-stone-300">{config.contact.email}</li>
               ) : null}
               {config.contact.address ? (
                 <li className="flex items-start gap-1.5">

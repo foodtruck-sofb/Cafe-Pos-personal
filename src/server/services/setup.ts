@@ -175,7 +175,15 @@ export async function importSeedMenu(tx: DbOrTx, businessId: string) {
     if (existing.length) continue;
     const [category] = await tx
       .insert(s.categories)
-      .values({ businessId, name: cat.name, menuGroup: cat.group, kdsStation: cat.station, sortOrder: sort++ })
+      .values({
+        businessId,
+        name: cat.name,
+        menuGroup: cat.group,
+        description: cat.description ?? null,
+        isFeatured: cat.isFeatured ?? false,
+        kdsStation: cat.station,
+        sortOrder: sort++,
+      })
       .returning();
     let i = 0;
     for (const item of cat.items) {
@@ -185,20 +193,29 @@ export async function importSeedMenu(tx: DbOrTx, businessId: string) {
           businessId,
           categoryId: category.id,
           name: item.name,
-          servingText: item.serving,
-          ingredientsText: item.ingredients,
+          shortDescription: item.shortDescription ?? null,
+          description: item.description ?? null,
+          kind: item.kind ?? "standard",
+          servingText: item.serving || null,
+          ingredientsText: item.ingredients || null,
           proteinGrams: item.protein,
           calories: item.kcal,
           nutritionVerified: false,
           allergens: item.allergens,
           dietaryLabels: item.dietary,
+          isSignature: item.isSignature ?? false,
+          isBestseller: item.isBestseller ?? false,
           sortOrder: i++,
-          // No price in the source menu: keep unavailable until the owner sets one.
           isAvailable: false,
           unavailableReason: "Price not set",
         })
         .returning();
-      await tx.insert(s.productVariants).values({ productId: product.id, name: "Regular", basePricePaise: 0, isDefault: true });
+      await tx.insert(s.productVariants).values({
+        productId: product.id,
+        name: "Regular",
+        basePricePaise: 0,
+        isDefault: true,
+      });
     }
   }
   for (const ing of SEED_INGREDIENTS) {

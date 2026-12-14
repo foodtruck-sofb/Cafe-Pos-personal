@@ -14,6 +14,8 @@ import {
   saveMealPassPlan,
   saveWebsiteConfig,
 } from "@/server/services/website";
+import { deleteMediaAsset, updateMediaAssetMeta } from "@/server/services/media-assets";
+import { syncAshAndFlamesCatalog } from "@/server/services/ash-flames-sync";
 
 export const saveWebsiteGatewayAction = action(
   {
@@ -81,4 +83,38 @@ export const redeemMealPassPunchAction = action(
     revalidate: ["/website-studio", "/onlineorders/rewards"],
   },
   async (input, actor) => redeemMealPassPunch(db, actor, input.id),
+);
+
+export const deleteMediaAssetAction = action(
+  {
+    schema: z.object({ id: z.uuid() }),
+    permission: "website.manage",
+    revalidate: ["/website-studio", "/menu"],
+  },
+  async (input, actor) => {
+    await deleteMediaAsset(db, actor, input.id);
+    return null;
+  },
+);
+
+export const updateMediaAssetMetaAction = action(
+  {
+    schema: z.object({
+      id: z.uuid(),
+      altText: z.string().trim().max(200).optional(),
+      category: z.enum(["product", "category", "banner", "brand", "general"]).optional(),
+    }),
+    permission: "website.manage",
+    revalidate: ["/website-studio", "/menu"],
+  },
+  async (input, actor) => updateMediaAssetMeta(db, actor, input.id, { altText: input.altText, category: input.category }),
+);
+
+export const syncAshAndFlamesAction = action(
+  {
+    schema: z.object({ applyBranding: z.boolean().default(true) }),
+    permission: "website.manage",
+    revalidate: ["/website-studio", "/menu", "/menu/categories", "/onlineorders", "/onlineorders/order"],
+  },
+  async (input, actor) => syncAshAndFlamesCatalog(db, actor, { applyBranding: input.applyBranding }),
 );

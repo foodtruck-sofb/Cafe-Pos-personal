@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { db } from "@/server/db/client";
 import { getPublicWebsiteBundle } from "@/server/services/website";
+import { AshFlamesStorefront } from "@/components/site/ash-flames-storefront";
 import { HomeStorefront } from "@/components/site/home-storefront";
 import { TasteHouseStorefront } from "@/components/site/tastehouse-storefront";
 import { EmberGrillStorefront } from "@/components/site/ember-grill-storefront";
@@ -27,7 +28,18 @@ export default async function OnlineOrdersHome() {
 
   return (
     <>
-      {bundle.config.brand.layoutTemplate === "burgry_gold" ? (
+      {bundle.config.brand.layoutTemplate === "ash_flames" ? (
+        <AshFlamesStorefront
+          config={bundle.config}
+          menu={bundle.menu}
+          currency={bundle.settings.currency}
+          locale={bundle.settings.locale}
+          locations={bundle.locations}
+          events={bundle.events}
+          coupons={bundle.coupons}
+          recentFeedback={bundle.recentFeedback}
+        />
+      ) : bundle.config.brand.layoutTemplate === "burgry_gold" ? (
         <BurgryGoldStorefront
           config={bundle.config}
           menu={bundle.menu}
@@ -64,11 +76,12 @@ export default async function OnlineOrdersHome() {
           coupons={bundle.coupons}
         />
       )}
-      {bundle.config.homeSections
-        .filter((sec) => sec.type !== "hero" && sec.type !== "menu_highlights" && sec.type !== "combos_offers")
-        .map((sec) => (
-          <WebsiteSectionRenderer key={sec.id} section={sec} ctx={ctx} />
-        ))}
+      {bundle.config.brand.layoutTemplate !== "ash_flames" &&
+        bundle.config.homeSections
+          .filter((sec) => sec.type !== "hero" && sec.type !== "menu_highlights" && sec.type !== "combos_offers")
+          .map((sec) => (
+            <WebsiteSectionRenderer key={sec.id} section={sec} ctx={ctx} />
+          ))}
     </>
   );
 }

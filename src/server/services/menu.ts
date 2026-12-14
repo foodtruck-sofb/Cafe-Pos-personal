@@ -14,6 +14,7 @@ export type MenuVariant = {
   sku: string | null;
   pricePaise: number;
   basePricePaise: number;
+  compareAtPricePaise?: number | null;
   priceSource: "base" | "override" | "rule";
   priceLabel: string;
   available: boolean;
@@ -24,8 +25,10 @@ export type MenuProduct = {
   categoryId: string | null;
   name: string;
   displayName: string;
+  shortDescription?: string | null;
   description: string | null;
   imageUrl: string | null;
+  imageUrls?: string[];
   kind: "standard" | "combo";
   allergens: string[];
   dietaryLabels: string[];
@@ -34,6 +37,9 @@ export type MenuProduct = {
   proteinGrams: number | null;
   nutritionVerified: boolean;
   prepMinutes: number | null;
+  isBestseller?: boolean;
+  isSignature?: boolean;
+  isNewArrival?: boolean;
   kdsStation: string | null;
   taxRates: { id: string; name: string; rateBps: number }[];
   taxCategoryId: string | null;
@@ -44,7 +50,16 @@ export type MenuProduct = {
 };
 export type ChannelMenu = {
   channel: { id: string; code: string; name: string; kind: string; packagingChargePaise: number };
-  categories: { id: string; name: string; menuGroup: string | null; products: MenuProduct[] }[];
+  categories: {
+    id: string;
+    name: string;
+    menuGroup: string | null;
+    description?: string | null;
+    imageUrl?: string | null;
+    icon?: string | null;
+    isFeatured?: boolean;
+    products: MenuProduct[];
+  }[];
   pricesIncludeTax: boolean;
   roundToRupee: boolean;
   currency: string;
@@ -168,6 +183,7 @@ export async function loadChannelMenu(
           sku: v.sku,
           pricePaise: r.pricePaise,
           basePricePaise: v.basePricePaise,
+          compareAtPricePaise: v.compareAtPricePaise,
           priceSource: r.source,
           priceLabel: r.label,
           available: r.available,
@@ -181,8 +197,10 @@ export async function loadChannelMenu(
         categoryId: p.categoryId,
         name: p.name,
         displayName: overrideName ?? p.name,
+        shortDescription: p.shortDescription,
         description: p.description,
         imageUrl: p.imageUrl,
+        imageUrls: p.imageUrls,
         kind: p.kind,
         allergens: p.allergens,
         dietaryLabels: p.dietaryLabels,
@@ -191,6 +209,9 @@ export async function loadChannelMenu(
         proteinGrams: p.proteinGrams,
         nutritionVerified: p.nutritionVerified,
         prepMinutes: p.prepMinutes,
+        isBestseller: p.isBestseller,
+        isSignature: p.isSignature,
+        isNewArrival: p.isNewArrival,
         kdsStation: p.categoryId ? (catById.get(p.categoryId)?.kdsStation ?? null) : null,
         taxRates: taxCategoryId ? (taxMap.get(taxCategoryId) ?? []) : [],
         taxCategoryId,
@@ -205,10 +226,30 @@ export async function loadChannelMenu(
     .filter((p) => opts.includeUnavailable || p.available);
 
   const categories = cats
-    .map((c) => ({ id: c.id, name: c.name, menuGroup: c.menuGroup, products: products.filter((p) => p.categoryId === c.id) }))
+    .map((c) => ({
+      id: c.id,
+      name: c.name,
+      menuGroup: c.menuGroup,
+      description: c.description,
+      imageUrl: c.imageUrl,
+      icon: c.icon,
+      isFeatured: c.isFeatured,
+      products: products.filter((p) => p.categoryId === c.id),
+    }))
     .filter((c) => c.products.length > 0);
   const uncategorized = products.filter((p) => !p.categoryId);
-  if (uncategorized.length) categories.push({ id: "uncategorized", name: "Other", menuGroup: null, products: uncategorized });
+  if (uncategorized.length) {
+    categories.push({
+      id: "uncategorized",
+      name: "Other",
+      menuGroup: null,
+      description: null,
+      imageUrl: null,
+      icon: null,
+      isFeatured: false,
+      products: uncategorized,
+    });
+  }
 
   const fingerprint = JSON.stringify([
     settings.pricesIncludeTax,
