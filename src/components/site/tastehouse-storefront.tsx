@@ -124,8 +124,19 @@ export function TasteHouseStorefront({
                 </p>
               ) : null}
               <Link href={activeSlide.bannerHref || activeSlide.ctaHref || "/onlineorders/order"} className="block group">
-                <h1 className="font-display text-3xl font-extrabold leading-[1.1] tracking-tight text-stone-900 sm:text-5xl">
-                  {activeSlide.title}
+                <h1 className="font-display text-3xl font-extrabold leading-[1.08] tracking-tight text-stone-900 sm:text-5xl">
+                  {(() => {
+                    const words = activeSlide.title.trim().split(/\s+/);
+                    if (words.length <= 2) return activeSlide.title;
+                    const head = words.slice(0, -2).join(" ");
+                    const tail = words.slice(-2).join(" ");
+                    return (
+                      <>
+                        <span>{head} </span>
+                        <span className="block sm:inline" style={{ color: primary }}>{tail}</span>
+                      </>
+                    );
+                  })()}
                 </h1>
               </Link>
               {activeSlide.subtitle ? (

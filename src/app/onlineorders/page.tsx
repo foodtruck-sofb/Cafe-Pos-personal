@@ -78,7 +78,14 @@ export default async function OnlineOrdersHome() {
       )}
       {bundle.config.brand.layoutTemplate !== "ash_flames" &&
         bundle.config.homeSections
-          .filter((sec) => sec.type !== "hero" && sec.type !== "menu_highlights" && sec.type !== "combos_offers")
+          .filter(
+            (sec) =>
+              sec.type !== "hero" &&
+              sec.type !== "featured_categories" &&
+              sec.type !== "signature_dishes" &&
+              sec.type !== "menu_highlights" &&
+              sec.type !== "combos_offers",
+          )
           .map((sec) => (
             <WebsiteSectionRenderer key={sec.id} section={sec} ctx={ctx} />
           ))}

@@ -494,16 +494,20 @@ function SiteShellInner({
               <button
                 type="button"
                 onClick={() => cart?.openDrawer()}
-                className="relative flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-extrabold text-white shadow-xs transition hover:brightness-110"
-                style={{ backgroundColor: effectivePrimary }}
+                className="relative flex flex-col items-center gap-0.5 text-[10px] font-semibold text-stone-700 hover:text-stone-950"
               >
-                <ShoppingBag className="size-3.5" />
+                <span className="relative">
+                  <ShoppingBag className="size-4" />
+                  {cart && cart.count > 0 ? (
+                    <span
+                      className="absolute -top-1.5 -right-2 grid min-w-4 h-4 place-items-center rounded-full px-1 text-[9px] font-extrabold text-white"
+                      style={{ backgroundColor: effectivePrimary }}
+                    >
+                      {cart.count}
+                    </span>
+                  ) : null}
+                </span>
                 <span>Cart</span>
-                {cart && cart.count > 0 ? (
-                  <span className="grid min-w-4 h-4 place-items-center rounded-full bg-black/25 px-1 text-[10px] font-extrabold">
-                    {cart.count}
-                  </span>
-                ) : null}
               </button>
               <Link href="/onlineorders/rewards" className="hidden sm:flex flex-col items-center gap-0.5 text-[10px] font-semibold text-stone-600 hover:text-stone-900">
                 <UserRound className="size-4" />
@@ -635,17 +639,22 @@ function SiteShellInner({
           })}
         </nav>
 
-        {/* TasteHouse Clean Light Footer */}
+        {/* TasteHouse Clean Light 5-Column Footer */}
         <footer className="border-t border-stone-200 bg-white text-stone-600">
-          <div className="mx-auto grid max-w-[1400px] gap-8 px-4 py-12 sm:px-6 md:grid-cols-4">
+          <div className="mx-auto grid max-w-[1400px] gap-8 px-4 py-12 sm:px-6 md:grid-cols-5">
             <div className="md:col-span-2 space-y-3">
               <div className="flex items-center gap-2">
-                <span className="grid size-8 place-items-center rounded-full text-white" style={{ backgroundColor: effectivePrimary }}>
-                  <UtensilsCrossed className="size-4" />
-                </span>
+                {config.brand.logoUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={config.brand.logoUrl} alt={config.brand.siteTitle} className="size-8 rounded-full object-cover" />
+                ) : (
+                  <span className="grid size-8 place-items-center rounded-full text-white" style={{ backgroundColor: effectivePrimary }}>
+                    <UtensilsCrossed className="size-4" />
+                  </span>
+                )}
                 <p className="font-display text-lg font-extrabold text-stone-900">{config.brand.siteTitle}</p>
               </div>
-              <p className="max-w-md text-xs leading-relaxed text-stone-500">
+              <p className="max-w-sm text-xs leading-relaxed text-stone-500">
                 {config.brand.footerTagline || config.brand.tagline}
               </p>
               <div className="flex flex-wrap gap-2 pt-1">
@@ -663,13 +672,24 @@ function SiteShellInner({
             </div>
 
             <div className="space-y-2">
-              <p className="text-xs font-bold uppercase tracking-wider text-stone-900">Quick Links</p>
+              <p className="text-xs font-bold uppercase tracking-wider text-stone-900">Explore</p>
               <ul className="space-y-1.5 text-xs">
                 {navLinks.map((item) => (
                   <li key={item.id}>
                     <Link href={item.href} className="hover:text-stone-900">{item.label}</Link>
                   </li>
                 ))}
+              </ul>
+            </div>
+
+            <div className="space-y-2">
+              <p className="text-xs font-bold uppercase tracking-wider text-stone-900">Support &amp; Legal</p>
+              <ul className="space-y-1.5 text-xs">
+                <li><Link href="/onlineorders/order" className="hover:text-stone-900">Order Menu</Link></li>
+                <li><Link href="/onlineorders/offers" className="hover:text-stone-900">Offers &amp; Combos</Link></li>
+                <li><Link href="/onlineorders/rewards" className="hover:text-stone-900">Loyalty Rewards</Link></li>
+                <li><Link href="/onlineorders/p/terms" className="hover:text-stone-900">Terms &amp; Conditions</Link></li>
+                <li><Link href="/onlineorders/p/privacy" className="hover:text-stone-900">Privacy Policy</Link></li>
               </ul>
             </div>
 
