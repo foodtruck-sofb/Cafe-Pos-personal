@@ -13,14 +13,14 @@ export async function generateMetadata(): Promise<Metadata> {
   try {
     const bundle = await getPublicWebsiteBundle(db);
     if (!bundle) return { title: "ASH & FLAMES" };
-    const { brand } = bundle.config;
+    const { brand, checkout } = bundle.config;
     const icon = brand.faviconUrl || "/brand/profile.png";
     return {
       title: {
-        default: `${brand.siteTitle} — ${brand.tagline}`,
+        default: checkout.seoPageTitle || `${brand.siteTitle} — ${brand.tagline}`,
         template: `%s · ${brand.siteTitle}`,
       },
-      description: brand.footerTagline || brand.tagline,
+      description: checkout.seoMetaDescription || brand.footerTagline || brand.tagline,
       icons: { icon, apple: icon },
     };
   } catch {

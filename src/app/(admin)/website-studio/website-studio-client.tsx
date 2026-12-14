@@ -2161,7 +2161,87 @@ export function WebsiteStudioClient({
                       className="mt-1 h-9 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
                     />
                   </label>
+                  <label className="block text-xs font-bold text-ink">
+                    COD Fee (₹)
+                    <input
+                      type="number"
+                      min={0}
+                      value={Math.round(config.checkout.codFeePaise / 100)}
+                      onChange={(e) =>
+                        setConfig({
+                          ...config,
+                          checkout: { ...config.checkout, codFeePaise: Math.max(0, Number(e.target.value) || 0) * 100 },
+                        })
+                      }
+                      className="mt-1 h-9 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
+                    />
+                  </label>
+                  <label className="block text-xs font-bold text-ink">
+                    COD Max Limit (₹, 0 = No limit)
+                    <input
+                      type="number"
+                      min={0}
+                      value={Math.round(config.checkout.codMaxLimitPaise / 100)}
+                      onChange={(e) =>
+                        setConfig({
+                          ...config,
+                          checkout: { ...config.checkout, codMaxLimitPaise: Math.max(0, Number(e.target.value) || 0) * 100 },
+                        })
+                      }
+                      className="mt-1 h-9 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
+                    />
+                  </label>
+                  <label className="block text-xs font-bold text-ink">
+                    GST on Delivery Fee
+                    <select
+                      value={config.checkout.deliveryGstRateBps}
+                      onChange={(e) =>
+                        setConfig({
+                          ...config,
+                          checkout: { ...config.checkout, deliveryGstRateBps: Number(e.target.value) || 0 },
+                        })
+                      }
+                      className="mt-1 h-9 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
+                    >
+                      <option value={0}>0%</option>
+                      <option value={500}>5%</option>
+                      <option value={1200}>12%</option>
+                      <option value={1800}>18%</option>
+                    </select>
+                  </label>
+                  <label className="block text-xs font-bold text-ink">
+                    Leave at Door &amp; Out-of-Stock Options
+                    <div className="mt-1.5 flex flex-wrap gap-3">
+                      <label className="flex items-center gap-1.5 text-xs font-semibold">
+                        <input
+                          type="checkbox"
+                          checked={config.checkout.leaveAtDoorEnabled}
+                          onChange={(e) => setConfig({ ...config, checkout: { ...config.checkout, leaveAtDoorEnabled: e.target.checked } })}
+                          className="size-4 accent-brand-700"
+                        />
+                        Leave at door
+                      </label>
+                      <label className="flex items-center gap-1.5 text-xs font-semibold">
+                        <input
+                          type="checkbox"
+                          checked={config.checkout.substitutionPreferenceEnabled}
+                          onChange={(e) => setConfig({ ...config, checkout: { ...config.checkout, substitutionPreferenceEnabled: e.target.checked } })}
+                          className="size-4 accent-brand-700"
+                        />
+                        Item swap pref
+                      </label>
+                    </div>
+                  </label>
                 </div>
+                <label className="block text-xs font-bold text-ink">
+                  Serviceable Areas (comma-separated)
+                  <input
+                    value={config.checkout.serviceableAreas}
+                    onChange={(e) => setConfig({ ...config, checkout: { ...config.checkout, serviceableAreas: e.target.value } })}
+                    placeholder="e.g. Banjara Hills, Jubilee Hills, Madhapur"
+                    className="mt-1 h-9 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
+                  />
+                </label>
                 <label className="block text-xs font-bold text-ink">
                   Serviceable Pin Codes (comma-separated, leave blank for all)
                   <input
@@ -2173,9 +2253,12 @@ export function WebsiteStudioClient({
                 </label>
               </div>
 
+              {/* Delivery Areas & Pincode Fees */}
               <div className="space-y-3 border-t border-line pt-3">
-                <div className="flex items-center justify-between">
-                  <p className="text-xs font-bold uppercase tracking-wider text-muted">Cart Drawer Milestones ({config.checkout.milestones.length})</p>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs font-bold uppercase tracking-wider text-muted">
+                    Delivery Areas &amp; Pincode Fees ({config.checkout.deliveryAreas.length})
+                  </p>
                   <Button
                     size="sm"
                     variant="secondary"
@@ -2184,82 +2267,412 @@ export function WebsiteStudioClient({
                         ...config,
                         checkout: {
                           ...config.checkout,
-                          milestones: [
-                            ...config.checkout.milestones,
-                            { id: `ms-${Date.now()}`, title: "New Milestone", thresholdPaise: 59900, rewardText: "Unlock reward" },
+                          deliveryAreas: [
+                            ...config.checkout.deliveryAreas,
+                            { id: `area-${Date.now()}`, areaName: "New Area", pincodes: "", deliveryFeePaise: 0, freeAbovePaise: null, enabled: true },
                           ],
                         },
                       })
                     }
                   >
-                    <Plus className="mr-1 size-3.5" /> Add Milestone
+                    <Plus className="mr-1 size-3.5" /> Add Area
                   </Button>
                 </div>
-                {config.checkout.milestones.map((ms) => (
-                  <div key={ms.id} className="grid gap-2 rounded-xl border border-line bg-canvas/40 p-3 sm:grid-cols-[1fr_100px_1fr_auto]">
-                    <input
-                      value={ms.title}
-                      onChange={(e) =>
-                        setConfig({
-                          ...config,
-                          checkout: {
-                            ...config.checkout,
-                            milestones: config.checkout.milestones.map((x) => (x.id === ms.id ? { ...x, title: e.target.value } : x)),
-                          },
-                        })
-                      }
-                      placeholder="Milestone title"
-                      className="h-9 rounded-lg border border-line bg-white px-2.5 text-xs font-semibold"
-                    />
-                    <input
-                      type="number"
-                      min={0}
-                      value={Math.round(ms.thresholdPaise / 100)}
-                      onChange={(e) =>
-                        setConfig({
-                          ...config,
-                          checkout: {
-                            ...config.checkout,
-                            milestones: config.checkout.milestones.map((x) =>
-                              x.id === ms.id ? { ...x, thresholdPaise: Math.max(0, Number(e.target.value) || 0) * 100 } : x,
-                            ),
-                          },
-                        })
-                      }
-                      placeholder="₹"
-                      className="h-9 rounded-lg border border-line bg-white px-2.5 text-xs"
-                    />
-                    <input
-                      value={ms.rewardText}
-                      onChange={(e) =>
-                        setConfig({
-                          ...config,
-                          checkout: {
-                            ...config.checkout,
-                            milestones: config.checkout.milestones.map((x) => (x.id === ms.id ? { ...x, rewardText: e.target.value } : x)),
-                          },
-                        })
-                      }
-                      placeholder="Reward description"
-                      className="h-9 rounded-lg border border-line bg-white px-2.5 text-xs"
-                    />
-                    <button
-                      type="button"
+                <label className="flex items-center justify-between rounded-xl border border-line bg-canvas/40 px-3 py-2 text-xs font-semibold">
+                  <span>Only deliver to listed areas / pincodes</span>
+                  <input
+                    type="checkbox"
+                    checked={config.checkout.onlyDeliverToListedAreas}
+                    onChange={(e) => setConfig({ ...config, checkout: { ...config.checkout, onlyDeliverToListedAreas: e.target.checked } })}
+                    className="size-4 accent-brand-700"
+                  />
+                </label>
+                {config.checkout.deliveryAreas.map((area) => (
+                  <div key={area.id} className="space-y-2 rounded-xl border border-line bg-canvas/40 p-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <input
+                        value={area.areaName}
+                        onChange={(e) =>
+                          setConfig({
+                            ...config,
+                            checkout: {
+                              ...config.checkout,
+                              deliveryAreas: config.checkout.deliveryAreas.map((x) => (x.id === area.id ? { ...x, areaName: e.target.value } : x)),
+                            },
+                          })
+                        }
+                        placeholder="Area name"
+                        className="h-8 flex-1 rounded-lg border border-line bg-white px-2.5 text-xs font-bold"
+                      />
+                      <label className="flex items-center gap-1 text-[11px] font-semibold">
+                        <input
+                          type="checkbox"
+                          checked={area.enabled}
+                          onChange={(e) =>
+                            setConfig({
+                              ...config,
+                              checkout: {
+                                ...config.checkout,
+                                deliveryAreas: config.checkout.deliveryAreas.map((x) => (x.id === area.id ? { ...x, enabled: e.target.checked } : x)),
+                              },
+                            })
+                          }
+                          className="size-3.5 accent-brand-700"
+                        />
+                        Active
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setConfig({
+                            ...config,
+                            checkout: {
+                              ...config.checkout,
+                              deliveryAreas: config.checkout.deliveryAreas.filter((x) => x.id !== area.id),
+                            },
+                          })
+                        }
+                        className="rounded-lg p-1.5 text-red-600 hover:bg-red-50"
+                      >
+                        <Trash2 className="size-3.5" />
+                      </button>
+                    </div>
+                    <div className="grid gap-2 sm:grid-cols-3">
+                      <input
+                        value={area.pincodes}
+                        onChange={(e) =>
+                          setConfig({
+                            ...config,
+                            checkout: {
+                              ...config.checkout,
+                              deliveryAreas: config.checkout.deliveryAreas.map((x) => (x.id === area.id ? { ...x, pincodes: e.target.value } : x)),
+                            },
+                          })
+                        }
+                        placeholder="Pincodes (comma separated)"
+                        className="h-8 rounded-lg border border-line bg-white px-2.5 text-xs"
+                      />
+                      <input
+                        type="number"
+                        min={0}
+                        value={Math.round(area.deliveryFeePaise / 100)}
+                        onChange={(e) =>
+                          setConfig({
+                            ...config,
+                            checkout: {
+                              ...config.checkout,
+                              deliveryAreas: config.checkout.deliveryAreas.map((x) =>
+                                x.id === area.id ? { ...x, deliveryFeePaise: Math.max(0, Number(e.target.value) || 0) * 100 } : x,
+                              ),
+                            },
+                          })
+                        }
+                        placeholder="Delivery Fee (₹)"
+                        className="h-8 rounded-lg border border-line bg-white px-2.5 text-xs"
+                      />
+                      <input
+                        type="number"
+                        min={0}
+                        value={area.freeAbovePaise !== null ? Math.round(area.freeAbovePaise / 100) : ""}
+                        onChange={(e) =>
+                          setConfig({
+                            ...config,
+                            checkout: {
+                              ...config.checkout,
+                              deliveryAreas: config.checkout.deliveryAreas.map((x) =>
+                                x.id === area.id
+                                  ? { ...x, freeAbovePaise: e.target.value.trim() ? Math.max(0, Number(e.target.value) || 0) * 100 : null }
+                                  : x,
+                              ),
+                            },
+                          })
+                        }
+                        placeholder="Free Above (₹, optional)"
+                        className="h-8 rounded-lg border border-line bg-white px-2.5 text-xs"
+                      />
+                    </div>
+                  </div>
+                ))}
+
+                {config.checkout.pincodeRequests.length > 0 ? (
+                  <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50/50 p-3">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-amber-900">
+                      Customer Pincode Requests ({config.checkout.pincodeRequests.length})
+                    </p>
+                    {config.checkout.pincodeRequests.map((req) => (
+                      <div key={req.id} className="flex items-center justify-between gap-2 rounded-lg bg-white px-2.5 py-1.5 text-xs">
+                        <span>
+                          <strong>{req.pincode}</strong> {req.areaName ? `· ${req.areaName}` : ""} {req.phone ? `· ${req.phone}` : ""}
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setConfig({
+                                ...config,
+                                checkout: {
+                                  ...config.checkout,
+                                  deliveryAreas: [
+                                    ...config.checkout.deliveryAreas,
+                                    {
+                                      id: `area-${Date.now()}`,
+                                      areaName: req.areaName || `Area ${req.pincode}`,
+                                      pincodes: req.pincode,
+                                      deliveryFeePaise: config.checkout.deliveryFeePaise,
+                                      freeAbovePaise: null,
+                                      enabled: true,
+                                    },
+                                  ],
+                                  pincodeRequests: config.checkout.pincodeRequests.filter((x) => x.id !== req.id),
+                                },
+                              })
+                            }
+                            className="rounded-lg bg-brand-700 px-2.5 py-1 text-[11px] font-bold text-white"
+                          >
+                            + Allow pincode
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setConfig({
+                                ...config,
+                                checkout: {
+                                  ...config.checkout,
+                                  pincodeRequests: config.checkout.pincodeRequests.filter((x) => x.id !== req.id),
+                                },
+                              })
+                            }
+                            className="rounded p-1 text-muted hover:text-red-600"
+                          >
+                            <Trash2 className="size-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+
+              {/* Cart Milestone Rewards */}
+              <div className="space-y-3 border-t border-line pt-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs font-bold uppercase tracking-wider text-muted">
+                    Cart Milestone Rewards ({config.checkout.milestones.length} tiers)
+                  </p>
+                  <div className="flex items-center gap-2">
+                    {config.checkout.milestones.length > 0 ? (
+                      <button
+                        type="button"
+                        onClick={() => setConfig({ ...config, checkout: { ...config.checkout, milestones: [] } })}
+                        className="text-xs font-semibold text-red-600 hover:underline"
+                      >
+                        Clear All
+                      </button>
+                    ) : null}
+                    <Button
+                      size="sm"
+                      variant="secondary"
                       onClick={() =>
                         setConfig({
                           ...config,
                           checkout: {
                             ...config.checkout,
-                            milestones: config.checkout.milestones.filter((x) => x.id !== ms.id),
+                            milestones: [
+                              ...config.checkout.milestones,
+                              {
+                                id: `ms-${Date.now()}`,
+                                title: "New Tier",
+                                thresholdPaise: 50000,
+                                rewardType: "percent_discount",
+                                rewardValue: 5,
+                                giftName: "",
+                                badgeLabel: "5% Discount",
+                                rewardText: "5% OFF on ₹500+",
+                              },
+                            ],
                           },
                         })
                       }
-                      className="rounded-lg border border-red-200 bg-white p-2 text-red-600 hover:bg-red-50"
                     >
-                      <Trash2 className="size-3.5" />
-                    </button>
+                      <Plus className="mr-1 size-3.5" /> Add Tier
+                    </Button>
+                  </div>
+                </div>
+                <label className="block text-xs font-bold text-ink">
+                  Reward Rule
+                  <select
+                    value={config.checkout.milestoneRewardRule}
+                    onChange={(e) =>
+                      setConfig({
+                        ...config,
+                        checkout: { ...config.checkout, milestoneRewardRule: e.target.value as "pick_one" | "stack_all" | "highest_only" },
+                      })
+                    }
+                    className="mt-1 h-9 w-full rounded-xl border border-line bg-white px-3 text-xs font-semibold"
+                  >
+                    <option value="pick_one">Pick Any 1 Offer (on All Completed)</option>
+                    <option value="stack_all">Stack All Completed Tiers</option>
+                    <option value="highest_only">Highest Completed Tier Only</option>
+                  </select>
+                </label>
+                {config.checkout.milestones.map((ms) => (
+                  <div key={ms.id} className="space-y-2 rounded-xl border border-line bg-canvas/40 p-3">
+                    <div className="grid gap-2 sm:grid-cols-4">
+                      <input
+                        type="number"
+                        min={0}
+                        value={Math.round(ms.thresholdPaise / 100)}
+                        onChange={(e) =>
+                          setConfig({
+                            ...config,
+                            checkout: {
+                              ...config.checkout,
+                              milestones: config.checkout.milestones.map((x) =>
+                                x.id === ms.id ? { ...x, thresholdPaise: Math.max(0, Number(e.target.value) || 0) * 100 } : x,
+                              ),
+                            },
+                          })
+                        }
+                        placeholder="Min ₹"
+                        className="h-8 rounded-lg border border-line bg-white px-2.5 text-xs font-semibold"
+                      />
+                      <select
+                        value={ms.rewardType}
+                        onChange={(e) =>
+                          setConfig({
+                            ...config,
+                            checkout: {
+                              ...config.checkout,
+                              milestones: config.checkout.milestones.map((x) =>
+                                x.id === ms.id ? { ...x, rewardType: e.target.value as typeof ms.rewardType } : x,
+                              ),
+                            },
+                          })
+                        }
+                        className="h-8 rounded-lg border border-line bg-white px-2 text-xs"
+                      >
+                        <option value="free_delivery">Free Delivery</option>
+                        <option value="percent_discount">% Discount</option>
+                        <option value="flat_discount">₹ Flat Discount</option>
+                        <option value="free_gift">Free Gift</option>
+                      </select>
+                      {ms.rewardType === "free_gift" ? (
+                        <input
+                          value={ms.giftName}
+                          onChange={(e) =>
+                            setConfig({
+                              ...config,
+                              checkout: {
+                                ...config.checkout,
+                                milestones: config.checkout.milestones.map((x) => (x.id === ms.id ? { ...x, giftName: e.target.value } : x)),
+                              },
+                            })
+                          }
+                          placeholder="Gift name (e.g. Mint Chutney)"
+                          className="h-8 rounded-lg border border-line bg-white px-2.5 text-xs"
+                        />
+                      ) : ms.rewardType === "percent_discount" || ms.rewardType === "flat_discount" ? (
+                        <input
+                          type="number"
+                          min={0}
+                          value={ms.rewardType === "flat_discount" ? Math.round(ms.rewardValue / 100) : ms.rewardValue}
+                          onChange={(e) => {
+                            const val = Math.max(0, Number(e.target.value) || 0);
+                            setConfig({
+                              ...config,
+                              checkout: {
+                                ...config.checkout,
+                                milestones: config.checkout.milestones.map((x) =>
+                                  x.id === ms.id ? { ...x, rewardValue: ms.rewardType === "flat_discount" ? val * 100 : Math.min(100, val) } : x,
+                                ),
+                              },
+                            });
+                          }}
+                          placeholder={ms.rewardType === "percent_discount" ? "% Off" : "₹ Off"}
+                          className="h-8 rounded-lg border border-line bg-white px-2.5 text-xs"
+                        />
+                      ) : (
+                        <div className="flex h-8 items-center rounded-lg border border-line bg-white/60 px-2.5 text-xs text-muted">
+                          Waives delivery fee
+                        </div>
+                      )}
+                      <div className="flex items-center gap-1">
+                        <input
+                          value={ms.badgeLabel || ms.title}
+                          onChange={(e) =>
+                            setConfig({
+                              ...config,
+                              checkout: {
+                                ...config.checkout,
+                                milestones: config.checkout.milestones.map((x) =>
+                                  x.id === ms.id ? { ...x, badgeLabel: e.target.value, title: e.target.value || x.title } : x,
+                                ),
+                              },
+                            })
+                          }
+                          placeholder="Badge label"
+                          className="h-8 min-w-0 flex-1 rounded-lg border border-line bg-white px-2 text-xs"
+                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setConfig({
+                              ...config,
+                              checkout: {
+                                ...config.checkout,
+                                milestones: config.checkout.milestones.filter((x) => x.id !== ms.id),
+                              },
+                            })
+                          }
+                          className="rounded-lg p-1.5 text-red-600 hover:bg-red-50"
+                        >
+                          <Trash2 className="size-3.5" />
+                        </button>
+                      </div>
+                    </div>
                   </div>
                 ))}
+              </div>
+
+              {/* Policies & SEO Metadata */}
+              <div className="space-y-3 border-t border-line pt-3">
+                <p className="text-xs font-bold uppercase tracking-wider text-muted">Policies &amp; SEO Metadata</p>
+                <label className="block text-xs font-bold text-ink">
+                  SEO Page Title
+                  <input
+                    value={config.checkout.seoPageTitle}
+                    onChange={(e) => setConfig({ ...config, checkout: { ...config.checkout, seoPageTitle: e.target.value } })}
+                    placeholder="ASH & FLAMES — Charcoal Grill • Fries • Wraps"
+                    className="mt-1 h-9 w-full rounded-xl border border-line bg-white px-3 text-xs font-normal"
+                  />
+                </label>
+                <label className="block text-xs font-bold text-ink">
+                  SEO Meta Description
+                  <textarea
+                    rows={2}
+                    value={config.checkout.seoMetaDescription}
+                    onChange={(e) => setConfig({ ...config, checkout: { ...config.checkout, seoMetaDescription: e.target.value } })}
+                    className="mt-1 w-full rounded-xl border border-line bg-white p-2.5 text-xs font-normal"
+                  />
+                </label>
+                <label className="block text-xs font-bold text-ink">
+                  Delivery Policy
+                  <textarea
+                    rows={2}
+                    value={config.checkout.deliveryPolicy}
+                    onChange={(e) => setConfig({ ...config, checkout: { ...config.checkout, deliveryPolicy: e.target.value } })}
+                    className="mt-1 w-full rounded-xl border border-line bg-white p-2.5 text-xs font-normal"
+                  />
+                </label>
+                <label className="block text-xs font-bold text-ink">
+                  Return &amp; Refund Policy
+                  <textarea
+                    rows={2}
+                    value={config.checkout.returnRefundPolicy}
+                    onChange={(e) => setConfig({ ...config, checkout: { ...config.checkout, returnRefundPolicy: e.target.value } })}
+                    className="mt-1 w-full rounded-xl border border-line bg-white p-2.5 text-xs font-normal"
+                  />
+                </label>
               </div>
             </CardBody>
           </Card>

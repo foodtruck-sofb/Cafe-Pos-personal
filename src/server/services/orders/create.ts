@@ -4,6 +4,7 @@ import type { Db, Tx } from "../../db/create";
 import * as s from "../../db/schema";
 import type { OrderStatus } from "../../db/schema";
 import { calculateOrder, type CalcLine } from "@/lib/order-calc";
+import { evaluateMilestones, type CartMilestone } from "@/lib/website-config";
 import { estimateOrderFees } from "@/lib/pricing/economics";
 import { businessDay } from "@/lib/time";
 import { roundPaise } from "@/lib/money";
@@ -71,7 +72,17 @@ export type OrderContext = {
   /** Reject items/orders with zero or negative price (used for public website orders). */
   requirePositivePrices?: boolean;
   /** Authoritative server-side delivery fee rule for public web orders. */
-  deliveryRule?: { feePaise: number; freeThresholdPaise: number; minOrderPaise: number };
+  deliveryRule?: { feePaise: number; freeThresholdPaise: number; minOrderPaise: number; gstRateBps?: number };
+  /** Authoritative server-side milestone reward config. */
+  milestoneRule?: {
+    milestones: CartMilestone[];
+    rule: "pick_one" | "stack_all" | "highest_only";
+    selectedMilestoneId?: string;
+  };
+  /** Optional Cash on Delivery fee (paise). */
+  codFeePaise?: number;
+  /** Optional max subtotal (paise) allowed for COD orders (0 = no limit). */
+  codMaxLimitPaise?: number;
   isDemo?: boolean;
 };
 
@@ -197,14 +208,32 @@ export async function createOrder(db: Db, actor: Actor, rawInput: CreateOrderInp
         throw invalid("Order subtotal must be greater than zero.");
       }
 
+      const msEval = ctx.milestoneRule
+        ? evaluateMilestones(
+            subtotalPreview,
+            ctx.milestoneRule.milestones,
+            ctx.milestoneRule.rule,
+            ctx.milestoneRule.selectedMilestoneId,
+          )
+        : { unlocked: [], applied: [], freeDelivery: false, discountPaise: 0, freeGifts: [] };
+
+      if (ctx.codMaxLimitPaise && ctx.codMaxLimitPaise > 0 && subtotalPreview > ctx.codMaxLimitPaise) {
+        throw invalid(`Cash on Delivery is available only for orders up to ₹${Math.round(ctx.codMaxLimitPaise / 100)}. Please pay online.`);
+      }
+
       let computedDeliveryFeePaise = 0;
       if (input.fulfillment === "delivery" && ctx.deliveryRule) {
         if (ctx.deliveryRule.minOrderPaise > 0 && subtotalPreview < ctx.deliveryRule.minOrderPaise) {
           throw invalid(`Minimum order for home delivery is ₹${Math.round(ctx.deliveryRule.minOrderPaise / 100)}.`);
         }
         const freeAt = ctx.deliveryRule.freeThresholdPaise;
-        computedDeliveryFeePaise = freeAt > 0 && subtotalPreview >= freeAt ? 0 : ctx.deliveryRule.feePaise;
+        const thresholdFree = freeAt > 0 && subtotalPreview >= freeAt;
+        computedDeliveryFeePaise = thresholdFree || msEval.freeDelivery ? 0 : ctx.deliveryRule.feePaise;
       }
+
+      const codFee = ctx.codFeePaise && ctx.codFeePaise > 0 ? ctx.codFeePaise : 0;
+      const giftNote = msEval.freeGifts.length > 0 ? `Free Gift: ${msEval.freeGifts.join(", ")}` : "";
+      const finalNotes = [input.notes, giftNote].filter(Boolean).join(" · ") || null;
 
       let customerId: string | null = input.customer?.id ?? null;
       if (!customerId && input.customer?.phone) {
@@ -230,12 +259,19 @@ export async function createOrder(db: Db, actor: Actor, rawInput: CreateOrderInp
         loyaltyDiscount = input.loyaltyPointsToRedeem * settings.loyaltyPointValuePaise;
       }
 
+      const deliveryRates =
+        ctx.deliveryRule?.gstRateBps && ctx.deliveryRule.gstRateBps > 0
+          ? [{ id: "delivery-gst", name: "Delivery GST", rateBps: ctx.deliveryRule.gstRateBps }]
+          : [];
       const charges = [
         ...(channel.packagingChargePaise > 0
           ? [{ key: "packaging", name: "Packaging", amountPaise: channel.packagingChargePaise, rates: menu.chargeTaxRates }]
           : []),
         ...(computedDeliveryFeePaise > 0
-          ? [{ key: "delivery", name: "Home Delivery", amountPaise: computedDeliveryFeePaise, rates: menu.chargeTaxRates }]
+          ? [{ key: "delivery", name: "Home Delivery", amountPaise: computedDeliveryFeePaise, rates: deliveryRates }]
+          : []),
+        ...(codFee > 0
+          ? [{ key: "cod", name: "COD Fee", amountPaise: codFee, rates: [] }]
           : []),
         ...(input.tipPaise > 0
           ? [{ key: "tip", name: "Kitchen Tip", amountPaise: input.tipPaise, rates: [] }]
@@ -244,7 +280,7 @@ export async function createOrder(db: Db, actor: Actor, rawInput: CreateOrderInp
       const calc = calculateOrder({
         lines,
         charges,
-        orderDiscountPaise: (coupon?.discountPaise ?? 0) + loyaltyDiscount,
+        orderDiscountPaise: (coupon?.discountPaise ?? 0) + loyaltyDiscount + msEval.discountPaise,
         pricesIncludeTax: settings.pricesIncludeTax,
         roundToRupee: settings.roundingMode === "nearest_rupee",
       });
@@ -304,7 +340,7 @@ export async function createOrder(db: Db, actor: Actor, rawInput: CreateOrderInp
           customerId,
           customerName: input.customer?.name ?? null,
           customerPhone: input.customer?.phone ?? null,
-          notes: input.notes ?? null,
+          notes: finalNotes,
           pricesIncludeTax: settings.pricesIncludeTax,
           subtotalPaise: calc.subtotalPaise,
           discountPaise: calc.discountPaise,

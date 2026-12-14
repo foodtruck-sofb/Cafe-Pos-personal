@@ -147,7 +147,7 @@ describe("Ash & Flames Platform Upgrade", () => {
           deliveryPincode: "999999",
         },
       }),
-    ).rejects.toThrow(/pin codes/);
+    ).rejects.toThrow(/pincode/);
 
     // Below free delivery threshold (25000 < 49900): charges ₹40 delivery fee + ₹20 tip
     const o1 = await placeWebsiteOrder(db, {

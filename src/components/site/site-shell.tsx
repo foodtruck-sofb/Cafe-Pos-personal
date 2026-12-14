@@ -25,9 +25,10 @@ import {
   UtensilsCrossed,
   X,
 } from "lucide-react";
-import { isDarkHex, type WebsiteConfig } from "@/lib/website-config";
+import { isDarkHex, resolveDeliveryArea, type WebsiteConfig } from "@/lib/website-config";
 import { formatMoney } from "@/lib/money";
 import { cn } from "@/lib/cn";
+import { requestPincodeAction } from "@/app/onlineorders/order/actions";
 import { CartProvider, useWebCart } from "./cart-context";
 import { CartDrawer } from "./cart-drawer";
 
@@ -78,6 +79,16 @@ function SiteShellInner({
   children: React.ReactNode;
 }) {
   const cart = useWebCart();
+  const [locModalOpen, setLocModalOpen] = useState(false);
+  const [pinInput, setPinInput] = useState("");
+  const [pinCheckMsg, setPinCheckMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [reqAreaName, setReqAreaName] = useState("");
+  const [reqPhone, setReqPhone] = useState("");
+  const [reqSaving, setReqSaving] = useState(false);
+  const [reqDone, setReqDone] = useState(false);
+
+  const enabledAreas = config.checkout.deliveryAreas.filter((a) => a.enabled);
+  const showAreaPill = config.checkout.enableHomeDelivery && (enabledAreas.length > 0 || Boolean(config.checkout.serviceablePincodes));
   const pathname = usePathname();
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -758,6 +769,23 @@ function SiteShellInner({
           </nav>
 
           <div className="flex items-center gap-2 shrink-0">
+            {showAreaPill ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setPinCheckMsg(null);
+                  setReqDone(false);
+                  setLocModalOpen(true);
+                }}
+                className="hidden lg:inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-bold text-[#F2E8D8] transition hover:opacity-90"
+                style={{ backgroundColor: config.brand.surfaceColor, border: `1px solid ${borderCol}` }}
+              >
+                <MapPin className="size-3.5 text-[#FF8A24]" />
+                <span className="max-w-[140px] truncate">
+                  {cart?.deliveryAreaName ? `To ${cart.deliveryAreaName}` : cart?.deliveryPincode ? `Pin ${cart.deliveryPincode}` : "Select Area"}
+                </span>
+              </button>
+            ) : null}
             <button
               type="button"
               onClick={() => cart?.openDrawer()}
@@ -1003,6 +1031,130 @@ function SiteShellInner({
           {config.brand.copyrightText}
         </div>
       </footer>
+
+      {locModalOpen ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-md rounded-2xl border border-white/15 bg-[#141210] p-5 text-[#F2E8D8] shadow-2xl space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="font-display text-base font-extrabold">Choose your delivery location</h3>
+              <button type="button" onClick={() => setLocModalOpen(false)} className="rounded-lg p-1.5 hover:bg-white/10">
+                <X className="size-4" />
+              </button>
+            </div>
+            <div className="flex gap-2">
+              <input
+                value={pinInput}
+                onChange={(e) => setPinInput(e.target.value)}
+                placeholder="Enter 6-digit pincode"
+                maxLength={12}
+                className="h-10 flex-1 rounded-xl border border-white/15 bg-[#1B1917] px-3 text-sm text-[#F2E8D8] focus:border-[#F36A18] focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  const res = resolveDeliveryArea(config.checkout, { pincode: pinInput.trim() });
+                  if (res.serviceable) {
+                    const label = res.area?.areaName || `Pin ${pinInput.trim()}`;
+                    cart?.setDeliveryLocation({
+                      areaId: res.area?.id ?? "",
+                      areaName: res.area?.areaName ?? "",
+                      pincode: pinInput.trim(),
+                    });
+                    setPinCheckMsg({
+                      ok: true,
+                      text: `Delivering to ${label} (${res.feePaise === 0 ? "Free delivery" : `₹${Math.round(res.feePaise / 100)} fee`})`,
+                    });
+                  } else {
+                    setPinCheckMsg({ ok: false, text: "This pincode is not serviceable yet. Request it below!" });
+                  }
+                }}
+                className="rounded-xl px-4 text-xs font-extrabold text-white"
+                style={{ backgroundColor: config.brand.primaryColor || "#F36A18" }}
+              >
+                Check
+              </button>
+            </div>
+
+            {pinCheckMsg ? (
+              <div
+                className={`rounded-xl border p-3 text-xs ${
+                  pinCheckMsg.ok
+                    ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
+                    : "border-amber-500/40 bg-amber-500/15 text-amber-200"
+                }`}
+              >
+                <p className="font-semibold">{pinCheckMsg.text}</p>
+                {!pinCheckMsg.ok && !reqDone ? (
+                  <div className="mt-2.5 space-y-2">
+                    <div className="grid grid-cols-2 gap-2">
+                      <input
+                        value={reqAreaName}
+                        onChange={(e) => setReqAreaName(e.target.value)}
+                        placeholder="Area name"
+                        className="h-8 rounded-lg border border-white/15 bg-[#101010] px-2.5 text-xs text-white"
+                      />
+                      <input
+                        value={reqPhone}
+                        onChange={(e) => setReqPhone(e.target.value)}
+                        placeholder="Phone (optional)"
+                        className="h-8 rounded-lg border border-white/15 bg-[#101010] px-2.5 text-xs text-white"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      disabled={reqSaving}
+                      onClick={async () => {
+                        setReqSaving(true);
+                        const r = await requestPincodeAction({ pincode: pinInput.trim(), areaName: reqAreaName, phone: reqPhone });
+                        setReqSaving(false);
+                        if (r.ok) setReqDone(true);
+                      }}
+                      className="w-full rounded-lg bg-[#F36A18] py-1.5 text-xs font-bold text-white"
+                    >
+                      {reqSaving ? "Submitting..." : "Request this pincode"}
+                    </button>
+                  </div>
+                ) : !pinCheckMsg.ok && reqDone ? (
+                  <p className="mt-1 text-emerald-300 font-bold">Request sent! We will notify you once we expand here.</p>
+                ) : null}
+              </div>
+            ) : null}
+
+            {enabledAreas.length > 0 ? (
+              <div className="space-y-1.5">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[#F2E8D8]/60">Serviceable Delivery Areas</p>
+                <div className="max-h-52 space-y-1.5 overflow-y-auto">
+                  {enabledAreas.map((a) => {
+                    const selected = cart?.deliveryAreaId === a.id;
+                    const firstPin = a.pincodes.split(",")[0]?.trim() ?? "";
+                    return (
+                      <button
+                        key={a.id}
+                        type="button"
+                        onClick={() => {
+                          cart?.setDeliveryLocation({ areaId: a.id, areaName: a.areaName, pincode: firstPin });
+                          setLocModalOpen(false);
+                        }}
+                        className={`flex w-full items-center justify-between rounded-xl border px-3 py-2.5 text-left text-xs transition ${
+                          selected ? "border-[#F36A18] bg-[#F36A18]/15" : "border-white/10 bg-[#1B1917] hover:border-white/25"
+                        }`}
+                      >
+                        <div>
+                          <p className="font-bold text-[#F2E8D8]">{a.areaName}</p>
+                          {a.pincodes ? <p className="text-[10px] text-[#F2E8D8]/55">Pincodes: {a.pincodes}</p> : null}
+                        </div>
+                        <span className="font-bold text-[#FF8A24]">
+                          {a.deliveryFeePaise === 0 ? "Free delivery" : `₹${Math.round(a.deliveryFeePaise / 100)} fee`}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -146,10 +146,35 @@ export const CartMilestoneSchema = z.object({
   id: z.string().min(1),
   title: z.string().trim().min(1).max(80),
   thresholdPaise: z.number().int().min(0).max(500000),
+  rewardType: z.enum(["free_delivery", "percent_discount", "flat_discount", "free_gift"]).default("free_delivery"),
+  rewardValue: z.number().int().min(0).max(500000).default(0),
+  giftName: z.string().trim().max(80).default(""),
+  badgeLabel: z.string().trim().max(40).default(""),
   rewardText: z.string().trim().max(140).default(""),
 });
 
 export type CartMilestone = z.infer<typeof CartMilestoneSchema>;
+
+export const DeliveryAreaSchema = z.object({
+  id: z.string().min(1),
+  areaName: z.string().trim().min(1).max(80),
+  pincodes: z.string().trim().max(200).default(""),
+  deliveryFeePaise: z.number().int().min(0).max(100000).default(0),
+  freeAbovePaise: z.number().int().min(0).max(500000).nullable().default(null),
+  enabled: z.boolean().default(true),
+});
+
+export type DeliveryArea = z.infer<typeof DeliveryAreaSchema>;
+
+export const PincodeRequestSchema = z.object({
+  id: z.string().min(1),
+  pincode: z.string().trim().min(4).max(12),
+  areaName: z.string().trim().max(80).default(""),
+  phone: z.string().trim().max(20).default(""),
+  requestedAt: z.string().trim().max(40).default(""),
+});
+
+export type PincodeRequest = z.infer<typeof PincodeRequestSchema>;
 
 export const WebsiteConfigSchema = z.object({
   offlineMode: OfflineModeSchema.default({
@@ -287,18 +312,32 @@ export const WebsiteConfigSchema = z.object({
       deliveryFeePaise: z.number().int().min(0).max(100000).default(4000),
       freeDeliveryThresholdPaise: z.number().int().min(0).max(500000).default(49900),
       minDeliveryOrderPaise: z.number().int().min(0).max(500000).default(19900),
+      deliveryGstRateBps: z.number().int().min(0).max(2800).default(0),
+      codFeePaise: z.number().int().min(0).max(50000).default(0),
+      codMaxLimitPaise: z.number().int().min(0).max(500000).default(0),
       serviceablePincodes: z.string().trim().max(500).default(""),
+      serviceableAreas: z.string().trim().max(500).default(""),
+      onlyDeliverToListedAreas: z.boolean().default(false),
+      deliveryAreas: z.array(DeliveryAreaSchema).max(50).default([]),
+      pincodeRequests: z.array(PincodeRequestSchema).max(50).default([]),
       estimatedPickupMinutes: z.number().int().min(5).max(180).default(15),
       estimatedDeliveryMinutes: z.number().int().min(10).max(240).default(35),
       enableScheduledOrders: z.boolean().default(true),
       enableCutleryOption: z.boolean().default(true),
       enableCookingInstructions: z.boolean().default(true),
+      leaveAtDoorEnabled: z.boolean().default(true),
+      substitutionPreferenceEnabled: z.boolean().default(true),
       enableTipping: z.boolean().default(true),
       tipPresetsPaise: z.array(z.number().int().min(0).max(50000)).max(5).default([2000, 3000, 5000]),
+      milestoneRewardRule: z.enum(["pick_one", "stack_all", "highest_only"]).default("stack_all"),
       milestones: z.array(CartMilestoneSchema).max(6).default([
-        { id: "ms-free-del", title: "Free Home Delivery", thresholdPaise: 49900, rewardText: "Save delivery fee on orders ₹499+" },
-        { id: "ms-vip", title: "Bonus Loyalty Points", thresholdPaise: 79900, rewardText: "Earn extra rewards on orders ₹799+" },
+        { id: "ms-free-del", title: "Free Delivery", thresholdPaise: 49900, rewardType: "free_delivery", rewardValue: 0, giftName: "", badgeLabel: "Free Delivery", rewardText: "Free home delivery on orders ₹499+" },
+        { id: "ms-vip", title: "5% OFF", thresholdPaise: 79900, rewardType: "percent_discount", rewardValue: 5, giftName: "", badgeLabel: "5% Discount", rewardText: "Get 5% off on orders ₹799+" },
       ]),
+      seoPageTitle: z.string().trim().max(120).default(""),
+      seoMetaDescription: z.string().trim().max(260).default(""),
+      deliveryPolicy: z.string().trim().max(500).default(""),
+      returnRefundPolicy: z.string().trim().max(500).default(""),
     })
     .default({
       allowPayAtCounter: true,
@@ -321,18 +360,32 @@ export const WebsiteConfigSchema = z.object({
       deliveryFeePaise: 4000,
       freeDeliveryThresholdPaise: 49900,
       minDeliveryOrderPaise: 19900,
+      deliveryGstRateBps: 0,
+      codFeePaise: 0,
+      codMaxLimitPaise: 0,
       serviceablePincodes: "",
+      serviceableAreas: "",
+      onlyDeliverToListedAreas: false,
+      deliveryAreas: [],
+      pincodeRequests: [],
       estimatedPickupMinutes: 15,
       estimatedDeliveryMinutes: 35,
       enableScheduledOrders: true,
       enableCutleryOption: true,
       enableCookingInstructions: true,
+      leaveAtDoorEnabled: true,
+      substitutionPreferenceEnabled: true,
       enableTipping: true,
       tipPresetsPaise: [2000, 3000, 5000],
+      milestoneRewardRule: "stack_all",
       milestones: [
-        { id: "ms-free-del", title: "Free Home Delivery", thresholdPaise: 49900, rewardText: "Save delivery fee on orders ₹499+" },
-        { id: "ms-vip", title: "Bonus Loyalty Points", thresholdPaise: 79900, rewardText: "Earn extra rewards on orders ₹799+" },
+        { id: "ms-free-del", title: "Free Delivery", thresholdPaise: 49900, rewardType: "free_delivery", rewardValue: 0, giftName: "", badgeLabel: "Free Delivery", rewardText: "Free home delivery on orders ₹499+" },
+        { id: "ms-vip", title: "5% OFF", thresholdPaise: 79900, rewardType: "percent_discount", rewardValue: 5, giftName: "", badgeLabel: "5% Discount", rewardText: "Get 5% off on orders ₹799+" },
       ],
+      seoPageTitle: "",
+      seoMetaDescription: "",
+      deliveryPolicy: "",
+      returnRefundPolicy: "",
     }),
 });
 
@@ -658,18 +711,32 @@ export function defaultWebsiteConfig(businessName = "ASH & FLAMES"): WebsiteConf
       deliveryFeePaise: 4000,
       freeDeliveryThresholdPaise: 49900,
       minDeliveryOrderPaise: 19900,
+      deliveryGstRateBps: 0,
+      codFeePaise: 0,
+      codMaxLimitPaise: 0,
       serviceablePincodes: "",
+      serviceableAreas: "",
+      onlyDeliverToListedAreas: false,
+      deliveryAreas: [],
+      pincodeRequests: [],
       estimatedPickupMinutes: 15,
       estimatedDeliveryMinutes: 35,
       enableScheduledOrders: true,
       enableCutleryOption: true,
       enableCookingInstructions: true,
+      leaveAtDoorEnabled: true,
+      substitutionPreferenceEnabled: true,
       enableTipping: true,
       tipPresetsPaise: [2000, 3000, 5000],
+      milestoneRewardRule: "stack_all",
       milestones: [
-        { id: "ms-free-del", title: "Free Home Delivery", thresholdPaise: 49900, rewardText: "Save delivery fee on orders ₹499+" },
-        { id: "ms-vip", title: "Bonus Loyalty Points", thresholdPaise: 79900, rewardText: "Earn extra rewards on orders ₹799+" },
+        { id: "ms-free-del", title: "Free Delivery", thresholdPaise: 49900, rewardType: "free_delivery", rewardValue: 0, giftName: "", badgeLabel: "Free Delivery", rewardText: "Free home delivery on orders ₹499+" },
+        { id: "ms-vip", title: "5% OFF", thresholdPaise: 79900, rewardType: "percent_discount", rewardValue: 5, giftName: "", badgeLabel: "5% Discount", rewardText: "Get 5% off on orders ₹799+" },
       ],
+      seoPageTitle: "",
+      seoMetaDescription: "",
+      deliveryPolicy: "",
+      returnRefundPolicy: "",
     },
   };
 }
@@ -744,7 +811,159 @@ export function mergeWebsiteConfig(raw: unknown, businessName = "ASH & FLAMES"):
         secondaryCtaHref: sec.secondaryCtaHref ? normalizeCustomerHref(sec.secondaryCtaHref) : sec.secondaryCtaHref,
       })),
     })),
-    checkout: { ...defaults.checkout, ...(r.checkout ?? {}) },
+    checkout: {
+      ...defaults.checkout,
+      ...(r.checkout ?? {}),
+      deliveryAreas: Array.isArray(r.checkout?.deliveryAreas)
+        ? r.checkout.deliveryAreas.map((a) => ({
+            ...a,
+            pincodes: a.pincodes ?? "",
+            deliveryFeePaise: a.deliveryFeePaise ?? 0,
+            freeAbovePaise: a.freeAbovePaise ?? null,
+            enabled: a.enabled ?? true,
+          }))
+        : defaults.checkout.deliveryAreas,
+      pincodeRequests: Array.isArray(r.checkout?.pincodeRequests) ? r.checkout.pincodeRequests : defaults.checkout.pincodeRequests,
+      milestones: Array.isArray(r.checkout?.milestones)
+        ? r.checkout.milestones.map((m) => ({
+            ...m,
+            rewardType: m.rewardType ?? "free_delivery",
+            rewardValue: m.rewardValue ?? 0,
+            giftName: m.giftName ?? "",
+            badgeLabel: m.badgeLabel ?? m.title,
+            rewardText: m.rewardText ?? "",
+          }))
+        : defaults.checkout.milestones,
+    },
+  };
+}
+
+/** Resolves delivery fee & free-above threshold for an optional selected area or pincode. */
+export function resolveDeliveryArea(
+  checkout: WebsiteConfig["checkout"],
+  opts: { areaId?: string; pincode?: string },
+): {
+  area: DeliveryArea | null;
+  feePaise: number;
+  freeAbovePaise: number;
+  serviceable: boolean;
+} {
+  const enabledAreas = (checkout.deliveryAreas ?? []).filter((a) => a.enabled);
+  const pin = opts.pincode?.trim() ?? "";
+
+  let matched: DeliveryArea | null = null;
+  if (opts.areaId) {
+    matched = enabledAreas.find((a) => a.id === opts.areaId) ?? null;
+  }
+  if (!matched && pin) {
+    matched =
+      enabledAreas.find((a) =>
+        a.pincodes
+          .split(",")
+          .map((p) => p.trim())
+          .filter(Boolean)
+          .includes(pin),
+      ) ?? null;
+  }
+
+  if (matched) {
+    return {
+      area: matched,
+      feePaise: matched.deliveryFeePaise,
+      freeAbovePaise: matched.freeAbovePaise ?? checkout.freeDeliveryThresholdPaise,
+      serviceable: true,
+    };
+  }
+
+  // Fallback to legacy comma-separated serviceablePincodes if configured
+  const legacyPins = (checkout.serviceablePincodes ?? "")
+    .split(",")
+    .map((p) => p.trim())
+    .filter(Boolean);
+
+  if (checkout.onlyDeliverToListedAreas && enabledAreas.length > 0) {
+    return {
+      area: null,
+      feePaise: checkout.deliveryFeePaise,
+      freeAbovePaise: checkout.freeDeliveryThresholdPaise,
+      serviceable: false,
+    };
+  }
+  if (legacyPins.length > 0 && pin && !legacyPins.includes(pin)) {
+    return {
+      area: null,
+      feePaise: checkout.deliveryFeePaise,
+      freeAbovePaise: checkout.freeDeliveryThresholdPaise,
+      serviceable: false,
+    };
+  }
+  if (legacyPins.length > 0 && !pin && checkout.onlyDeliverToListedAreas) {
+    return {
+      area: null,
+      feePaise: checkout.deliveryFeePaise,
+      freeAbovePaise: checkout.freeDeliveryThresholdPaise,
+      serviceable: false,
+    };
+  }
+
+  return {
+    area: null,
+    feePaise: checkout.deliveryFeePaise,
+    freeAbovePaise: checkout.freeDeliveryThresholdPaise,
+    serviceable: true,
+  };
+}
+
+/** Evaluates unlocked cart milestone rewards deterministically (used on both client & server). */
+export function evaluateMilestones(
+  subtotalPaise: number,
+  milestones: CartMilestone[],
+  rule: "pick_one" | "stack_all" | "highest_only",
+  selectedMilestoneId?: string | null,
+): {
+  unlocked: CartMilestone[];
+  applied: CartMilestone[];
+  freeDelivery: boolean;
+  discountPaise: number;
+  freeGifts: string[];
+} {
+  const sorted = [...milestones].sort((a, b) => a.thresholdPaise - b.thresholdPaise);
+  const unlocked = sorted.filter((m) => subtotalPaise >= m.thresholdPaise);
+  if (unlocked.length === 0) {
+    return { unlocked: [], applied: [], freeDelivery: false, discountPaise: 0, freeGifts: [] };
+  }
+
+  let applied: CartMilestone[] = unlocked;
+  if (rule === "highest_only") {
+    applied = [unlocked[unlocked.length - 1]];
+  } else if (rule === "pick_one") {
+    const picked = selectedMilestoneId ? unlocked.find((m) => m.id === selectedMilestoneId) : undefined;
+    applied = [picked ?? unlocked[unlocked.length - 1]];
+  }
+
+  let freeDelivery = false;
+  let discountPaise = 0;
+  const freeGifts: string[] = [];
+
+  for (const m of applied) {
+    if (m.rewardType === "free_delivery") {
+      freeDelivery = true;
+    } else if (m.rewardType === "percent_discount") {
+      const pct = Math.min(100, Math.max(0, m.rewardValue));
+      discountPaise += Math.round((subtotalPaise * pct) / 100);
+    } else if (m.rewardType === "flat_discount") {
+      discountPaise += Math.min(subtotalPaise, Math.max(0, m.rewardValue));
+    } else if (m.rewardType === "free_gift" && m.giftName.trim()) {
+      freeGifts.push(m.giftName.trim());
+    }
+  }
+
+  return {
+    unlocked,
+    applied,
+    freeDelivery,
+    discountPaise: Math.min(subtotalPaise, discountPaise),
+    freeGifts,
   };
 }
 

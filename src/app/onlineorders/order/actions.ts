@@ -98,6 +98,12 @@ export async function verifyRazorpayCheckoutAction(input: {
 }
 
 import { validatePublicReferralCode } from "@/server/services/website";
+import { db as dbClient } from "@/server/db/client";
+import * as schema from "@/server/db/schema";
+import { eq } from "drizzle-orm";
+import { getWebsiteConfig } from "@/server/services/website";
+import { enforceRateLimit } from "@/server/rate-limit";
+import { invalidateCachePrefix } from "@/server/cache";
 
 export async function validateReferralCodeAction(code: string, customerPhone?: string) {
   try {
@@ -106,5 +112,39 @@ export async function validateReferralCodeAction(code: string, customerPhone?: s
     return validatePublicReferralCode(db, businessId, code, customerPhone);
   } catch {
     return { valid: false as const, error: "Could not verify referral code." };
+  }
+}
+
+export async function requestPincodeAction(input: { pincode: string; areaName?: string; phone?: string }) {
+  try {
+    const businessId = await getPrimaryBusinessId(dbClient);
+    if (!businessId) return { ok: false as const, error: "Store is not configured." };
+    const ip = await requestIp();
+    await enforceRateLimit(dbClient, `pincode-req:${ip ?? "unknown"}`, 5, 60 * 60, "Too many pincode requests. Try again later.");
+    const pin = input.pincode.trim().slice(0, 12);
+    if (!/^[A-Za-z0-9\- ]{4,12}$/.test(pin)) return { ok: false as const, error: "Enter a valid pincode." };
+
+    const cfg = await getWebsiteConfig(dbClient, businessId);
+    const existing = cfg.checkout.pincodeRequests ?? [];
+    if (!existing.some((r) => r.pincode.toLowerCase() === pin.toLowerCase())) {
+      const next = [
+        {
+          id: `pin-${Date.now()}`,
+          pincode: pin,
+          areaName: (input.areaName ?? "").trim().slice(0, 80),
+          phone: (input.phone ?? "").trim().slice(0, 20),
+          requestedAt: new Date().toISOString(),
+        },
+        ...existing,
+      ].slice(0, 50);
+      await dbClient
+        .update(schema.websiteConfig)
+        .set({ config: { ...cfg, checkout: { ...cfg.checkout, pincodeRequests: next } }, updatedAt: new Date() })
+        .where(eq(schema.websiteConfig.businessId, businessId));
+      invalidateCachePrefix("website:");
+    }
+    return { ok: true as const };
+  } catch (err) {
+    return toActionError(err);
   }
 }

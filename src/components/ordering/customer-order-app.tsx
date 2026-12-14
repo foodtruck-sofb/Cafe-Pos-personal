@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Award, CheckCircle2, Clock, ChevronRight, MapPin, Plus, RotateCcw, Search, ShieldCheck, Sparkles, Store, Tag, Truck, Type, Utensils, Contrast, X } from "lucide-react";
 import type { ChannelMenu, MenuProduct } from "@/server/services/menu";
-import type { WebsiteConfig } from "@/lib/website-config";
+import { evaluateMilestones, resolveDeliveryArea, type WebsiteConfig } from "@/lib/website-config";
 import { calculateOrder } from "@/lib/order-calc";
 import { formatMoney } from "@/lib/money";
 import { cn } from "@/lib/cn";
@@ -38,6 +38,12 @@ export type PlaceOrderInput = {
   deliveryAddress?: string;
   deliveryLandmark?: string;
   deliveryPincode?: string;
+  deliveryAreaId?: string;
+  selectedMilestoneId?: string;
+  paymentMethod?: "online" | "counter";
+  leaveAtDoor?: boolean;
+  substitutionPreference?: "call_me" | "swap_similar" | "remove";
+  mapsLocationUrl?: string;
   tipPaise?: number;
   scheduledFor?: string;
   cutleryRequested?: boolean;
@@ -212,7 +218,10 @@ export function CustomerOrderApp({
   );
   const [deliveryAddress, setDeliveryAddress] = useState(savedAddr.address);
   const [deliveryLandmark, setDeliveryLandmark] = useState(savedAddr.landmark);
-  const [deliveryPincode, setDeliveryPincode] = useState(savedAddr.pincode);
+  const [deliveryPincode, setDeliveryPincode] = useState(webCart?.deliveryPincode || savedAddr.pincode);
+  const [leaveAtDoor, setLeaveAtDoor] = useState(false);
+  const [substitutionPref, setSubstitutionPref] = useState<"call_me" | "swap_similar" | "remove">("call_me");
+  const [mapsLocationUrl, setMapsLocationUrl] = useState("");
   const [scheduleMode, setScheduleMode] = useState<"asap" | "later">("asap");
   const [scheduledFor, setScheduledFor] = useState("");
   const [cutleryRequested, setCutleryRequested] = useState(webCart?.cutleryRequested ?? false);
@@ -333,11 +342,31 @@ export function CustomerOrderApp({
   const orderDiscountPaise = (appliedCoupon?.discountPaise ?? 0) + loyaltyDiscountPaise;
 
   const rawSubtotalPaise = cart.reduce((a, l) => a + l.unitPricePaise * l.quantity, 0);
+  const msEval =
+    embeddedInSite && checkoutConfig?.milestones?.length
+      ? evaluateMilestones(
+          rawSubtotalPaise,
+          checkoutConfig.milestones,
+          checkoutConfig.milestoneRewardRule ?? "stack_all",
+          webCart?.selectedMilestoneId,
+        )
+      : { unlocked: [], applied: [], freeDelivery: false, discountPaise: 0, freeGifts: [] };
+
+  const areaResolved =
+    embeddedInSite && checkoutConfig
+      ? resolveDeliveryArea(checkoutConfig, { areaId: webCart?.deliveryAreaId, pincode: deliveryPincode })
+      : { area: null, feePaise: 0, freeAbovePaise: 0, serviceable: true };
+
   const deliveryFeePaise =
     embeddedInSite && fulfillment === "delivery" && checkoutConfig
-      ? checkoutConfig.freeDeliveryThresholdPaise > 0 && rawSubtotalPaise >= checkoutConfig.freeDeliveryThresholdPaise
+      ? msEval.freeDelivery || (areaResolved.freeAbovePaise > 0 && rawSubtotalPaise >= areaResolved.freeAbovePaise)
         ? 0
-        : checkoutConfig.deliveryFeePaise
+        : areaResolved.feePaise
+      : 0;
+
+  const codFeePaise =
+    embeddedInSite && fulfillment === "delivery" && paymentChoice === "counter" && checkoutConfig
+      ? checkoutConfig.codFeePaise
       : 0;
   const activeTipPaise = embeddedInSite && checkoutConfig?.enableTipping ? tipPaise : 0;
 
@@ -351,16 +380,17 @@ export function CustomerOrderApp({
                 ? [{ key: "pk", name: "Packaging", amountPaise: menu.channel.packagingChargePaise, rates: menu.chargeTaxRates }]
                 : []),
               ...(deliveryFeePaise > 0
-                ? [{ key: "del", name: "Home Delivery", amountPaise: deliveryFeePaise, rates: menu.chargeTaxRates }]
+                ? [{ key: "del", name: "Home Delivery", amountPaise: deliveryFeePaise, rates: [] }]
                 : []),
+              ...(codFeePaise > 0 ? [{ key: "cod", name: "COD Fee", amountPaise: codFeePaise, rates: [] }] : []),
               ...(activeTipPaise > 0 ? [{ key: "tip", name: "Kitchen Tip", amountPaise: activeTipPaise, rates: [] }] : []),
             ],
-            orderDiscountPaise,
+            orderDiscountPaise: orderDiscountPaise + msEval.discountPaise,
             pricesIncludeTax: menu.pricesIncludeTax,
             roundToRupee: menu.roundToRupee,
           })
         : null,
-    [cart, menu, orderDiscountPaise, deliveryFeePaise, activeTipPaise],
+    [cart, menu, orderDiscountPaise, msEval.discountPaise, deliveryFeePaise, codFeePaise, activeTipPaise],
   );
 
   const upsellSuggestions = useMemo(() => {
@@ -513,6 +543,12 @@ export function CustomerOrderApp({
               deliveryAddress: fulfillment === "delivery" ? deliveryAddress.trim() : undefined,
               deliveryLandmark: fulfillment === "delivery" ? deliveryLandmark.trim() || undefined : undefined,
               deliveryPincode: fulfillment === "delivery" ? deliveryPincode.trim() || undefined : undefined,
+              deliveryAreaId: fulfillment === "delivery" ? webCart?.deliveryAreaId || undefined : undefined,
+              selectedMilestoneId: webCart?.selectedMilestoneId || undefined,
+              paymentMethod: paymentChoice,
+              leaveAtDoor: fulfillment === "delivery" ? leaveAtDoor : false,
+              substitutionPreference: checkoutConfig?.substitutionPreferenceEnabled ? substitutionPref : undefined,
+              mapsLocationUrl: fulfillment === "delivery" ? mapsLocationUrl.trim() || undefined : undefined,
               tipPaise: activeTipPaise,
               scheduledFor: scheduleMode === "later" && scheduledFor ? new Date(scheduledFor).toISOString() : undefined,
               cutleryRequested,
@@ -1006,12 +1042,26 @@ export function CustomerOrderApp({
                   <dd className="font-medium text-ink">{fmt(menu.channel.packagingChargePaise)}</dd>
                 </div>
               ) : null}
+              {msEval.discountPaise > 0 ? (
+                <div className="flex justify-between text-emerald-700">
+                  <dt>Milestone Reward</dt>
+                  <dd className="font-semibold">-{fmt(msEval.discountPaise)}</dd>
+                </div>
+              ) : null}
               {embeddedInSite && fulfillment === "delivery" ? (
                 <div className="flex justify-between">
-                  <dt className="text-muted">Home Delivery Fee</dt>
+                  <dt className="text-muted">
+                    {msEval.freeDelivery ? "Milestone Delivery" : `Home Delivery Fee${areaResolved.area ? ` (${areaResolved.area.areaName})` : ""}`}
+                  </dt>
                   <dd className={deliveryFeePaise === 0 ? "font-bold text-emerald-700" : "font-medium text-ink"}>
                     {deliveryFeePaise === 0 ? "FREE" : fmt(deliveryFeePaise)}
                   </dd>
+                </div>
+              ) : null}
+              {codFeePaise > 0 ? (
+                <div className="flex justify-between">
+                  <dt className="text-muted">COD Fee</dt>
+                  <dd className="font-medium text-ink">{fmt(codFeePaise)}</dd>
                 </div>
               ) : null}
               {activeTipPaise > 0 ? (
@@ -1132,6 +1182,49 @@ export function CustomerOrderApp({
                         maxLength={20}
                         className="h-10 w-full rounded-xl border border-line bg-white px-3 text-sm font-medium focus:border-brand-500 focus:outline-none"
                       />
+                    </div>
+                    <input
+                      value={mapsLocationUrl}
+                      onChange={(e) => setMapsLocationUrl(e.target.value)}
+                      placeholder="Google Maps link (optional)"
+                      maxLength={300}
+                      className="h-10 w-full rounded-xl border border-line bg-white px-3 text-xs font-medium focus:border-brand-500 focus:outline-none"
+                    />
+                    {checkoutConfig.leaveAtDoorEnabled ? (
+                      <label className="flex items-center gap-2 text-xs font-semibold text-ink">
+                        <input
+                          type="checkbox"
+                          checked={leaveAtDoor}
+                          onChange={(e) => setLeaveAtDoor(e.target.checked)}
+                          className="size-4 accent-brand-700"
+                        />
+                        Leave at door
+                      </label>
+                    ) : null}
+                  </div>
+                ) : null}
+
+                {checkoutConfig.substitutionPreferenceEnabled ? (
+                  <div className="pt-2">
+                    <p className="mb-1.5 text-xs font-bold text-ink">If an item runs out</p>
+                    <div className="flex flex-wrap gap-2">
+                      {[
+                        { id: "call_me" as const, label: "Call me" },
+                        { id: "swap_similar" as const, label: "Swap similar" },
+                        { id: "remove" as const, label: "Remove" },
+                      ].map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setSubstitutionPref(opt.id)}
+                          className={cn(
+                            "rounded-xl border px-3 py-1.5 text-xs font-bold",
+                            substitutionPref === opt.id ? "border-brand-700 bg-brand-50 text-brand-950" : "border-line bg-white text-ink",
+                          )}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
                     </div>
                   </div>
                 ) : null}

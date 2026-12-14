@@ -24,6 +24,10 @@ type StoredCartState = {
   cutleryRequested: boolean;
   cookingNote: string;
   tipPaise: number;
+  deliveryAreaId: string;
+  deliveryAreaName: string;
+  deliveryPincode: string;
+  selectedMilestoneId: string | null;
 };
 
 const STORAGE_KEY = "af_web_cart_v1";
@@ -40,6 +44,12 @@ type CartContextValue = {
   setCookingNote: (v: string) => void;
   tipPaise: number;
   setTipPaise: (v: number) => void;
+  deliveryAreaId: string;
+  deliveryAreaName: string;
+  deliveryPincode: string;
+  setDeliveryLocation: (loc: { areaId: string; areaName: string; pincode: string }) => void;
+  selectedMilestoneId: string | null;
+  setSelectedMilestoneId: (id: string | null) => void;
   isOpen: boolean;
   openDrawer: () => void;
   closeDrawer: () => void;
@@ -69,6 +79,10 @@ export function CartProvider({
   const [cutleryRequested, setCutleryRequested] = useState(false);
   const [cookingNote, setCookingNote] = useState("");
   const [tipPaise, setTipPaise] = useState(0);
+  const [deliveryAreaId, setDeliveryAreaId] = useState("");
+  const [deliveryAreaName, setDeliveryAreaName] = useState("");
+  const [deliveryPincode, setDeliveryPincode] = useState("");
+  const [selectedMilestoneId, setSelectedMilestoneId] = useState<string | null>(null);
   const [isOpen, setIsOpen] = useState(false);
   const [hydrated, setHydrated] = useState(false);
 
@@ -87,6 +101,10 @@ export function CartProvider({
           if (typeof parsed.cutleryRequested === "boolean") setCutleryRequested(parsed.cutleryRequested);
           if (typeof parsed.cookingNote === "string") setCookingNote(parsed.cookingNote);
           if (typeof parsed.tipPaise === "number" && parsed.tipPaise >= 0) setTipPaise(parsed.tipPaise);
+          if (typeof parsed.deliveryAreaId === "string") setDeliveryAreaId(parsed.deliveryAreaId);
+          if (typeof parsed.deliveryAreaName === "string") setDeliveryAreaName(parsed.deliveryAreaName);
+          if (typeof parsed.deliveryPincode === "string") setDeliveryPincode(parsed.deliveryPincode);
+          if (typeof parsed.selectedMilestoneId === "string") setSelectedMilestoneId(parsed.selectedMilestoneId);
         }
       } catch {
         // ignore storage errors
@@ -102,12 +120,28 @@ export function CartProvider({
   useEffect(() => {
     if (!hydrated) return;
     try {
-      const state: StoredCartState = { items, fulfillment, cutleryRequested, cookingNote, tipPaise };
+      const state: StoredCartState = {
+        items,
+        fulfillment,
+        cutleryRequested,
+        cookingNote,
+        tipPaise,
+        deliveryAreaId,
+        deliveryAreaName,
+        deliveryPincode,
+        selectedMilestoneId,
+      };
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch {
       // ignore quota/private mode
     }
-  }, [hydrated, items, fulfillment, cutleryRequested, cookingNote, tipPaise]);
+  }, [hydrated, items, fulfillment, cutleryRequested, cookingNote, tipPaise, deliveryAreaId, deliveryAreaName, deliveryPincode, selectedMilestoneId]);
+
+  const setDeliveryLocation = useCallback((loc: { areaId: string; areaName: string; pincode: string }) => {
+    setDeliveryAreaId(loc.areaId);
+    setDeliveryAreaName(loc.areaName);
+    setDeliveryPincode(loc.pincode);
+  }, []);
 
   const openDrawer = useCallback(() => setIsOpen(true), []);
   const closeDrawer = useCallback(() => setIsOpen(false), []);
@@ -162,6 +196,12 @@ export function CartProvider({
         setCookingNote,
         tipPaise,
         setTipPaise,
+        deliveryAreaId,
+        deliveryAreaName,
+        deliveryPincode,
+        setDeliveryLocation,
+        selectedMilestoneId,
+        setSelectedMilestoneId,
         isOpen,
         openDrawer,
         closeDrawer,

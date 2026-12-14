@@ -16,7 +16,7 @@ import {
   Utensils,
   X,
 } from "lucide-react";
-import type { WebsiteConfig } from "@/lib/website-config";
+import { evaluateMilestones, resolveDeliveryArea, type WebsiteConfig } from "@/lib/website-config";
 import type { SiteSearchCatalog } from "./site-shell";
 import { formatMoney } from "@/lib/money";
 import { useWebCart } from "./cart-context";
@@ -43,14 +43,29 @@ export function CartDrawer({
   const progressPct =
     maxThreshold > 0 ? Math.min(100, Math.round((cart.subtotalPaise / maxThreshold) * 100)) : 100;
 
+  const msEval = evaluateMilestones(
+    cart.subtotalPaise,
+    milestones,
+    ck.milestoneRewardRule ?? "stack_all",
+    cart.selectedMilestoneId,
+  );
+
+  const areaResolved = resolveDeliveryArea(ck, {
+    areaId: cart.deliveryAreaId,
+    pincode: cart.deliveryPincode,
+  });
+
   const deliveryFeePaise =
     cart.fulfillment === "delivery"
-      ? ck.freeDeliveryThresholdPaise > 0 && cart.subtotalPaise >= ck.freeDeliveryThresholdPaise
+      ? msEval.freeDelivery || (areaResolved.freeAbovePaise > 0 && cart.subtotalPaise >= areaResolved.freeAbovePaise)
         ? 0
-        : ck.deliveryFeePaise
+        : areaResolved.feePaise
       : 0;
 
-  const payableEstimate = cart.subtotalPaise + deliveryFeePaise + (ck.enableTipping ? cart.tipPaise : 0);
+  const payableEstimate = Math.max(
+    0,
+    cart.subtotalPaise - msEval.discountPaise + deliveryFeePaise + (ck.enableTipping ? cart.tipPaise : 0),
+  );
 
   // Quick-add upsells from available catalog items not yet in cart
   const inCartIds = new Set(cart.items.map((i) => i.productId));
@@ -109,23 +124,23 @@ export function CartDrawer({
           </div>
         </div>
 
-        {/* Multi-Tier Milestone Bar */}
+        {/* Multi-Tier Segmented Milestone Bar */}
         {milestones.length > 0 && cart.items.length > 0 ? (
-          <div className="border-b border-white/10 bg-[#1B1917] px-5 py-3">
+          <div className="border-b border-white/10 bg-[#1B1917] px-5 py-3 space-y-2.5">
             <div className="flex items-center justify-between text-xs font-bold">
               {nextMilestone ? (
                 <span className="flex items-center gap-1.5 text-[#FF8A24]">
                   <Sparkles className="size-3.5 shrink-0" />
-                  Add {fmt(nextMilestone.thresholdPaise - cart.subtotalPaise)} more for {nextMilestone.title}
+                  Add {fmt(nextMilestone.thresholdPaise - cart.subtotalPaise)} more to unlock {nextMilestone.badgeLabel || nextMilestone.title}
                 </span>
               ) : (
                 <span className="flex items-center gap-1.5 text-emerald-400">
-                  <CheckCircle2 className="size-3.5 shrink-0" /> All order milestones unlocked!
+                  <CheckCircle2 className="size-3.5 shrink-0" /> All milestone rewards unlocked!
                 </span>
               )}
               <span className="text-[11px] text-[#F2E8D8]/60">{progressPct}%</span>
             </div>
-            <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-white/10">
+            <div className="h-2 w-full overflow-hidden rounded-full bg-white/10">
               <div
                 className="h-full rounded-full transition-all duration-300"
                 style={{
@@ -134,24 +149,55 @@ export function CartDrawer({
                 }}
               />
             </div>
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {milestones.map((m) => {
+            <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${Math.min(4, milestones.length)}, minmax(0, 1fr))` }}>
+              {milestones.slice(0, 4).map((m) => {
                 const unlocked = cart.subtotalPaise >= m.thresholdPaise;
                 return (
-                  <span
-                    key={m.id}
-                    className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                      unlocked
-                        ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
-                        : "bg-white/5 text-[#F2E8D8]/55 border border-white/10"
-                    }`}
-                  >
-                    {unlocked ? <CheckCircle2 className="size-2.5" /> : <Flame className="size-2.5" />}
-                    {m.title} ({fmt(m.thresholdPaise)})
-                  </span>
+                  <div key={m.id} className="flex flex-col items-center text-center">
+                    <span
+                      className={`grid size-5 place-items-center rounded-full text-[10px] font-bold ${
+                        unlocked ? "bg-emerald-500 text-white" : "border border-white/20 bg-black/30 text-[#F2E8D8]/50"
+                      }`}
+                    >
+                      {unlocked ? "✓" : "·"}
+                    </span>
+                    <span className="mt-1 text-[10px] font-bold text-[#F2E8D8]/85">{fmt(m.thresholdPaise)}</span>
+                    <span className="truncate max-w-full text-[9px] text-[#F2E8D8]/55">{m.badgeLabel || m.title}</span>
+                  </div>
                 );
               })}
             </div>
+
+            {msEval.unlocked.length > 0 ? (
+              <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-2.5">
+                <p className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-300">
+                  Unlocked Milestone Rewards {ck.milestoneRewardRule === "pick_one" && msEval.unlocked.length > 1 ? "(Pick 1)" : ""}
+                </p>
+                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                  {msEval.unlocked.map((m) => {
+                    const isApplied = msEval.applied.some((a) => a.id === m.id);
+                    const canPick = ck.milestoneRewardRule === "pick_one" && msEval.unlocked.length > 1;
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        disabled={!canPick}
+                        onClick={() => canPick && cart.setSelectedMilestoneId(m.id)}
+                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold transition ${
+                          isApplied
+                            ? "bg-emerald-500 text-white"
+                            : "border border-emerald-500/40 bg-black/20 text-emerald-200 hover:bg-emerald-500/20"
+                        }`}
+                      >
+                        {isApplied ? <CheckCircle2 className="size-2.5" /> : <Flame className="size-2.5" />}
+                        {m.badgeLabel || m.title}
+                        {m.rewardType === "free_gift" && m.giftName ? ` (${m.giftName})` : ""}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : null}
           </div>
         ) : null}
 
@@ -377,9 +423,15 @@ export function CartDrawer({
                 <span>Items Subtotal</span>
                 <span>{fmt(cart.subtotalPaise)}</span>
               </div>
+              {msEval.discountPaise > 0 ? (
+                <div className="flex justify-between text-emerald-400 font-semibold">
+                  <span>Milestone Discount</span>
+                  <span>-{fmt(msEval.discountPaise)}</span>
+                </div>
+              ) : null}
               {cart.fulfillment === "delivery" ? (
                 <div className="flex justify-between text-[#F2E8D8]/75">
-                  <span>Home Delivery Fee</span>
+                  <span>{msEval.freeDelivery ? "Milestone Delivery" : `Home Delivery${areaResolved.area ? ` (${areaResolved.area.areaName})` : ""}`}</span>
                   <span className={deliveryFeePaise === 0 ? "font-bold text-emerald-400" : ""}>
                     {deliveryFeePaise === 0 ? "FREE" : fmt(deliveryFeePaise)}
                   </span>

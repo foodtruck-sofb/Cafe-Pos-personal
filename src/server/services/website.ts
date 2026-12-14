@@ -9,7 +9,7 @@ import { audit } from "../audit";
 import { invalid, notFound } from "../errors";
 import { enforceRateLimit } from "../rate-limit";
 import { cached, invalidateCachePrefix } from "../cache";
-import { mergeWebsiteConfig, WebsiteConfigSchema, type WebsiteConfig } from "@/lib/website-config";
+import { mergeWebsiteConfig, resolveDeliveryArea, WebsiteConfigSchema, type WebsiteConfig } from "@/lib/website-config";
 import { getChannelByCode, getSettings } from "./business";
 import { loadChannelMenu } from "./menu";
 import { getDirectUpiConfig, getRazorpayConfig } from "./integrations/service";
@@ -618,6 +618,12 @@ export const WebOrderInput = z.object({
   deliveryAddress: z.string().trim().max(300).optional(),
   deliveryLandmark: z.string().trim().max(120).optional(),
   deliveryPincode: z.string().trim().max(20).optional(),
+  deliveryAreaId: z.string().trim().max(60).optional(),
+  selectedMilestoneId: z.string().trim().max(60).optional(),
+  paymentMethod: z.enum(["online", "counter"]).optional(),
+  leaveAtDoor: z.boolean().default(false),
+  substitutionPreference: z.enum(["call_me", "swap_similar", "remove"]).optional(),
+  mapsLocationUrl: z.string().trim().max(300).optional(),
   tipPaise: z.number().int().min(0).max(50_000).default(0),
   scheduledFor: z.string().trim().max(40).optional(),
   cutleryRequested: z.boolean().default(false),
@@ -636,6 +642,7 @@ export async function placeWebsiteOrder(
   if (o.fulfillment === "pickup" && !siteCfg.checkout.enablePickup) {
     throw invalid("Self pickup is currently disabled.");
   }
+  let resolvedArea = { area: null as { id: string; areaName: string } | null, feePaise: siteCfg.checkout.deliveryFeePaise, freeAbovePaise: siteCfg.checkout.freeDeliveryThresholdPaise, serviceable: true };
   if (o.fulfillment === "delivery") {
     if (!siteCfg.checkout.enableHomeDelivery) throw invalid("Home delivery is currently unavailable.");
     if (!o.deliveryAddress || o.deliveryAddress.trim().length < 5) {
@@ -644,14 +651,9 @@ export async function placeWebsiteOrder(
     if (!o.customerPhone) {
       throw invalid("Mobile number is required for home delivery.");
     }
-    const pins = siteCfg.checkout.serviceablePincodes
-      .split(",")
-      .map((p) => p.trim())
-      .filter(Boolean);
-    if (pins.length > 0) {
-      if (!o.deliveryPincode || !pins.includes(o.deliveryPincode.trim())) {
-        throw invalid(`Sorry, we currently deliver only to pin codes: ${pins.join(", ")}.`);
-      }
+    resolvedArea = resolveDeliveryArea(siteCfg.checkout, { areaId: o.deliveryAreaId, pincode: o.deliveryPincode });
+    if (!resolvedArea.serviceable) {
+      throw invalid("Sorry, we don't deliver to this area/pincode yet. You can request this pincode or choose Self Pickup.");
     }
   }
   if (o.fulfillment === "dine_in" && !siteCfg.checkout.enableDineIn) {
@@ -669,6 +671,21 @@ export async function placeWebsiteOrder(
   }
 
   const tipPaise = siteCfg.checkout.enableTipping ? o.tipPaise : 0;
+  const isCodDelivery = o.fulfillment === "delivery" && o.paymentMethod === "counter";
+  const codFeePaise = isCodDelivery ? siteCfg.checkout.codFeePaise : 0;
+  const codMaxLimitPaise = isCodDelivery ? siteCfg.checkout.codMaxLimitPaise : 0;
+
+  const extraNotes = [
+    o.notes,
+    resolvedArea.area ? `Area: ${resolvedArea.area.areaName}` : null,
+    o.leaveAtDoor && siteCfg.checkout.leaveAtDoorEnabled ? "Leave at door" : null,
+    o.substitutionPreference && siteCfg.checkout.substitutionPreferenceEnabled
+      ? `If unavailable: ${o.substitutionPreference.replace("_", " ")}`
+      : null,
+    o.mapsLocationUrl ? `Map: ${o.mapsLocationUrl}` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   const settings = await getSettings(db, input.businessId);
   const channel = await getChannelByCode(db, input.businessId, "qr");
@@ -688,7 +705,7 @@ export async function placeWebsiteOrder(
         birthday: o.customerBirthday,
         marketingConsent: o.marketingConsent,
       },
-      notes: o.notes,
+      notes: extraNotes || undefined,
       couponCode: o.couponCode || undefined,
       loyaltyPointsToRedeem: o.loyaltyPointsToRedeem,
       fulfillment: o.fulfillment,
@@ -706,11 +723,22 @@ export async function placeWebsiteOrder(
       deliveryRule:
         o.fulfillment === "delivery"
           ? {
-              feePaise: siteCfg.checkout.deliveryFeePaise,
-              freeThresholdPaise: siteCfg.checkout.freeDeliveryThresholdPaise,
+              feePaise: resolvedArea.feePaise,
+              freeThresholdPaise: resolvedArea.freeAbovePaise,
               minOrderPaise: siteCfg.checkout.minDeliveryOrderPaise,
+              gstRateBps: siteCfg.checkout.deliveryGstRateBps,
             }
           : undefined,
+      milestoneRule:
+        siteCfg.checkout.milestones.length > 0
+          ? {
+              milestones: siteCfg.checkout.milestones,
+              rule: siteCfg.checkout.milestoneRewardRule,
+              selectedMilestoneId: o.selectedMilestoneId,
+            }
+          : undefined,
+      codFeePaise,
+      codMaxLimitPaise,
     },
   );
 
