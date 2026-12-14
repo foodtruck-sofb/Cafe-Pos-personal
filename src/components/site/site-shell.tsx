@@ -267,13 +267,22 @@ function SiteShellInner({
                 <Bell className="size-5" />
                 <span className="absolute top-1.5 right-1.5 size-2 rounded-full" style={{ backgroundColor: effectivePrimary }} />
               </Link>
-              <Link
-                href="/onlineorders/order"
-                aria-label="Order Bag"
+              <button
+                type="button"
+                onClick={() => cart?.openDrawer()}
+                aria-label="Open Cart"
                 className="relative grid size-9 place-items-center rounded-xl text-stone-700 hover:bg-stone-100"
               >
                 <ShoppingBag className="size-5" />
-              </Link>
+                {cart && cart.count > 0 ? (
+                  <span
+                    className="absolute -top-0.5 -right-0.5 grid min-w-4 h-4 place-items-center rounded-full px-1 text-[10px] font-extrabold text-white"
+                    style={{ backgroundColor: effectivePrimary }}
+                  >
+                    {cart.count}
+                  </span>
+                ) : null}
+              </button>
             </div>
           </div>
 
@@ -482,10 +491,20 @@ function SiteShellInner({
                 <Heart className="size-4" />
                 <span>Offers</span>
               </Link>
-              <Link href="/onlineorders/order" className="flex flex-col items-center gap-0.5 text-[10px] font-semibold text-stone-600 hover:text-stone-900">
-                <ShoppingBag className="size-4" />
-                <span>Order</span>
-              </Link>
+              <button
+                type="button"
+                onClick={() => cart?.openDrawer()}
+                className="relative flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-extrabold text-white shadow-xs transition hover:brightness-110"
+                style={{ backgroundColor: effectivePrimary }}
+              >
+                <ShoppingBag className="size-3.5" />
+                <span>Cart</span>
+                {cart && cart.count > 0 ? (
+                  <span className="grid min-w-4 h-4 place-items-center rounded-full bg-black/25 px-1 text-[10px] font-extrabold">
+                    {cart.count}
+                  </span>
+                ) : null}
+              </button>
               <Link href="/onlineorders/rewards" className="hidden sm:flex flex-col items-center gap-0.5 text-[10px] font-semibold text-stone-600 hover:text-stone-900">
                 <UserRound className="size-4" />
                 <span>Rewards</span>
@@ -579,21 +598,27 @@ function SiteShellInner({
             const active = pathname === item.href;
             if (item.center) {
               return (
-                <Link
+                <button
                   key={item.label}
-                  href={item.href}
+                  type="button"
+                  onClick={() => cart?.openDrawer()}
                   className="-mt-5 flex flex-col items-center justify-center gap-0.5"
                 >
                   <span
-                    className="ft-btn-spring grid size-12 place-items-center rounded-full text-white shadow-lg ring-4 ring-white"
+                    className="relative ft-btn-spring grid size-12 place-items-center rounded-full text-white shadow-lg ring-4 ring-white"
                     style={{ backgroundColor: effectivePrimary }}
                   >
                     <Icon className="size-5" />
+                    {cart && cart.count > 0 ? (
+                      <span className="absolute -top-1 -right-1 grid min-w-5 h-5 place-items-center rounded-full bg-stone-950 px-1 text-[10px] font-extrabold text-white ring-2 ring-white">
+                        {cart.count}
+                      </span>
+                    ) : null}
                   </span>
                   <span className="text-[10px] font-extrabold" style={{ color: effectivePrimary }}>
-                    {item.label}
+                    Cart
                   </span>
-                </Link>
+                </button>
               );
             }
             return (
