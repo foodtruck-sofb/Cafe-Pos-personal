@@ -1,7 +1,9 @@
 import { cache } from "react";
 import { revalidatePath } from "next/cache";
 import { and, asc, desc, eq, gte, inArray, isNull, or, sql } from "drizzle-orm";
+import sharp from "sharp";
 import { z } from "zod";
+import { sniff } from "../uploads";
 import type { Db, DbOrTx } from "../db/create";
 import * as s from "../db/schema";
 import { assertCan, type Actor, type PublicActor } from "../actor";
@@ -624,6 +626,7 @@ export const WebOrderInput = z.object({
   leaveAtDoor: z.boolean().default(false),
   substitutionPreference: z.enum(["call_me", "swap_similar", "remove"]).optional(),
   mapsLocationUrl: z.string().trim().max(300).optional(),
+  paymentScreenshotUrl: z.string().trim().max(300).optional(),
   tipPaise: z.number().int().min(0).max(50_000).default(0),
   scheduledFor: z.string().trim().max(40).optional(),
   cutleryRequested: z.boolean().default(false),
@@ -683,6 +686,7 @@ export async function placeWebsiteOrder(
       ? `If unavailable: ${o.substitutionPreference.replace("_", " ")}`
       : null,
     o.mapsLocationUrl ? `Map: ${o.mapsLocationUrl}` : null,
+    o.paymentScreenshotUrl ? `Payment proof: ${o.paymentScreenshotUrl}` : null,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -894,4 +898,40 @@ export async function verifyWebsiteRazorpayPayment(
     }
     return { paid: st.status === "paid", status: "confirmed" };
   });
+}
+
+export async function uploadPublicPaymentProof(
+  db: Db,
+  businessId: string,
+  ip: string | null,
+  file: File,
+): Promise<{ url: string }> {
+  await enforceRateLimit(db, `pay-proof:${ip ?? "unknown"}`, 10, 10 * 60, "Too many uploads. Please try again shortly.");
+  if (!file || file.size === 0) throw invalid("Choose a payment screenshot to upload.");
+  if (file.size > 4 * 1024 * 1024) throw invalid("Screenshot must be 4 MB or smaller.");
+  const buf = Buffer.from(await file.arrayBuffer());
+  const kind = sniff(buf);
+  if (!kind || !["png", "jpg", "webp"].includes(kind)) {
+    throw invalid("Upload a valid PNG, JPG, or WebP screenshot.");
+  }
+  const mimeType = kind === "png" ? "image/png" : kind === "webp" ? "image/webp" : "image/jpeg";
+  const meta = await sharp(buf).metadata().catch(() => ({ width: null, height: null }));
+  const safeName = (file.name || `upi-proof.${kind}`).replace(/[^\w.-]+/g, "_").slice(0, 80);
+
+  const [row] = await db
+    .insert(s.mediaAssets)
+    .values({
+      businessId,
+      filename: safeName,
+      altText: "UPI Payment Screenshot",
+      category: "general",
+      mimeType,
+      sizeBytes: buf.length,
+      width: meta.width ?? null,
+      height: meta.height ?? null,
+      dataBase64: buf.toString("base64"),
+    })
+    .returning({ id: s.mediaAssets.id });
+
+  return { url: `/api/media/${row.id}` };
 }

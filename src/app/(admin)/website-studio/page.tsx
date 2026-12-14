@@ -1,4 +1,6 @@
+import { eq, sql } from "drizzle-orm";
 import { db } from "@/server/db/client";
+import * as s from "@/server/db/schema";
 import { requirePermission } from "@/server/auth/context";
 import { getChannelByCode, getSettings } from "@/server/services/business";
 import { getDirectUpiConfig, getRazorpayConfig } from "@/server/services/integrations/service";
@@ -42,6 +44,18 @@ export default async function WebsiteStudioPage() {
     menuCategories = [];
   }
 
+  const startOfDay = new Date();
+  startOfDay.setHours(0, 0, 0, 0);
+  const [orderStatsRow] = await db
+    .select({
+      ordersToday: sql<number>`count(*) filter (where ${s.orders.placedAt} >= ${startOfDay})::int`,
+      waitingToAccept: sql<number>`count(*) filter (where ${s.orders.status} in ('open', 'pending_payment'))::int`,
+      toDeliver: sql<number>`count(*) filter (where ${s.orders.status} in ('confirmed', 'preparing', 'ready'))::int`,
+      cancelledToday: sql<number>`count(*) filter (where ${s.orders.placedAt} >= ${startOfDay} and ${s.orders.status} = 'cancelled')::int`,
+    })
+    .from(s.orders)
+    .where(eq(s.orders.businessId, actor.businessId));
+
   return (
     <WebsiteStudioClient
       initialConfig={config}
@@ -51,6 +65,12 @@ export default async function WebsiteStudioPage() {
       plans={plans}
       customerPasses={customerPasses}
       menuCategories={menuCategories}
+      storeStats={{
+        ordersToday: orderStatsRow?.ordersToday ?? 0,
+        waitingToAccept: orderStatsRow?.waitingToAccept ?? 0,
+        toDeliver: orderStatsRow?.toDeliver ?? 0,
+        cancelledToday: orderStatsRow?.cancelledToday ?? 0,
+      }}
       gatewayStatus={{
         upiId: directUpi?.upiId ?? "",
         payeeName: directUpi?.payeeName ?? settings.displayName,

@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { AssetManagerPanel, AssetPickerField } from "@/components/admin/asset-manager";
 import { CheckoutSettingsPanel } from "@/components/admin/checkout-settings-panel";
+import { StudioOverviewPanel } from "@/components/admin/studio-overview-panel";
 import { Button } from "@/components/ui/button";
 import { Badge, Card, CardBody, CardHeader } from "@/components/ui/layout";
 import { useAction, useToast } from "@/components/ui/client";
@@ -116,6 +117,7 @@ export function WebsiteStudioClient({
   customerPasses,
   menuCategories,
   gatewayStatus,
+  storeStats,
 }: {
   initialConfig: WebsiteConfig;
   businessName: string;
@@ -125,10 +127,16 @@ export function WebsiteStudioClient({
   customerPasses: CustomerPassRow[];
   menuCategories: StudioMenuCategory[];
   gatewayStatus: GatewayStatus;
+  storeStats?: {
+    ordersToday: number;
+    waitingToAccept: number;
+    toDeliver: number;
+    cancelledToday: number;
+  };
 }) {
   const toast = useToast();
   const fmt = (p: number) => formatMoney(p, currency, locale);
-  const [tab, setTab] = useState<"brand" | "sliders" | "assets" | "menu" | "home" | "pages" | "custom" | "passes" | "checkout" | "offline">("brand");
+  const [tab, setTab] = useState<"overview" | "brand" | "sliders" | "assets" | "menu" | "home" | "pages" | "custom" | "passes" | "checkout" | "offline">("overview");
   const [config, setConfig] = useState<WebsiteConfig>(initialConfig);
   const [expandedSectionId, setExpandedSectionId] = useState<string | null>(initialConfig.homeSections[0]?.id ?? null);
   const [selectedCustomPageId, setSelectedCustomPageId] = useState<string | null>(initialConfig.customPages[0]?.id ?? null);
@@ -306,6 +314,7 @@ export function WebsiteStudioClient({
       {/* Tabs */}
       <div className="flex flex-wrap gap-2 border-b border-line pb-3">
         {[
+          { id: "overview", label: "Overview", icon: Globe },
           { id: "brand", label: "Brand, Colors & Nav", icon: Palette },
           { id: "sliders", label: "Hero Sliders", icon: Sparkles },
           { id: "assets", label: "Asset Library", icon: ImagePlus },
@@ -336,6 +345,15 @@ export function WebsiteStudioClient({
           );
         })}
       </div>
+
+      {/* TAB 0: OVERVIEW */}
+      {tab === "overview" ? (
+        <StudioOverviewPanel
+          config={config}
+          menuCategories={menuCategories}
+          storeStats={storeStats ?? { ordersToday: 0, waitingToAccept: 0, toDeliver: 0, cancelledToday: 0 }}
+        />
+      ) : null}
 
       {/* TAB 1: BRAND, NAV & CONTACT */}
       {tab === "brand" ? (

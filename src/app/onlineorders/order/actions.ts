@@ -8,6 +8,7 @@ import {
   lookupCustomerPortalByPhone,
   placeWebsiteOrder,
   previewPublicCoupon,
+  uploadPublicPaymentProof,
 } from "@/server/services/website";
 import type { CouponPreviewResult, CustomerLoyaltySummary, PlaceOrderInput, PlaceOrderResult } from "@/components/ordering/customer-order-app";
 
@@ -144,6 +145,20 @@ export async function requestPincodeAction(input: { pincode: string; areaName?: 
       invalidateCachePrefix("website:");
     }
     return { ok: true as const };
+  } catch (err) {
+    return toActionError(err);
+  }
+}
+
+export async function uploadPaymentProofAction(formData: FormData) {
+  try {
+    const businessId = await getPrimaryBusinessId(dbClient);
+    if (!businessId) return { ok: false as const, error: "Store is not configured." };
+    const ip = await requestIp();
+    const file = formData.get("file");
+    if (!(file instanceof File)) return { ok: false as const, error: "Choose an image file." };
+    const data = await uploadPublicPaymentProof(dbClient, businessId, ip, file);
+    return { ok: true as const, url: data.url };
   } catch (err) {
     return toActionError(err);
   }

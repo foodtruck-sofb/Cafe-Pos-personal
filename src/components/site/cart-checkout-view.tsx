@@ -1,0 +1,909 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import {
+  CheckCircle2,
+  Copy,
+  Crosshair,
+  ExternalLink,
+  Flame,
+  Gift,
+  Loader2,
+  MapPin,
+  QrCode,
+  ShieldCheck,
+  Smartphone,
+  Store,
+  Tag,
+  Truck,
+  Upload,
+  Utensils,
+  X,
+} from "lucide-react";
+import QRCode from "qrcode";
+import { buildUpiUri } from "@/lib/upi";
+import { formatMoney } from "@/lib/money";
+import { resolveDeliveryArea, type WebsiteConfig } from "@/lib/website-config";
+import {
+  createRazorpayCheckoutAction,
+  placeWebsiteOrderAction,
+  previewCouponAction,
+  requestPincodeAction,
+  uploadPaymentProofAction,
+  verifyRazorpayCheckoutAction,
+} from "@/app/onlineorders/order/actions";
+import type { WebCartItem } from "./cart-context";
+import { useWebCart } from "./cart-context";
+
+type FreeGiftPreview = {
+  id: string;
+  name: string;
+  pricePaise: number;
+  imageUrl?: string | null;
+};
+
+type PaymentOption = "cod" | "direct_upi" | "razorpay";
+
+function buildTimeSlots(): { value: string; label: string }[] {
+  const slots: { value: string; label: string }[] = [{ value: "express", label: "Express (30–45 mins)" }];
+  const hours = [12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22];
+  for (const h of hours) {
+    const start = `${h > 12 ? h - 12 : h}:00 ${h >= 12 ? "PM" : "AM"}`;
+    const endH = h + 1;
+    const end = `${endH > 12 ? endH - 12 : endH}:00 ${endH >= 12 ? "PM" : "AM"}`;
+    slots.push({ value: `${String(h).padStart(2, "0")}:00`, label: `${start} – ${end}` });
+  }
+  return slots;
+}
+
+const TIME_SLOTS = buildTimeSlots();
+
+function todayIso(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+function tomorrowIso(): string {
+  const d = new Date(Date.now() + 86_400_000);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+export function CartCheckoutView({
+  config,
+  currency,
+  locale,
+  channelId,
+  businessName,
+  directUpi,
+  razorpayEnabled,
+  msEval,
+  freeGiftItems,
+  freeGiftSavingsPaise,
+  appliedCoupon,
+  onApplyCoupon,
+  onRemoveCoupon,
+  onOrderSuccess,
+}: {
+  config: WebsiteConfig;
+  currency: string;
+  locale: string;
+  channelId?: string;
+  businessName: string;
+  directUpi: { upiId: string; payeeName: string; merchantCode?: string } | null;
+  razorpayEnabled: boolean;
+  msEval: { freeDelivery: boolean; discountPaise: number };
+  freeGiftItems: FreeGiftPreview[];
+  freeGiftSavingsPaise: number;
+  appliedCoupon: { code: string; name: string; discountPaise: number } | null;
+  onApplyCoupon: (c: { code: string; name: string; discountPaise: number }) => void;
+  onRemoveCoupon: () => void;
+  onOrderSuccess: (order: { orderNumber: string; publicToken: string; totalPaise: number; status: string }) => void;
+}) {
+  const cart = useWebCart()!;
+  const ck = config.checkout;
+  const fmt = (p: number) => formatMoney(p, currency, locale);
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [address, setAddress] = useState("");
+  const [pincode, setPincode] = useState(cart.deliveryPincode || "");
+  const [mapsUrl, setMapsUrl] = useState("");
+  const [leaveAtDoor, setLeaveAtDoor] = useState(false);
+  const [substitution, setSubstitution] = useState<"call_me" | "swap_similar" | "remove">("call_me");
+  const [scheduleDay, setScheduleDay] = useState<"today" | "tomorrow">("today");
+  const [scheduleDate, setScheduleDate] = useState(todayIso);
+  const [timeSlot, setTimeSlot] = useState("express");
+
+  const defaultPay: PaymentOption =
+    ck.allowDirectUpi && directUpi
+      ? "direct_upi"
+      : ck.allowRazorpay && razorpayEnabled
+        ? "razorpay"
+        : "cod";
+  const [paymentOption, setPaymentOption] = useState<PaymentOption>(defaultPay);
+  const [upiQrDataUrl, setUpiQrDataUrl] = useState<string>("");
+  const [copiedUpi, setCopiedUpi] = useState(false);
+  const [proofUrl, setProofUrl] = useState("");
+  const [uploadingProof, setUploadingProof] = useState(false);
+
+  const [couponInput, setCouponInput] = useState("");
+  const [couponError, setCouponError] = useState<string | null>(null);
+  const [checkingCoupon, setCheckingCoupon] = useState(false);
+
+  const [pinRequesting, setPinRequesting] = useState(false);
+  const [pinRequestedMsg, setPinRequestedMsg] = useState<string | null>(null);
+  const [locatingGps, setLocatingGps] = useState(false);
+
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const areaResolved = resolveDeliveryArea(ck, {
+    areaId: cart.deliveryAreaId,
+    pincode: pincode || cart.deliveryPincode,
+  });
+
+  const deliveryFeePaise =
+    cart.fulfillment === "delivery"
+      ? msEval.freeDelivery || (areaResolved.freeAbovePaise > 0 && cart.subtotalPaise >= areaResolved.freeAbovePaise)
+        ? 0
+        : areaResolved.feePaise
+      : 0;
+
+  const freeThreshold = areaResolved.freeAbovePaise > 0 ? areaResolved.freeAbovePaise : ck.freeDeliveryThresholdPaise;
+  const remainingForFreeDelivery =
+    cart.fulfillment === "delivery" && deliveryFeePaise > 0 && freeThreshold > cart.subtotalPaise
+      ? freeThreshold - cart.subtotalPaise
+      : 0;
+
+  const isCod = paymentOption === "cod";
+  const codFeePaise = cart.fulfillment === "delivery" && isCod ? ck.codFeePaise : 0;
+  const activeTipPaise = ck.enableTipping ? cart.tipPaise : 0;
+  const couponDiscountPaise = appliedCoupon?.discountPaise ?? 0;
+
+  const payableTotal = Math.max(
+    0,
+    cart.subtotalPaise - couponDiscountPaise - msEval.discountPaise + deliveryFeePaise + codFeePaise + activeTipPaise,
+  );
+
+  const upiUri = directUpi
+    ? buildUpiUri({
+        upiId: directUpi.upiId,
+        payeeName: directUpi.payeeName || businessName,
+        amountPaise: payableTotal,
+        transactionNote: `${businessName} Online Order`,
+        merchantCode: directUpi.merchantCode,
+      })
+    : "";
+
+  useEffect(() => {
+    let active = true;
+    if (paymentOption === "direct_upi" && upiUri) {
+      QRCode.toDataURL(upiUri, { width: 200, margin: 1 })
+        .then((url) => {
+          if (active) setUpiQrDataUrl(url);
+        })
+        .catch(() => {
+          if (active) setUpiQrDataUrl("");
+        });
+    }
+    return () => {
+      active = false;
+    };
+  }, [paymentOption, upiUri]);
+
+  async function handleUseCurrentLocation() {
+    if (!navigator.geolocation) {
+      setError("Geolocation is not supported by your browser.");
+      return;
+    }
+    setLocatingGps(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setMapsUrl(`https://maps.google.com/?q=${pos.coords.latitude.toFixed(6)},${pos.coords.longitude.toFixed(6)}`);
+        setLocatingGps(false);
+      },
+      () => {
+        setError("Could not read your GPS location. Please paste your Maps link manually.");
+        setLocatingGps(false);
+      },
+      { enableHighAccuracy: true, timeout: 8000 },
+    );
+  }
+
+  async function handleUploadProof(file: File) {
+    setUploadingProof(true);
+    setError(null);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await uploadPaymentProofAction(fd);
+      if (res.ok) {
+        setProofUrl(res.url);
+      } else {
+        setError(res.error);
+      }
+    } finally {
+      setUploadingProof(false);
+    }
+  }
+
+  async function handleApplyCoupon() {
+    if (!channelId || !couponInput.trim()) return;
+    setCheckingCoupon(true);
+    setCouponError(null);
+    try {
+      const res = await previewCouponAction(channelId, couponInput.trim().toUpperCase(), cart.subtotalPaise, phone.trim() || undefined);
+      if (res.ok) {
+        onApplyCoupon({ code: res.code, name: res.name, discountPaise: res.discountPaise });
+        setCouponInput("");
+      } else {
+        setCouponError(res.error);
+      }
+    } finally {
+      setCheckingCoupon(false);
+    }
+  }
+
+  async function handleRequestPincode() {
+    if (!pincode.trim()) return;
+    setPinRequesting(true);
+    try {
+      const res = await requestPincodeAction({
+        pincode: pincode.trim(),
+        areaName: areaResolved.area?.areaName ?? "",
+        phone: phone.trim(),
+      });
+      setPinRequestedMsg(res.ok ? "Pincode requested! Our team has been notified." : res.error);
+    } finally {
+      setPinRequesting(false);
+    }
+  }
+
+  async function handleSubmitOrder() {
+    setError(null);
+    if (!name.trim()) return setError("Please enter your name.");
+    if (ck.requirePhone && phone.replace(/\D/g, "").length < 7) {
+      return setError("Please enter a valid 10-digit mobile number.");
+    }
+    if (cart.fulfillment === "delivery") {
+      if (address.trim().length < 5) return setError("Please enter your complete delivery address.");
+      if (!areaResolved.serviceable) return setError("This pincode is not in our delivery zone yet. Request it or choose Pickup.");
+    }
+    if (paymentOption === "direct_upi" && ck.requireUpiScreenshot && !proofUrl) {
+      return setError("Please attach your UPI payment screenshot before confirming.");
+    }
+
+    let scheduledFor: string | undefined;
+    if (ck.enableScheduledOrders && timeSlot !== "express") {
+      const candidate = new Date(`${scheduleDate}T${timeSlot}:00`);
+      if (!Number.isNaN(candidate.getTime()) && candidate.getTime() > Date.now()) {
+        scheduledFor = candidate.toISOString();
+      }
+    }
+
+    setSubmitting(true);
+    try {
+      const idempotencyKey = `web-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+      const res = await placeWebsiteOrderAction({
+        idempotencyKey,
+        items: cart.items.map((i: WebCartItem) => ({
+          variantId: i.variantId,
+          quantity: i.quantity,
+          modifierOptionIds: i.modifierOptionIds,
+          notes: i.notes,
+        })),
+        customerName: name.trim(),
+        customerPhone: phone.trim() || undefined,
+        marketingConsent: false,
+        notes: cart.cookingNote.trim() || undefined,
+        couponCode: appliedCoupon?.code,
+        fulfillment: cart.fulfillment,
+        deliveryAddress: cart.fulfillment === "delivery" ? address.trim() : undefined,
+        deliveryPincode: cart.fulfillment === "delivery" ? (pincode.trim() || cart.deliveryPincode || undefined) : undefined,
+        deliveryAreaId: cart.fulfillment === "delivery" ? (areaResolved.area?.id ?? (cart.deliveryAreaId || undefined)) : undefined,
+        selectedMilestoneId: cart.selectedMilestoneId ?? undefined,
+        paymentMethod: paymentOption === "cod" ? "counter" : "online",
+        leaveAtDoor: cart.fulfillment === "delivery" && leaveAtDoor,
+        substitutionPreference: ck.substitutionPreferenceEnabled ? substitution : undefined,
+        mapsLocationUrl: cart.fulfillment === "delivery" && mapsUrl.trim() ? mapsUrl.trim() : undefined,
+        paymentScreenshotUrl: paymentOption === "direct_upi" && proofUrl ? proofUrl : undefined,
+        tipPaise: activeTipPaise,
+        scheduledFor,
+        cutleryRequested: cart.cutleryRequested,
+      });
+
+      if (!res.ok) {
+        setError(res.error);
+        return;
+      }
+
+      if (paymentOption === "razorpay" && razorpayEnabled) {
+        const rz = await createRazorpayCheckoutAction(res.data.publicToken);
+        if (rz.ok && typeof window !== "undefined") {
+          const w = window as unknown as {
+            Razorpay?: new (opts: Record<string, unknown>) => { open: () => void };
+          };
+          if (w.Razorpay) {
+            const rzp = new w.Razorpay({
+              key: rz.data.keyId,
+              amount: rz.data.amountPaise,
+              currency: rz.data.currency,
+              name: businessName,
+              description: `Order #${res.data.orderNumber}`,
+              order_id: rz.data.razorpayOrderId,
+              prefill: { name: name.trim(), contact: phone.trim() },
+              handler: async (resp: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) => {
+                await verifyRazorpayCheckoutAction({
+                  publicToken: res.data.publicToken,
+                  razorpayOrderId: resp.razorpay_order_id,
+                  razorpayPaymentId: resp.razorpay_payment_id,
+                  razorpaySignature: resp.razorpay_signature,
+                });
+                onOrderSuccess(res.data);
+              },
+            });
+            rzp.open();
+            return;
+          }
+        }
+      }
+
+      onOrderSuccess(res.data);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <>
+      <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
+        {/* Fulfillment Switcher */}
+        <div className="rounded-2xl border border-white/10 bg-[#1B1917] p-3.5 space-y-3">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-[#F2E8D8]/60">Fulfillment</p>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {ck.enableHomeDelivery ? (
+              <button
+                type="button"
+                onClick={() => cart.setFulfillment("delivery")}
+                className={`flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2.5 text-xs font-bold transition ${
+                  cart.fulfillment === "delivery"
+                    ? "border-[#F36A18] bg-[#F36A18]/20 text-[#FF8A24]"
+                    : "border-white/10 bg-[#101010] text-[#F2E8D8]/75 hover:text-white"
+                }`}
+              >
+                <Truck className="size-3.5" /> Home Delivery
+              </button>
+            ) : null}
+            {ck.enablePickup ? (
+              <button
+                type="button"
+                onClick={() => cart.setFulfillment("pickup")}
+                className={`flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2.5 text-xs font-bold transition ${
+                  cart.fulfillment === "pickup"
+                    ? "border-[#F36A18] bg-[#F36A18]/20 text-[#FF8A24]"
+                    : "border-white/10 bg-[#101010] text-[#F2E8D8]/75 hover:text-white"
+                }`}
+              >
+                <Store className="size-3.5" /> Pickup at Shop
+              </button>
+            ) : null}
+            {ck.enableDineIn ? (
+              <button
+                type="button"
+                onClick={() => cart.setFulfillment("dine_in")}
+                className={`flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2.5 text-xs font-bold transition ${
+                  cart.fulfillment === "dine_in"
+                    ? "border-[#F36A18] bg-[#F36A18]/20 text-[#FF8A24]"
+                    : "border-white/10 bg-[#101010] text-[#F2E8D8]/75 hover:text-white"
+                }`}
+              >
+                <Utensils className="size-3.5" /> Dine-In
+              </button>
+            ) : null}
+          </div>
+
+          {ck.enableScheduledOrders ? (
+            <div className="space-y-2 border-t border-white/10 pt-3">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-semibold text-[#F2E8D8]/70">
+                  {cart.fulfillment === "delivery" ? "Delivery date & time slot" : "Pickup date & time slot"}
+                </span>
+                <div className="flex gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setScheduleDay("today");
+                      setScheduleDate(todayIso());
+                    }}
+                    className={`rounded-lg px-2.5 py-1 text-[11px] font-bold ${
+                      scheduleDay === "today" ? "bg-[#F36A18] text-white" : "border border-white/15 bg-[#101010] text-[#F2E8D8]/70"
+                    }`}
+                  >
+                    Today
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setScheduleDay("tomorrow");
+                      setScheduleDate(tomorrowIso());
+                    }}
+                    className={`rounded-lg px-2.5 py-1 text-[11px] font-bold ${
+                      scheduleDay === "tomorrow" ? "bg-[#F36A18] text-white" : "border border-white/15 bg-[#101010] text-[#F2E8D8]/70"
+                    }`}
+                  >
+                    Tomorrow
+                  </button>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  type="date"
+                  value={scheduleDate}
+                  min={todayIso()}
+                  onChange={(e) => setScheduleDate(e.target.value)}
+                  className="h-9 rounded-xl border border-white/10 bg-[#101010] px-2.5 text-xs text-[#F2E8D8]"
+                />
+                <select
+                  value={timeSlot}
+                  onChange={(e) => setTimeSlot(e.target.value)}
+                  className="h-9 rounded-xl border border-white/10 bg-[#101010] px-2.5 text-xs text-[#F2E8D8]"
+                >
+                  {TIME_SLOTS.map((sl) => (
+                    <option key={sl.value} value={sl.value}>
+                      {sl.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          ) : null}
+        </div>
+
+        {/* YOUR DETAILS */}
+        <div className="rounded-2xl border border-white/10 bg-[#1B1917] p-3.5 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[#F2E8D8]/60">Your Details</p>
+            {cart.fulfillment === "delivery" && areaResolved.area ? (
+              <span className="rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[10px] font-bold text-emerald-300">
+                Area: {areaResolved.area.areaName}
+              </span>
+            ) : null}
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <label className="block text-[11px] font-semibold text-[#F2E8D8]/75">
+              Name
+              <input
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Your name"
+                className="mt-1 h-9 w-full rounded-xl border border-white/10 bg-[#101010] px-3 text-xs text-[#F2E8D8] placeholder:text-[#F2E8D8]/35 focus:border-[#F36A18] focus:outline-none"
+              />
+            </label>
+            <label className="block text-[11px] font-semibold text-[#F2E8D8]/75">
+              Mobile (saves orders)
+              <input
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder="10-digit number"
+                className="mt-1 h-9 w-full rounded-xl border border-white/10 bg-[#101010] px-3 text-xs text-[#F2E8D8] placeholder:text-[#F2E8D8]/35 focus:border-[#F36A18] focus:outline-none"
+              />
+            </label>
+          </div>
+
+          {cart.fulfillment === "delivery" ? (
+            <>
+              <div className="grid grid-cols-3 gap-2">
+                <label className="col-span-2 block text-[11px] font-semibold text-[#F2E8D8]/75">
+                  Delivery address
+                  <input
+                    value={address}
+                    onChange={(e) => setAddress(e.target.value)}
+                    placeholder="House / flat / street / landmark"
+                    className="mt-1 h-9 w-full rounded-xl border border-white/10 bg-[#101010] px-3 text-xs text-[#F2E8D8] placeholder:text-[#F2E8D8]/35 focus:border-[#F36A18] focus:outline-none"
+                  />
+                </label>
+                <label className="block text-[11px] font-semibold text-[#F2E8D8]/75">
+                  Pincode
+                  <input
+                    value={pincode}
+                    onChange={(e) => {
+                      setPincode(e.target.value);
+                      setPinRequestedMsg(null);
+                    }}
+                    placeholder="500001"
+                    className="mt-1 h-9 w-full rounded-xl border border-white/10 bg-[#101010] px-2.5 text-xs text-[#F2E8D8] placeholder:text-[#F2E8D8]/35 focus:border-[#F36A18] focus:outline-none"
+                  />
+                </label>
+              </div>
+
+              {!areaResolved.serviceable && pincode.trim().length >= 4 ? (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-200">
+                  <span>We don&apos;t deliver to {pincode} yet.</span>
+                  <button
+                    type="button"
+                    disabled={pinRequesting}
+                    onClick={handleRequestPincode}
+                    className="rounded-lg bg-amber-500 px-2.5 py-1 text-[10px] font-bold text-black hover:bg-amber-400"
+                  >
+                    {pinRequesting ? "Requesting…" : "+ Request Pincode"}
+                  </button>
+                </div>
+              ) : null}
+              {pinRequestedMsg ? <p className="text-[11px] font-semibold text-emerald-300">{pinRequestedMsg}</p> : null}
+
+              {/* Google Maps Location */}
+              <div className="rounded-xl border border-white/10 bg-[#101010] p-2.5 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-1.5 text-[11px] font-semibold text-[#F2E8D8]/80">
+                    <MapPin className="size-3.5 text-emerald-400" /> Google Maps location (optional)
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={locatingGps}
+                      onClick={handleUseCurrentLocation}
+                      className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-[#1B1917] px-2 py-1 text-[10px] font-bold text-[#F2E8D8] hover:border-[#F36A18]"
+                    >
+                      <Crosshair className="size-3" /> {locatingGps ? "Locating…" : "Use current"}
+                    </button>
+                    <a
+                      href={mapsUrl || "https://maps.google.com"}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 text-[10px] font-bold text-[#FF8A24] hover:underline"
+                    >
+                      Maps <ExternalLink className="size-2.5" />
+                    </a>
+                  </div>
+                </div>
+                <input
+                  value={mapsUrl}
+                  onChange={(e) => setMapsUrl(e.target.value)}
+                  placeholder="Paste Google Maps or Live Location link"
+                  className="h-8 w-full rounded-lg border border-white/10 bg-[#141210] px-2.5 text-[11px] text-[#F2E8D8] placeholder:text-[#F2E8D8]/35 focus:border-[#F36A18] focus:outline-none"
+                />
+              </div>
+
+              {ck.leaveAtDoorEnabled ? (
+                <label className="flex items-center justify-between gap-2 text-xs font-semibold text-[#F2E8D8]/85">
+                  <span>Leave at door</span>
+                  <input
+                    type="checkbox"
+                    checked={leaveAtDoor}
+                    onChange={(e) => setLeaveAtDoor(e.target.checked)}
+                    className="size-4 accent-[#F36A18]"
+                  />
+                </label>
+              ) : null}
+            </>
+          ) : null}
+
+          {ck.enableCookingInstructions ? (
+            <label className="block text-[11px] font-semibold text-[#F2E8D8]/75">
+              Note for kitchen / delivery
+              <textarea
+                rows={2}
+                value={cart.cookingNote}
+                onChange={(e) => cart.setCookingNote(e.target.value)}
+                placeholder="Any special instructions..."
+                className="mt-1 w-full rounded-xl border border-white/10 bg-[#101010] px-3 py-2 text-xs text-[#F2E8D8] placeholder:text-[#F2E8D8]/35 focus:border-[#F36A18] focus:outline-none"
+              />
+            </label>
+          ) : null}
+
+          {ck.enableCutleryOption ? (
+            <label className="flex items-center justify-between gap-2 text-xs font-semibold text-[#F2E8D8]/85">
+              <span>Request cutlery &amp; tissues</span>
+              <input
+                type="checkbox"
+                checked={cart.cutleryRequested}
+                onChange={(e) => cart.setCutleryRequested(e.target.checked)}
+                className="size-4 accent-[#F36A18]"
+              />
+            </label>
+          ) : null}
+        </div>
+
+        {/* Preferences & Payment */}
+        <div className="rounded-2xl border border-white/10 bg-[#1B1917] p-3.5 space-y-3">
+          {ck.substitutionPreferenceEnabled ? (
+            <div>
+              <p className="text-[11px] font-semibold text-[#F2E8D8]/75">If an item runs out</p>
+              <div className="mt-1.5 grid grid-cols-3 gap-1.5">
+                {(
+                  [
+                    ["call_me", "Call me"],
+                    ["swap_similar", "Swap similar"],
+                    ["remove", "Remove"],
+                  ] as const
+                ).map(([val, lbl]) => (
+                  <button
+                    key={val}
+                    type="button"
+                    onClick={() => setSubstitution(val)}
+                    className={`rounded-xl border py-2 text-[11px] font-bold transition ${
+                      substitution === val
+                        ? "border-[#F36A18] bg-[#F36A18]/20 text-[#FF8A24]"
+                        : "border-white/10 bg-[#101010] text-[#F2E8D8]/70 hover:text-white"
+                    }`}
+                  >
+                    {lbl}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
+          <div>
+            <p className="text-[11px] font-semibold text-[#F2E8D8]/75">Payment preference</p>
+            <div className="mt-1.5 grid grid-cols-2 gap-2">
+              {((cart.fulfillment === "delivery" && ck.allowCashOnDelivery) ||
+                (cart.fulfillment !== "delivery" && ck.allowPayAtCounter)) ? (
+                <button
+                  type="button"
+                  onClick={() => setPaymentOption("cod")}
+                  className={`rounded-xl border px-2.5 py-2.5 text-[11px] font-bold transition ${
+                    paymentOption === "cod"
+                      ? "border-[#F36A18] bg-[#F36A18]/20 text-[#FF8A24]"
+                      : "border-white/10 bg-[#101010] text-[#F2E8D8]/70 hover:text-white"
+                  }`}
+                >
+                  {cart.fulfillment === "delivery" ? ck.codLabel : ck.counterPayLabel}
+                </button>
+              ) : null}
+
+              {ck.allowDirectUpi && directUpi ? (
+                <button
+                  type="button"
+                  onClick={() => setPaymentOption("direct_upi")}
+                  className={`rounded-xl border px-2.5 py-2.5 text-[11px] font-bold transition ${
+                    paymentOption === "direct_upi"
+                      ? "border-[#F36A18] bg-[#F36A18]/20 text-[#FF8A24]"
+                      : "border-white/10 bg-[#101010] text-[#F2E8D8]/70 hover:text-white"
+                  }`}
+                >
+                  UPI now (QR / App)
+                </button>
+              ) : null}
+
+              {ck.allowRazorpay && razorpayEnabled ? (
+                <button
+                  type="button"
+                  onClick={() => setPaymentOption("razorpay")}
+                  className={`col-span-2 rounded-xl border px-2.5 py-2.5 text-[11px] font-bold transition ${
+                    paymentOption === "razorpay"
+                      ? "border-[#F36A18] bg-[#F36A18]/20 text-[#FF8A24]"
+                      : "border-white/10 bg-[#101010] text-[#F2E8D8]/70 hover:text-white"
+                  }`}
+                >
+                  <ShieldCheck className="mr-1 inline size-3.5" /> Pay Online (Card / UPI / NetBanking)
+                </button>
+              ) : null}
+            </div>
+          </div>
+
+          {/* Direct UPI QR & Payment Proof */}
+          {paymentOption === "direct_upi" && directUpi ? (
+            <div className="rounded-xl border border-emerald-500/35 bg-emerald-950/25 p-3.5 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="flex items-center gap-1.5 text-xs font-bold text-emerald-300">
+                  <QrCode className="size-4" /> Scan &amp; pay {fmt(payableTotal)} via UPI
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(directUpi.upiId);
+                    setCopiedUpi(true);
+                    setTimeout(() => setCopiedUpi(false), 1800);
+                  }}
+                  className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 px-2 py-1 text-[10px] font-bold text-emerald-200 hover:bg-emerald-500/20"
+                >
+                  <Copy className="size-3" /> {copiedUpi ? "Copied" : "Copy ID"}
+                </button>
+              </div>
+
+              <div className="flex flex-col items-center rounded-xl bg-white p-3 text-center text-neutral-900">
+                {upiQrDataUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={upiQrDataUrl} alt="UPI Payment QR" className="size-36" />
+                ) : (
+                  <div className="grid size-36 place-items-center text-xs text-neutral-400">Generating QR…</div>
+                )}
+                <p className="mt-1.5 text-xs font-extrabold">{directUpi.payeeName || businessName}</p>
+                <p className="font-mono text-[11px] text-neutral-500">{directUpi.upiId}</p>
+                <a
+                  href={upiUri}
+                  className="mt-2.5 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2 text-xs font-bold text-neutral-900 hover:bg-neutral-100"
+                >
+                  <Smartphone className="size-3.5" /> Pay in UPI app ({fmt(payableTotal)})
+                </a>
+              </div>
+
+              <div>
+                <p className="text-[11px] font-bold text-emerald-200">
+                  Attach payment screenshot {ck.requireUpiScreenshot ? "(required)" : "(optional)"}
+                </p>
+                <p className="mt-0.5 text-[10px] text-[#F2E8D8]/60">
+                  After paying, upload your successful transaction screenshot for instant verification.
+                </p>
+                {proofUrl ? (
+                  <div className="mt-2 flex items-center justify-between rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-3 py-2 text-xs text-emerald-200">
+                    <span className="flex items-center gap-1.5 font-semibold">
+                      <CheckCircle2 className="size-4 text-emerald-400" /> Screenshot attached
+                    </span>
+                    <button type="button" onClick={() => setProofUrl("")} className="text-[#F2E8D8]/60 hover:text-red-400">
+                      <X className="size-3.5" />
+                    </button>
+                  </div>
+                ) : (
+                  <label className="mt-2 flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-emerald-500/50 bg-black/20 px-3 py-2.5 text-xs font-bold text-emerald-200 hover:bg-emerald-500/10">
+                    {uploadingProof ? <Loader2 className="size-4 animate-spin" /> : <Upload className="size-4" />}
+                    {uploadingProof ? "Uploading screenshot…" : "Tap to attach payment screenshot"}
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      className="hidden"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        if (f) handleUploadProof(f);
+                      }}
+                    />
+                  </label>
+                )}
+              </div>
+            </div>
+          ) : null}
+        </div>
+
+        {/* Promo / Coupon code */}
+        {channelId ? (
+          <div className="rounded-2xl border border-white/10 bg-[#1B1917] p-3.5">
+            <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#F2E8D8]/60">
+              <Tag className="size-3.5 text-[#FF8A24]" /> Promo / Coupon code
+            </p>
+            {appliedCoupon ? (
+              <div className="mt-2 flex items-center justify-between rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-3 py-2 text-xs text-emerald-200">
+                <span>
+                  <strong className="font-mono">{appliedCoupon.code}</strong> · -{fmt(appliedCoupon.discountPaise)}
+                </span>
+                <button type="button" onClick={onRemoveCoupon} className="text-emerald-200 hover:text-red-400">
+                  <X className="size-4" />
+                </button>
+              </div>
+            ) : (
+              <div className="mt-2 flex gap-2">
+                <input
+                  value={couponInput}
+                  onChange={(e) => {
+                    setCouponInput(e.target.value.toUpperCase());
+                    setCouponError(null);
+                  }}
+                  placeholder="ENTER COUPON CODE"
+                  className="h-9 flex-1 rounded-xl border border-white/10 bg-[#101010] px-3 font-mono text-xs uppercase text-[#F2E8D8] placeholder:text-[#F2E8D8]/35 focus:border-[#F36A18] focus:outline-none"
+                />
+                <button
+                  type="button"
+                  disabled={!couponInput.trim() || checkingCoupon}
+                  onClick={handleApplyCoupon}
+                  className="rounded-xl bg-[#F36A18] px-3.5 text-xs font-extrabold text-white disabled:opacity-40"
+                >
+                  {checkingCoupon ? "…" : "Apply"}
+                </button>
+              </div>
+            )}
+            {couponError ? <p className="mt-1.5 text-[11px] text-red-400">{couponError}</p> : null}
+          </div>
+        ) : null}
+
+        {/* Tip Presets */}
+        {ck.enableTipping && ck.tipPresetsPaise.length > 0 ? (
+          <div className="rounded-2xl border border-white/10 bg-[#1B1917] p-3.5">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[#F2E8D8]/60">Tip the Grill Team (Optional)</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {ck.tipPresetsPaise.map((amt) => {
+                const active = cart.tipPaise === amt;
+                return (
+                  <button
+                    key={amt}
+                    type="button"
+                    onClick={() => cart.setTipPaise(active ? 0 : amt)}
+                    className={`rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+                      active ? "border-[#F36A18] bg-[#F36A18]/20 text-[#FF8A24]" : "border-white/10 bg-[#101010] text-[#F2E8D8]/75"
+                    }`}
+                  >
+                    {fmt(amt)}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ) : null}
+
+        {/* Total Summary */}
+        <div className="rounded-2xl border border-white/10 bg-[#1B1917] p-3.5 space-y-1.5 text-xs">
+          <div className="flex justify-between text-[#F2E8D8]/75">
+            <span>Sub Total ({cart.count} {cart.count === 1 ? "Item" : "Items"})</span>
+            <span>{fmt(cart.subtotalPaise)}</span>
+          </div>
+          {couponDiscountPaise > 0 ? (
+            <div className="flex justify-between font-semibold text-emerald-400">
+              <span>Coupon ({appliedCoupon?.code})</span>
+              <span>-{fmt(couponDiscountPaise)}</span>
+            </div>
+          ) : null}
+          {msEval.discountPaise > 0 ? (
+            <div className="flex justify-between font-semibold text-emerald-400">
+              <span>Milestone Discount</span>
+              <span>-{fmt(msEval.discountPaise)}</span>
+            </div>
+          ) : null}
+          {freeGiftItems.length > 0 ? (
+            <>
+              <div className="flex justify-between text-[#F2E8D8]/65">
+                <span className="flex items-center gap-1">
+                  <Gift className="size-3 text-emerald-400" />
+                  Free Gift{freeGiftItems.length > 1 ? `s (${freeGiftItems.length})` : `: ${freeGiftItems[0].name}`}
+                </span>
+                <span className="line-through">{fmt(freeGiftSavingsPaise)}</span>
+              </div>
+              <div className="flex justify-between font-semibold text-emerald-400">
+                <span>Free Gift Savings</span>
+                <span>-{fmt(freeGiftSavingsPaise)}</span>
+              </div>
+            </>
+          ) : null}
+          {cart.fulfillment === "delivery" ? (
+            <>
+              <div className="flex justify-between text-[#F2E8D8]/75">
+                <span>{msEval.freeDelivery ? "Milestone Delivery" : `Delivery Fee${areaResolved.area ? ` (${areaResolved.area.areaName})` : ""}`}</span>
+                <span className={deliveryFeePaise === 0 ? "font-bold text-emerald-400" : ""}>
+                  {deliveryFeePaise === 0 ? "FREE" : fmt(deliveryFeePaise)}
+                </span>
+              </div>
+              {remainingForFreeDelivery > 0 ? (
+                <p className="text-[11px] text-amber-300">Add {fmt(remainingForFreeDelivery)} more for FREE delivery</p>
+              ) : null}
+            </>
+          ) : null}
+          {codFeePaise > 0 ? (
+            <div className="flex justify-between text-[#F2E8D8]/75">
+              <span>COD Fee</span>
+              <span>{fmt(codFeePaise)}</span>
+            </div>
+          ) : null}
+          {activeTipPaise > 0 ? (
+            <div className="flex justify-between text-[#F2E8D8]/75">
+              <span>Kitchen Tip</span>
+              <span>{fmt(activeTipPaise)}</span>
+            </div>
+          ) : null}
+          <div className="flex justify-between border-t border-white/10 pt-2 text-sm font-extrabold text-[#F2E8D8]">
+            <span>Total</span>
+            <span>{fmt(payableTotal)}</span>
+          </div>
+          <p className="text-[10px] text-[#F2E8D8]/50">Prices include GST where applicable.</p>
+        </div>
+
+        {error ? (
+          <div className="rounded-xl border border-red-500/40 bg-red-500/15 px-3 py-2 text-xs font-semibold text-red-300">
+            {error}
+          </div>
+        ) : null}
+      </div>
+
+      {/* Sticky Confirm Footer */}
+      <div className="border-t border-white/10 bg-[#1B1917] p-4">
+        <button
+          type="button"
+          disabled={submitting || cart.items.length === 0}
+          onClick={handleSubmitOrder}
+          className="flex w-full items-center justify-center gap-2 rounded-xl py-3.5 text-sm font-extrabold text-white shadow-lg transition hover:brightness-110 disabled:opacity-50"
+          style={{ backgroundColor: config.brand.primaryColor || "#F36A18" }}
+        >
+          {submitting ? <Loader2 className="size-4 animate-spin" /> : <Flame className="size-4" />}
+          {submitting ? "Placing Order…" : `Confirm & Order · ${fmt(payableTotal)}`}
+        </button>
+      </div>
+    </>
+  );
+}

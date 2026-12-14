@@ -38,6 +38,9 @@ export type SiteSearchItem = {
   categoryId: string;
   categoryName: string;
   pricePaise: number;
+  defaultVariantId?: string;
+  defaultVariantName?: string;
+  hasRequiredOptions?: boolean;
   proteinGrams?: number | null;
   imageUrl?: string | null;
   keywords: string;
@@ -53,10 +56,18 @@ export type SiteSearchCatalog = {
 export function SiteShell({
   config,
   searchCatalog,
+  channelId,
+  businessName,
+  directUpi,
+  razorpayEnabled,
   children,
 }: {
   config: WebsiteConfig;
   searchCatalog?: SiteSearchCatalog;
+  channelId?: string;
+  businessName?: string;
+  directUpi?: { upiId: string; payeeName: string; merchantCode?: string } | null;
+  razorpayEnabled?: boolean;
   children: React.ReactNode;
 }) {
   return (
@@ -64,7 +75,14 @@ export function SiteShell({
       <SiteShellInner config={config} searchCatalog={searchCatalog}>
         {children}
       </SiteShellInner>
-      <CartDrawer config={config} searchCatalog={searchCatalog} />
+      <CartDrawer
+        config={config}
+        searchCatalog={searchCatalog}
+        channelId={channelId}
+        businessName={businessName}
+        directUpi={directUpi ?? null}
+        razorpayEnabled={Boolean(razorpayEnabled)}
+      />
     </CartProvider>
   );
 }

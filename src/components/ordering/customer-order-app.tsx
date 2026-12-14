@@ -44,6 +44,7 @@ export type PlaceOrderInput = {
   leaveAtDoor?: boolean;
   substitutionPreference?: "call_me" | "swap_similar" | "remove";
   mapsLocationUrl?: string;
+  paymentScreenshotUrl?: string;
   tipPaise?: number;
   scheduledFor?: string;
   cutleryRequested?: boolean;

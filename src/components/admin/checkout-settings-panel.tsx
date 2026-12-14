@@ -226,6 +226,7 @@ export function CheckoutSettingsPanel({
                 { key: "allowCashOnDelivery", label: "Cash on Delivery (COD)" },
                 { key: "allowDirectUpi", label: "Direct UPI QR / App" },
                 { key: "allowRazorpay", label: "Razorpay Gateway" },
+                { key: "requireUpiScreenshot", label: "Require UPI Screenshot" },
               ].map((p) => (
                 <label key={p.key} className="flex items-center justify-between gap-2 rounded-xl border border-line bg-canvas/50 px-3 py-2 text-xs font-bold">
                   <span>{p.label}</span>

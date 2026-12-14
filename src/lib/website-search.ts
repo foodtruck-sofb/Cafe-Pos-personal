@@ -13,7 +13,8 @@ type MenuLike = {
       imageUrl: string | null;
       proteinGrams: number | null;
       dietaryLabels: string[];
-      variants: { pricePaise: number }[];
+      variants: { id: string; name: string; pricePaise: number }[];
+      modifierGroups?: { minSelect: number }[];
     }[];
   }[];
 };
@@ -31,6 +32,10 @@ export function buildSearchCatalog(menu: MenuLike | null, currency: string, loca
         categoryId: c.id,
         categoryName: c.name,
         pricePaise: p.variants[0]?.pricePaise ?? 0,
+        defaultVariantId: p.variants[0]?.id,
+        defaultVariantName: p.variants[0]?.name ?? "Regular",
+        hasRequiredOptions:
+          p.variants.length > 1 || Boolean(p.modifierGroups?.some((g) => g.minSelect > 0)),
         proteinGrams: p.proteinGrams,
         imageUrl: p.imageUrl,
         keywords: `${p.description ?? ""} ${p.dietaryLabels.join(" ")}`,

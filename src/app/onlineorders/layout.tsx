@@ -38,6 +38,10 @@ export default async function OnlineOrdersLayout({ children }: { children: React
     <SiteShell
       config={bundle.config}
       searchCatalog={buildSearchCatalog(bundle.menu, bundle.settings.currency, bundle.settings.locale)}
+      channelId={bundle.channelId ?? undefined}
+      businessName={bundle.settings.displayName}
+      directUpi={bundle.directUpi}
+      razorpayEnabled={bundle.razorpayEnabled}
     >
       {children}
     </SiteShell>
