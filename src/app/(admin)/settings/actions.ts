@@ -39,6 +39,7 @@ export const saveSettingsAction = action(
     revalidate: ["/settings", "/dashboard"],
   },
   async (input, actor) => {
-    return updateSettings(db, actor, input);
+    const row = await updateSettings(db, actor, input);
+    return { displayName: row.displayName };
   },
 );
