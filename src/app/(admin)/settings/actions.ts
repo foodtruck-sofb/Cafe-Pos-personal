@@ -5,7 +5,7 @@ import { db } from "@/server/db/client";
 import { action } from "@/server/actions/safe-action";
 import { updateSettings } from "@/server/services/business";
 
-export const SaveSettingsInput = z.object({
+const SaveSettingsInput = z.object({
   displayName: z.string().trim().min(2).max(100),
   legalName: z.string().trim().max(120).nullish(),
   taxRegistrationNumber: z.string().trim().max(60).nullish(),
