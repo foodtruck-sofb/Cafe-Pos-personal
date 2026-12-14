@@ -22,7 +22,7 @@ export default async function WebsiteStudioPage() {
   let menuCategories: {
     id: string;
     name: string;
-    products: { id: string; displayName: string; available: boolean }[];
+    products: { id: string; displayName: string; available: boolean; pricePaise: number; imageUrl: string | null }[];
   }[] = [];
   try {
     const qrChannel = await getChannelByCode(db, actor.businessId, "qr");
@@ -30,7 +30,13 @@ export default async function WebsiteStudioPage() {
     menuCategories = menu.categories.map((c) => ({
       id: c.id,
       name: c.name,
-      products: c.products.map((p) => ({ id: p.id, displayName: p.displayName, available: p.available })),
+      products: c.products.map((p) => ({
+        id: p.id,
+        displayName: p.displayName,
+        available: p.available,
+        pricePaise: p.variants[0]?.pricePaise ?? 0,
+        imageUrl: p.imageUrl,
+      })),
     }));
   } catch {
     menuCategories = [];

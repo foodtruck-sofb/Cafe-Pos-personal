@@ -149,6 +149,7 @@ export const CartMilestoneSchema = z.object({
   rewardType: z.enum(["free_delivery", "percent_discount", "flat_discount", "free_gift"]).default("free_delivery"),
   rewardValue: z.number().int().min(0).max(500000).default(0),
   giftName: z.string().trim().max(80).default(""),
+  giftProductIds: z.array(z.string()).max(20).default([]),
   badgeLabel: z.string().trim().max(40).default(""),
   rewardText: z.string().trim().max(140).default(""),
 });
@@ -331,8 +332,8 @@ export const WebsiteConfigSchema = z.object({
       tipPresetsPaise: z.array(z.number().int().min(0).max(50000)).max(5).default([2000, 3000, 5000]),
       milestoneRewardRule: z.enum(["pick_one", "stack_all", "highest_only"]).default("stack_all"),
       milestones: z.array(CartMilestoneSchema).max(6).default([
-        { id: "ms-free-del", title: "Free Delivery", thresholdPaise: 49900, rewardType: "free_delivery", rewardValue: 0, giftName: "", badgeLabel: "Free Delivery", rewardText: "Free home delivery on orders ₹499+" },
-        { id: "ms-vip", title: "5% OFF", thresholdPaise: 79900, rewardType: "percent_discount", rewardValue: 5, giftName: "", badgeLabel: "5% Discount", rewardText: "Get 5% off on orders ₹799+" },
+        { id: "ms-free-del", title: "Free Delivery", thresholdPaise: 49900, rewardType: "free_delivery", rewardValue: 0, giftName: "", giftProductIds: [], badgeLabel: "Free Delivery", rewardText: "Free home delivery on orders ₹499+" },
+        { id: "ms-vip", title: "5% OFF", thresholdPaise: 79900, rewardType: "percent_discount", rewardValue: 5, giftName: "", giftProductIds: [], badgeLabel: "5% Discount", rewardText: "Get 5% off on orders ₹799+" },
       ]),
       seoPageTitle: z.string().trim().max(120).default(""),
       seoMetaDescription: z.string().trim().max(260).default(""),
@@ -379,8 +380,8 @@ export const WebsiteConfigSchema = z.object({
       tipPresetsPaise: [2000, 3000, 5000],
       milestoneRewardRule: "stack_all",
       milestones: [
-        { id: "ms-free-del", title: "Free Delivery", thresholdPaise: 49900, rewardType: "free_delivery", rewardValue: 0, giftName: "", badgeLabel: "Free Delivery", rewardText: "Free home delivery on orders ₹499+" },
-        { id: "ms-vip", title: "5% OFF", thresholdPaise: 79900, rewardType: "percent_discount", rewardValue: 5, giftName: "", badgeLabel: "5% Discount", rewardText: "Get 5% off on orders ₹799+" },
+        { id: "ms-free-del", title: "Free Delivery", thresholdPaise: 49900, rewardType: "free_delivery", rewardValue: 0, giftName: "", giftProductIds: [], badgeLabel: "Free Delivery", rewardText: "Free home delivery on orders ₹499+" },
+        { id: "ms-vip", title: "5% OFF", thresholdPaise: 79900, rewardType: "percent_discount", rewardValue: 5, giftName: "", giftProductIds: [], badgeLabel: "5% Discount", rewardText: "Get 5% off on orders ₹799+" },
       ],
       seoPageTitle: "",
       seoMetaDescription: "",
@@ -730,8 +731,8 @@ export function defaultWebsiteConfig(businessName = "ASH & FLAMES"): WebsiteConf
       tipPresetsPaise: [2000, 3000, 5000],
       milestoneRewardRule: "stack_all",
       milestones: [
-        { id: "ms-free-del", title: "Free Delivery", thresholdPaise: 49900, rewardType: "free_delivery", rewardValue: 0, giftName: "", badgeLabel: "Free Delivery", rewardText: "Free home delivery on orders ₹499+" },
-        { id: "ms-vip", title: "5% OFF", thresholdPaise: 79900, rewardType: "percent_discount", rewardValue: 5, giftName: "", badgeLabel: "5% Discount", rewardText: "Get 5% off on orders ₹799+" },
+        { id: "ms-free-del", title: "Free Delivery", thresholdPaise: 49900, rewardType: "free_delivery", rewardValue: 0, giftName: "", giftProductIds: [], badgeLabel: "Free Delivery", rewardText: "Free home delivery on orders ₹499+" },
+        { id: "ms-vip", title: "5% OFF", thresholdPaise: 79900, rewardType: "percent_discount", rewardValue: 5, giftName: "", giftProductIds: [], badgeLabel: "5% Discount", rewardText: "Get 5% off on orders ₹799+" },
       ],
       seoPageTitle: "",
       seoMetaDescription: "",
@@ -830,6 +831,7 @@ export function mergeWebsiteConfig(raw: unknown, businessName = "ASH & FLAMES"):
             rewardType: m.rewardType ?? "free_delivery",
             rewardValue: m.rewardValue ?? 0,
             giftName: m.giftName ?? "",
+            giftProductIds: Array.isArray(m.giftProductIds) ? m.giftProductIds : [],
             badgeLabel: m.badgeLabel ?? m.title,
             rewardText: m.rewardText ?? "",
           }))
@@ -926,11 +928,12 @@ export function evaluateMilestones(
   freeDelivery: boolean;
   discountPaise: number;
   freeGifts: string[];
+  freeGiftProductIds: string[];
 } {
   const sorted = [...milestones].sort((a, b) => a.thresholdPaise - b.thresholdPaise);
   const unlocked = sorted.filter((m) => subtotalPaise >= m.thresholdPaise);
   if (unlocked.length === 0) {
-    return { unlocked: [], applied: [], freeDelivery: false, discountPaise: 0, freeGifts: [] };
+    return { unlocked: [], applied: [], freeDelivery: false, discountPaise: 0, freeGifts: [], freeGiftProductIds: [] };
   }
 
   let applied: CartMilestone[] = unlocked;
@@ -944,6 +947,7 @@ export function evaluateMilestones(
   let freeDelivery = false;
   let discountPaise = 0;
   const freeGifts: string[] = [];
+  const freeGiftProductIds: string[] = [];
 
   for (const m of applied) {
     if (m.rewardType === "free_delivery") {
@@ -953,8 +957,11 @@ export function evaluateMilestones(
       discountPaise += Math.round((subtotalPaise * pct) / 100);
     } else if (m.rewardType === "flat_discount") {
       discountPaise += Math.min(subtotalPaise, Math.max(0, m.rewardValue));
-    } else if (m.rewardType === "free_gift" && m.giftName.trim()) {
-      freeGifts.push(m.giftName.trim());
+    } else if (m.rewardType === "free_gift") {
+      if (m.giftName.trim()) freeGifts.push(m.giftName.trim());
+      for (const pid of m.giftProductIds ?? []) {
+        if (pid && !freeGiftProductIds.includes(pid)) freeGiftProductIds.push(pid);
+      }
     }
   }
 
@@ -964,6 +971,7 @@ export function evaluateMilestones(
     freeDelivery,
     discountPaise: Math.min(subtotalPaise, discountPaise),
     freeGifts,
+    freeGiftProductIds,
   };
 }
 

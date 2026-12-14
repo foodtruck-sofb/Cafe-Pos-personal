@@ -190,4 +190,61 @@ describe("Ash & Flames Platform Upgrade", () => {
     expect(row2.deliveryFeePaise).toBe(0);
     expect(row2.totalPaise).toBe(50000);
   });
+
+  it("attaches 0-paise free gift order_items from real menu products when milestone is reached", async () => {
+    const db = await freshDb();
+    const { owner: actor, businessId } = await setupBusiness(db);
+
+    const cat = await saveCategory(db, actor, { name: "Charcoal", isActive: true });
+    const mainDish = await saveProduct(db, actor, {
+      categoryId: cat.id,
+      name: "Royal Seekh",
+      status: "active",
+      variants: [{ name: "Regular", basePricePaise: 30000, isDefault: true, isActive: true }],
+    });
+    const giftDish = await saveProduct(db, actor, {
+      categoryId: cat.id,
+      name: "Signature Mint Chutney",
+      status: "active",
+      variants: [{ name: "Regular", basePricePaise: 4000, isDefault: true, isActive: true }],
+    });
+    const [mainVariant] = await db.select().from(s.productVariants).where(eq(s.productVariants.productId, mainDish.id));
+
+    const cfg = defaultWebsiteConfig("ASH & FLAMES");
+    cfg.checkout.milestones = [
+      {
+        id: "gift-tier-1",
+        title: "Free Mint Chutney",
+        thresholdPaise: 50000,
+        rewardType: "free_gift",
+        rewardValue: 0,
+        giftName: "Signature Mint Chutney",
+        giftProductIds: [giftDish.id],
+        badgeLabel: "Free Gift",
+        rewardText: "Free Signature Mint Chutney",
+      },
+    ];
+    await saveWebsiteConfig(db, actor, cfg);
+
+    // Order >= 50000 (2 * 30000 = 60000) should include the 0-paise gift line
+    const order = await placeWebsiteOrder(db, {
+      businessId,
+      ip: "127.0.0.4",
+      order: {
+        idempotencyKey: "gift-milestone-1",
+        items: [{ variantId: mainVariant.id, quantity: 2, modifierOptionIds: [] }],
+        customerName: "Omer",
+        customerPhone: "9876543210",
+        fulfillment: "pickup",
+      },
+    });
+
+    const items = await db.select().from(s.orderItems).where(eq(s.orderItems.orderId, order.id));
+    expect(items).toHaveLength(2);
+    const giftLine = items.find((i) => i.productId === giftDish.id);
+    expect(giftLine).toBeDefined();
+    expect(giftLine?.unitPricePaise).toBe(0);
+    expect(giftLine?.lineTotalPaise).toBe(0);
+    expect(giftLine?.variantName).toBe("Free Gift");
+  });
 });

@@ -215,7 +215,35 @@ export async function createOrder(db: Db, actor: Actor, rawInput: CreateOrderInp
             ctx.milestoneRule.rule,
             ctx.milestoneRule.selectedMilestoneId,
           )
-        : { unlocked: [], applied: [], freeDelivery: false, discountPaise: 0, freeGifts: [] };
+        : { unlocked: [], applied: [], freeDelivery: false, discountPaise: 0, freeGifts: [], freeGiftProductIds: [] };
+
+      if (msEval.freeGiftProductIds.length > 0) {
+        const giftProductSet = new Set(msEval.freeGiftProductIds);
+        for (const cat of menu.categories) {
+          for (const p of cat.products) {
+            if (!giftProductSet.has(p.id) || !p.available) continue;
+            const v = p.variants.find((vr) => vr.available) ?? p.variants[0];
+            if (!v) continue;
+            lines.push({
+              key: `gift:${p.id}`,
+              productId: p.id,
+              variantId: v.id,
+              quantity: 1,
+              unitPricePaise: 0,
+              rates: [],
+              name: p.name,
+              variantName: "Free Gift",
+              basePricePaise: 0,
+              modifiersPaise: 0,
+              priceSource: "milestone_gift",
+              notes: "Milestone Free Gift",
+              kdsStation: p.kdsStation,
+              taxCategoryId: p.taxCategoryId,
+              modifiers: [],
+            });
+          }
+        }
+      }
 
       if (ctx.codMaxLimitPaise && ctx.codMaxLimitPaise > 0 && subtotalPreview > ctx.codMaxLimitPaise) {
         throw invalid(`Cash on Delivery is available only for orders up to ₹${Math.round(ctx.codMaxLimitPaise / 100)}. Please pay online.`);

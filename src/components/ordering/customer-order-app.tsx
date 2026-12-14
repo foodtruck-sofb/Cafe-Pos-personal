@@ -350,7 +350,26 @@ export function CustomerOrderApp({
           checkoutConfig.milestoneRewardRule ?? "stack_all",
           webCart?.selectedMilestoneId,
         )
-      : { unlocked: [], applied: [], freeDelivery: false, discountPaise: 0, freeGifts: [] };
+      : { unlocked: [], applied: [], freeDelivery: false, discountPaise: 0, freeGifts: [], freeGiftProductIds: [] };
+
+  const menuProductsById = useMemo(() => {
+    const map = new Map<string, MenuProduct>();
+    for (const c of menu.categories) {
+      for (const p of c.products) map.set(p.id, p);
+    }
+    return map;
+  }, [menu.categories]);
+
+  const freeGiftItems = msEval.freeGiftProductIds
+    .map((id) => menuProductsById.get(id))
+    .filter((p): p is MenuProduct => Boolean(p))
+    .map((p) => ({
+      id: p.id,
+      name: p.displayName,
+      imageUrl: p.imageUrl,
+      originalPricePaise: p.variants[0]?.pricePaise ?? 0,
+    }));
+  const freeGiftSavingsPaise = freeGiftItems.reduce((sum, g) => sum + Math.max(0, g.originalPricePaise), 0);
 
   const areaResolved =
     embeddedInSite && checkoutConfig
@@ -370,6 +389,7 @@ export function CustomerOrderApp({
       : 0;
   const activeTipPaise = embeddedInSite && checkoutConfig?.enableTipping ? tipPaise : 0;
 
+  const msDiscountPaise = msEval.discountPaise;
   const totals = useMemo(
     () =>
       cart.length
@@ -385,12 +405,12 @@ export function CustomerOrderApp({
               ...(codFeePaise > 0 ? [{ key: "cod", name: "COD Fee", amountPaise: codFeePaise, rates: [] }] : []),
               ...(activeTipPaise > 0 ? [{ key: "tip", name: "Kitchen Tip", amountPaise: activeTipPaise, rates: [] }] : []),
             ],
-            orderDiscountPaise: orderDiscountPaise + msEval.discountPaise,
+            orderDiscountPaise: orderDiscountPaise + msDiscountPaise,
             pricesIncludeTax: menu.pricesIncludeTax,
             roundToRupee: menu.roundToRupee,
           })
         : null,
-    [cart, menu, orderDiscountPaise, msEval.discountPaise, deliveryFeePaise, codFeePaise, activeTipPaise],
+    [cart, menu, orderDiscountPaise, msDiscountPaise, deliveryFeePaise, codFeePaise, activeTipPaise],
   );
 
   const upsellSuggestions = useMemo(() => {
@@ -868,6 +888,31 @@ export function CustomerOrderApp({
             {cart.length === 0 && (
               <li className="px-4 py-6 text-center text-sm text-muted">Your cart is empty.</li>
             )}
+            {freeGiftItems.map((gift) => (
+              <li key={`gift-${gift.id}`} className="flex items-center justify-between gap-3 bg-emerald-50/70 px-4 py-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  {gift.imageUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={gift.imageUrl} alt={gift.name} className="size-11 shrink-0 rounded-lg object-cover ring-1 ring-emerald-300" />
+                  ) : null}
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="truncate text-sm font-bold text-ink">{gift.name}</span>
+                      <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-extrabold text-white">
+                        FREE GIFT
+                      </span>
+                    </div>
+                    <p className="text-xs text-emerald-700">Unlocked Milestone Reward · Qty 1</p>
+                  </div>
+                </div>
+                <div className="text-right shrink-0">
+                  {gift.originalPricePaise > 0 ? (
+                    <span className="mr-1.5 text-xs text-muted line-through">{fmt(gift.originalPricePaise)}</span>
+                  ) : null}
+                  <span className="text-sm font-extrabold text-emerald-700">{fmt(0)}</span>
+                </div>
+              </li>
+            ))}
           </ul>
 
           {/* 1-Tap Combo Upsells */}
@@ -1047,6 +1092,18 @@ export function CustomerOrderApp({
                   <dt>Milestone Reward</dt>
                   <dd className="font-semibold">-{fmt(msEval.discountPaise)}</dd>
                 </div>
+              ) : null}
+              {freeGiftItems.length > 0 ? (
+                <>
+                  <div className="flex justify-between text-muted">
+                    <dt>Free Gift{freeGiftItems.length > 1 ? `s (${freeGiftItems.length})` : `: ${freeGiftItems[0].name}`}</dt>
+                    <dd className="line-through">{fmt(freeGiftSavingsPaise)}</dd>
+                  </div>
+                  <div className="flex justify-between text-emerald-700">
+                    <dt>Free Gift Savings</dt>
+                    <dd className="font-semibold">-{fmt(freeGiftSavingsPaise)}</dd>
+                  </div>
+                </>
               ) : null}
               {embeddedInSite && fulfillment === "delivery" ? (
                 <div className="flex justify-between">

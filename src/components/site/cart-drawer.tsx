@@ -55,6 +55,12 @@ export function CartDrawer({
     pincode: cart.deliveryPincode,
   });
 
+  const catalogById = new Map((searchCatalog?.items ?? []).map((it) => [it.id, it]));
+  const freeGiftItems = msEval.freeGiftProductIds
+    .map((id) => catalogById.get(id))
+    .filter((it): it is NonNullable<typeof it> => Boolean(it));
+  const freeGiftSavingsPaise = freeGiftItems.reduce((sum, it) => sum + Math.max(0, it.pricePaise), 0);
+
   const deliveryFeePaise =
     cart.fulfillment === "delivery"
       ? msEval.freeDelivery || (areaResolved.freeAbovePaise > 0 && cart.subtotalPaise >= areaResolved.freeAbovePaise)
@@ -322,6 +328,36 @@ export function CartDrawer({
                     </div>
                   </li>
                 ))}
+                {freeGiftItems.map((gift) => (
+                  <li key={`gift-${gift.id}`} className="flex items-center gap-3 bg-emerald-950/25 p-3.5">
+                    {gift.imageUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={gift.imageUrl} alt={gift.name} className="size-14 shrink-0 rounded-xl object-cover ring-1 ring-emerald-500/40" />
+                    ) : (
+                      <div className="grid size-14 shrink-0 place-items-center rounded-xl bg-emerald-500/15 text-emerald-400">
+                        <Flame className="size-5" />
+                      </div>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5">
+                        <p className="truncate text-sm font-bold text-[#F2E8D8]">{gift.name}</p>
+                        <span className="shrink-0 rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-extrabold text-emerald-300">
+                          FREE GIFT
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-emerald-300/80">Unlocked Milestone Reward</p>
+                      <div className="mt-1 flex items-center gap-2 text-xs">
+                        {gift.pricePaise > 0 ? (
+                          <span className="text-[#F2E8D8]/45 line-through">{fmt(gift.pricePaise)}</span>
+                        ) : null}
+                        <span className="font-extrabold text-emerald-400">{fmt(0)} (FREE)</span>
+                      </div>
+                    </div>
+                    <span className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2 py-1 text-[11px] font-bold text-emerald-300">
+                      ×1
+                    </span>
+                  </li>
+                ))}
               </ul>
 
               {/* Quick-Add Upsells */}
@@ -428,6 +464,18 @@ export function CartDrawer({
                   <span>Milestone Discount</span>
                   <span>-{fmt(msEval.discountPaise)}</span>
                 </div>
+              ) : null}
+              {freeGiftItems.length > 0 ? (
+                <>
+                  <div className="flex justify-between text-[#F2E8D8]/65">
+                    <span>Free Gift{freeGiftItems.length > 1 ? `s (${freeGiftItems.length})` : `: ${freeGiftItems[0].name}`}</span>
+                    <span className="line-through">{fmt(freeGiftSavingsPaise)}</span>
+                  </div>
+                  <div className="flex justify-between font-semibold text-emerald-400">
+                    <span>Free Gift Savings</span>
+                    <span>-{fmt(freeGiftSavingsPaise)}</span>
+                  </div>
+                </>
               ) : null}
               {cart.fulfillment === "delivery" ? (
                 <div className="flex justify-between text-[#F2E8D8]/75">
