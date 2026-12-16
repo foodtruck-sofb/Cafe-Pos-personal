@@ -9,6 +9,7 @@ import { formatMoney } from "@/lib/money";
 import { isWebsiteOrder } from "@/lib/order-notes";
 import { OrderStatusBadge, PaymentStatusBadge } from "@/components/status-badges";
 import { Button } from "@/components/ui/button";
+import { RiderShareButton } from "./rider-share-button";
 
 export type LiveOrderRow = {
   id: string;
@@ -267,6 +268,9 @@ export function OrdersLiveControls({
                           <OrderStatusBadge status={o.status} />
                           <PaymentStatusBadge status={o.paymentStatus} />
                         </div>
+                        {o.status === "ready" ? (
+                          <RiderShareButton orderId={o.id} orderNumber={o.orderNumber} compact />
+                        ) : null}
                         {col.nextAction ? (
                           <Button
                             size="sm"

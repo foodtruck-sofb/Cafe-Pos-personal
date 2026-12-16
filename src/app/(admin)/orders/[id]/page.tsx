@@ -13,6 +13,7 @@ import { STATUS_LABEL } from "@/lib/order-status";
 import { Badge, Card, CardBody, CardHeader, DescriptionList, Notice, PageHeader } from "@/components/ui/layout";
 import { LinkButton } from "@/components/ui/button";
 import { OrderStatusBadge, PaymentStatusBadge, DemoBadge } from "@/components/status-badges";
+import { RiderShareButton } from "@/components/orders/rider-share-button";
 import { OrderActions, RefundDecision } from "./order-actions";
 
 export const metadata = { title: "Order" };
@@ -47,6 +48,9 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
         description={`${displayChannel} · placed ${f.dateTime(o.placedAt)}${d.createdByName ? ` by ${d.createdByName}` : ""}`}
         actions={
           <>
+            {o.status === "ready" || o.fulfillment === "delivery" ? (
+              <RiderShareButton orderId={o.id} orderNumber={o.orderNumber} />
+            ) : null}
             <LinkButton href={`/receipt/${o.id}?print=1`} variant="secondary" target="_blank" className="shadow-sm">
               <Printer className="size-4" /> Receipt
             </LinkButton>
