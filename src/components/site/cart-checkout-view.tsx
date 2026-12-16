@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
+  AlertCircle,
   CheckCircle2,
   Copy,
   Crosshair,
@@ -166,6 +167,40 @@ export function CartCheckoutView({
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [errorField, setErrorField] = useState<"name" | "phone" | "address" | "pincode" | "maps" | "proof" | null>(null);
+
+  const nameRef = useRef<HTMLInputElement>(null);
+  const phoneRef = useRef<HTMLInputElement>(null);
+  const addressRef = useRef<HTMLInputElement>(null);
+  const pincodeRef = useRef<HTMLInputElement>(null);
+  const mapsRef = useRef<HTMLDivElement>(null);
+  const proofRef = useRef<HTMLDivElement>(null);
+
+  function raiseError(msg: string, field: "name" | "phone" | "address" | "pincode" | "maps" | "proof" | null = null) {
+    setError(msg);
+    setErrorField(field);
+    if (!field) return;
+    requestAnimationFrame(() => {
+      const target =
+        field === "name"
+          ? nameRef.current
+          : field === "phone"
+            ? phoneRef.current
+            : field === "address"
+              ? addressRef.current
+              : field === "pincode"
+                ? pincodeRef.current
+                : field === "maps"
+                  ? mapsRef.current
+                  : proofRef.current;
+      if (target) {
+        target.scrollIntoView({ behavior: "smooth", block: "center" });
+        if ("focus" in target && typeof target.focus === "function") {
+          target.focus({ preventScroll: true });
+        }
+      }
+    });
+  }
 
   // Keep paymentOption valid if fulfillment or gateway availability changes
   useEffect(() => {
@@ -238,23 +273,25 @@ export function CartCheckoutView({
 
   function handleUseCurrentLocation() {
     if (typeof window === "undefined" || !("geolocation" in navigator)) {
-      setError("Geolocation is not supported by your browser. Please paste your Maps link.");
+      raiseError("Geolocation is not supported by your browser. Please paste your Maps link.", "maps");
       return;
     }
     setError(null);
+    setErrorField(null);
     setLocatingGps(true);
 
     const onSuccess = (pos: GeolocationPosition) => {
       setMapsUrl(`https://maps.google.com/?q=${pos.coords.latitude.toFixed(6)},${pos.coords.longitude.toFixed(6)}`);
       setError(null);
+      setErrorField(null);
       setLocatingGps(false);
     };
 
     const onFinalError = (err: GeolocationPositionError) => {
       if (err.code === 1) {
-        setError("Location permission denied. Allow location access in your browser bar, or paste your Maps link below.");
+        raiseError("Location permission denied. Allow location access in your browser bar, or paste your Maps link below.", "maps");
       } else {
-        setError("Unable to detect location automatically. Please paste your Google Maps link below.");
+        raiseError("Unable to detect location automatically. Please paste your Google Maps link below.", "maps");
       }
       setLocatingGps(false);
     };
@@ -328,16 +365,17 @@ export function CartCheckoutView({
 
   async function handleSubmitOrder() {
     setError(null);
-    if (!name.trim()) return setError("Please enter your name.");
+    setErrorField(null);
+    if (!name.trim()) return raiseError("Please enter your name.", "name");
     if (ck.requirePhone && phone.replace(/\D/g, "").length < 7) {
-      return setError("Please enter a valid 10-digit mobile number.");
+      return raiseError("Please enter a valid 10-digit mobile number.", "phone");
     }
     if (cart.fulfillment === "delivery") {
-      if (address.trim().length < 5) return setError("Please enter your complete delivery address.");
-      if (!areaResolved.serviceable) return setError("This pincode is not in our delivery zone yet. Request it or choose Pickup.");
+      if (address.trim().length < 5) return raiseError("Please enter your complete delivery address.", "address");
+      if (!areaResolved.serviceable) return raiseError("This pincode is not in our delivery zone yet. Request it or choose Pickup.", "pincode");
     }
     if (paymentOption === "direct_upi" && ck.requireUpiScreenshot && !proofUrl) {
-      return setError("Please attach your UPI payment screenshot before confirming.");
+      return raiseError("Please attach your UPI payment screenshot before confirming.", "proof");
     }
 
     let scheduledFor: string | undefined;
@@ -439,6 +477,32 @@ export function CartCheckoutView({
   return (
     <>
       <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
+        {/* Sticky Top Alert Notification */}
+        {error ? (
+          <div
+            role="alert"
+            className={`sticky top-0 z-20 flex items-start justify-between gap-2.5 rounded-xl border px-3.5 py-2.5 text-xs font-semibold shadow-md backdrop-blur-sm ${
+              isLight ? "border-red-300 bg-red-50/95 text-red-800" : "border-red-500/50 bg-red-950/95 text-red-200"
+            }`}
+          >
+            <div className="flex items-start gap-2">
+              <AlertCircle className="mt-0.5 size-4 shrink-0 text-red-500" />
+              <span>{error}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setError(null);
+                setErrorField(null);
+              }}
+              aria-label="Dismiss alert"
+              className="rounded-md p-0.5 opacity-70 hover:opacity-100"
+            >
+              <X className="size-3.5" />
+            </button>
+          </div>
+        ) : null}
+
         {/* Fulfillment Switcher */}
         <div className={`${cardCls} space-y-3`}>
           <p className={`text-[11px] font-bold uppercase tracking-wider ${labelText}`}>Fulfillment</p>
@@ -552,19 +616,33 @@ export function CartCheckoutView({
             <label className={`block text-[11px] font-semibold ${fieldLabel}`}>
               Name
               <input
+                ref={nameRef}
                 value={name}
-                onChange={(e) => setName(e.target.value)}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  if (errorField === "name") {
+                    setError(null);
+                    setErrorField(null);
+                  }
+                }}
                 placeholder="Your name"
-                className={`mt-1 h-9 w-full rounded-xl border px-3 text-xs ${inputCls}`}
+                className={`mt-1 h-9 w-full rounded-xl border px-3 text-xs ${inputCls} ${errorField === "name" ? "ring-2 ring-red-500 border-red-500" : ""}`}
               />
             </label>
             <label className={`block text-[11px] font-semibold ${fieldLabel}`}>
               Mobile (saves orders)
               <input
+                ref={phoneRef}
                 value={phone}
-                onChange={(e) => setPhone(e.target.value)}
+                onChange={(e) => {
+                  setPhone(e.target.value);
+                  if (errorField === "phone") {
+                    setError(null);
+                    setErrorField(null);
+                  }
+                }}
                 placeholder="10-digit number"
-                className={`mt-1 h-9 w-full rounded-xl border px-3 text-xs ${inputCls}`}
+                className={`mt-1 h-9 w-full rounded-xl border px-3 text-xs ${inputCls} ${errorField === "phone" ? "ring-2 ring-red-500 border-red-500" : ""}`}
               />
             </label>
           </div>
@@ -575,22 +653,34 @@ export function CartCheckoutView({
                 <label className={`col-span-2 block text-[11px] font-semibold ${fieldLabel}`}>
                   Delivery address
                   <input
+                    ref={addressRef}
                     value={address}
-                    onChange={(e) => setAddress(e.target.value)}
+                    onChange={(e) => {
+                      setAddress(e.target.value);
+                      if (errorField === "address") {
+                        setError(null);
+                        setErrorField(null);
+                      }
+                    }}
                     placeholder="House / flat / street / landmark"
-                    className={`mt-1 h-9 w-full rounded-xl border px-3 text-xs ${inputCls}`}
+                    className={`mt-1 h-9 w-full rounded-xl border px-3 text-xs ${inputCls} ${errorField === "address" ? "ring-2 ring-red-500 border-red-500" : ""}`}
                   />
                 </label>
                 <label className={`block text-[11px] font-semibold ${fieldLabel}`}>
                   Pincode
                   <input
+                    ref={pincodeRef}
                     value={pincode}
                     onChange={(e) => {
                       setPincode(e.target.value);
                       setPinRequestedMsg(null);
+                      if (errorField === "pincode") {
+                        setError(null);
+                        setErrorField(null);
+                      }
                     }}
                     placeholder="500001"
-                    className={`mt-1 h-9 w-full rounded-xl border px-2.5 text-xs ${inputCls}`}
+                    className={`mt-1 h-9 w-full rounded-xl border px-2.5 text-xs ${inputCls} ${errorField === "pincode" ? "ring-2 ring-red-500 border-red-500" : ""}`}
                   />
                 </label>
               </div>
@@ -611,7 +701,12 @@ export function CartCheckoutView({
               {pinRequestedMsg ? <p className="text-[11px] font-semibold text-emerald-500">{pinRequestedMsg}</p> : null}
 
               {/* Google Maps Location */}
-              <div className={`rounded-xl border p-2.5 space-y-2 ${isLight ? "border-stone-200 bg-[#f9f8f6]" : "border-white/10 bg-[#101010]"}`}>
+              <div
+                ref={mapsRef}
+                className={`rounded-xl border p-2.5 space-y-2 ${isLight ? "border-stone-200 bg-[#f9f8f6]" : "border-white/10 bg-[#101010]"} ${
+                  errorField === "maps" ? "ring-2 ring-red-500 border-red-500" : ""
+                }`}
+              >
                 <div className="flex items-center justify-between gap-2">
                   <span className={`flex items-center gap-1.5 text-[11px] font-semibold ${fieldLabel}`}>
                     <MapPin className="size-3.5 text-emerald-500" /> Google Maps location (optional)
@@ -790,7 +885,7 @@ export function CartCheckoutView({
                 </a>
               </div>
 
-              <div>
+              <div ref={proofRef} className={errorField === "proof" ? "rounded-xl p-2 ring-2 ring-red-500" : ""}>
                 <p className={`text-[11px] font-bold ${isLight ? "text-emerald-900" : "text-emerald-200"}`}>
                   Attach payment screenshot {ck.requireUpiScreenshot ? "(required)" : "(optional)"}
                 </p>
@@ -957,12 +1052,6 @@ export function CartCheckoutView({
           </div>
           <p className={`text-[10px] ${labelText}`}>Prices include GST where applicable.</p>
         </div>
-
-        {error ? (
-          <div className={`rounded-xl border px-3 py-2 text-xs font-semibold ${isLight ? "border-red-200 bg-red-50 text-red-700" : "border-red-500/40 bg-red-500/15 text-red-300"}`}>
-            {error}
-          </div>
-        ) : null}
       </div>
 
       {/* Sticky Confirm Footer */}
