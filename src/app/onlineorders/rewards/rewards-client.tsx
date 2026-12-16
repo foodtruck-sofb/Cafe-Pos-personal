@@ -4,28 +4,35 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   Award,
+  Cake,
   Check,
   Copy,
   ExternalLink,
   Gift,
+  Heart,
   Lock,
   LogIn,
   LogOut,
+  Plus,
   Share2,
   ShieldCheck,
   ShoppingBag,
+  Sparkles,
   Stamp,
+  Trash2,
   UserPlus,
 } from "lucide-react";
 import { formatMoney } from "@/lib/money";
 import { clearCustomerSession, saveCustomerSession } from "@/lib/customer-session";
 import type { WebsiteConfig } from "@/lib/website-config";
+import type { SpecialOccasion } from "@/server/db/schema/people";
 import { useWebCart } from "@/components/site/cart-context";
 import {
   getAuthenticatedPortalAction,
   loginCustomerAction,
   logoutCustomerAction,
   registerCustomerAction,
+  updateCustomerCelebrationsAction,
 } from "./actions";
 
 type PortalData = NonNullable<Awaited<ReturnType<typeof getAuthenticatedPortalAction>>["portal"]>;
@@ -74,6 +81,25 @@ export function RewardsClient({
   const [sessionName, setSessionName] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
+  const [birthday, setBirthday] = useState("");
+  const [anniversary, setAnniversary] = useState("");
+  const [specialOccasions, setSpecialOccasions] = useState<SpecialOccasion[]>([]);
+  const [marketingConsent, setMarketingConsent] = useState(true);
+  const [newOccLabel, setNewOccLabel] = useState("Wife's Birthday");
+  const [newOccDate, setNewOccDate] = useState("");
+  const [newOccNote, setNewOccNote] = useState("");
+  const [savingCelebrations, setSavingCelebrations] = useState(false);
+  const [celebrationsMsg, setCelebrationsMsg] = useState<string | null>(null);
+  const [celebrationsErr, setCelebrationsErr] = useState<string | null>(null);
+
+  const hydrateCelebrations = (portal: PortalData | null) => {
+    if (!portal) return;
+    setBirthday(portal.birthday ?? "");
+    setAnniversary(portal.anniversary ?? "");
+    setSpecialOccasions(portal.specialOccasions ?? []);
+    setMarketingConsent(Boolean(portal.marketingConsent));
+  };
+
   useEffect(() => {
     let active = true;
     Promise.resolve().then(async () => {
@@ -82,6 +108,7 @@ export function RewardsClient({
         if (!active) return;
         if (res.authenticated && res.portal) {
           setData(res.portal);
+          hydrateCelebrations(res.portal);
           setSessionName(res.name);
           setPhone(res.phone);
           saveCustomerSession({ name: res.name, phone: res.phone });
@@ -106,6 +133,7 @@ export function RewardsClient({
         return;
       }
       setData(res.data.portal);
+      hydrateCelebrations(res.data.portal);
       setSessionName(res.data.name);
       saveCustomerSession({ name: res.data.name, phone: res.data.phone });
       setPassword("");
@@ -124,17 +152,46 @@ export function RewardsClient({
         phone: phone.trim(),
         password,
         email: email.trim() || undefined,
+        birthday: birthday || undefined,
+        anniversary: anniversary || undefined,
+        marketingConsent,
       });
       if (!res.ok) {
         setAuthError(res.error);
         return;
       }
       setData(res.data.portal);
+      hydrateCelebrations(res.data.portal);
       setSessionName(res.data.name);
       saveCustomerSession({ name: res.data.name, phone: res.data.phone });
       setPassword("");
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleSaveCelebrations = async (nextOccasions = specialOccasions) => {
+    setSavingCelebrations(true);
+    setCelebrationsMsg(null);
+    setCelebrationsErr(null);
+    try {
+      const res = await updateCustomerCelebrationsAction({
+        birthday: birthday || null,
+        anniversary: anniversary || null,
+        specialOccasions: nextOccasions,
+        marketingConsent,
+      });
+      if (!res.ok) {
+        setCelebrationsErr(res.error);
+        return;
+      }
+      if (res.data) {
+        setData(res.data);
+        hydrateCelebrations(res.data);
+      }
+      setCelebrationsMsg("Special days saved! We'll send you personalized offers & surprise menu ideas.");
+    } finally {
+      setSavingCelebrations(false);
     }
   };
 
@@ -223,6 +280,9 @@ export function RewardsClient({
                 <div>
                   <label className="block text-xs font-bold text-ink">Mobile Number</label>
                   <input
+                    name="customerPhone"
+                    type="tel"
+                    autoComplete="tel"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     inputMode="tel"
@@ -234,7 +294,9 @@ export function RewardsClient({
                 <div>
                   <label className="block text-xs font-bold text-ink">Password</label>
                   <input
+                    name="password"
                     type="password"
+                    autoComplete="current-password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     required
@@ -259,6 +321,9 @@ export function RewardsClient({
                 <div>
                   <label className="block text-xs font-bold text-ink">Full Name *</label>
                   <input
+                    name="fullName"
+                    type="text"
+                    autoComplete="name"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     required
@@ -269,6 +334,9 @@ export function RewardsClient({
                 <div>
                   <label className="block text-xs font-bold text-ink">Mobile Number *</label>
                   <input
+                    name="customerPhone"
+                    type="tel"
+                    autoComplete="tel"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     inputMode="tel"
@@ -280,7 +348,9 @@ export function RewardsClient({
                 <div>
                   <label className="block text-xs font-bold text-ink">Email (optional)</label>
                   <input
+                    name="email"
                     type="email"
+                    autoComplete="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="you@example.com"
@@ -290,7 +360,9 @@ export function RewardsClient({
                 <div>
                   <label className="block text-xs font-bold text-ink">Create Password * (min 6 chars)</label>
                   <input
+                    name="newPassword"
                     type="password"
+                    autoComplete="new-password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     required
@@ -299,7 +371,36 @@ export function RewardsClient({
                     className="mt-1 h-11 w-full rounded-xl border border-line bg-canvas px-3.5 text-sm font-medium text-ink focus:border-brand-500 focus:outline-none"
                   />
                 </div>
+                <div>
+                  <label className="block text-xs font-bold text-ink">Birthday (optional — for birthday treats)</label>
+                  <input
+                    name="birthday"
+                    type="date"
+                    value={birthday}
+                    onChange={(e) => setBirthday(e.target.value)}
+                    className="mt-1 h-11 w-full rounded-xl border border-line bg-canvas px-3.5 text-sm font-medium text-ink focus:border-brand-500 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-ink">Anniversary (optional — for special offers)</label>
+                  <input
+                    name="anniversary"
+                    type="date"
+                    value={anniversary}
+                    onChange={(e) => setAnniversary(e.target.value)}
+                    className="mt-1 h-11 w-full rounded-xl border border-line bg-canvas px-3.5 text-sm font-medium text-ink focus:border-brand-500 focus:outline-none"
+                  />
+                </div>
               </div>
+              <label className="flex items-center gap-2 text-xs text-muted">
+                <input
+                  type="checkbox"
+                  checked={marketingConsent}
+                  onChange={(e) => setMarketingConsent(e.target.checked)}
+                  className="size-4 rounded accent-orange-500"
+                />
+                <span>Send me exclusive birthday, anniversary &amp; surprise celebration offers</span>
+              </label>
               {authError ? <p className="text-xs font-semibold text-red-600">{authError}</p> : null}
               <button
                 type="submit"
@@ -440,6 +541,158 @@ export function RewardsClient({
               </div>
             </div>
           ) : null}
+
+          {/* Special Days & Surprise Celebrations */}
+          <div className="rounded-3xl border border-amber-200 bg-gradient-to-br from-amber-50/70 to-orange-50/40 p-6 shadow-xs space-y-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-orange-700">
+                  <Sparkles className="size-4" /> Special Days &amp; Surprise Celebrations (Optional)
+                </p>
+                <h2 className="mt-1 font-display text-lg font-extrabold text-ink">
+                  Birthdays, Anniversaries &amp; Loved Ones
+                </h2>
+                <p className="text-xs text-muted">
+                  Save your special dates — whether it&apos;s your birthday, anniversary, or surprising your wife/family — so we can send exclusive offers and curated celebration menus.
+                </p>
+              </div>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="rounded-2xl border border-line bg-white p-3.5">
+                <label className="flex items-center gap-1.5 text-xs font-bold text-ink">
+                  <Cake className="size-3.5 text-orange-600" /> Your Birthday
+                </label>
+                <input
+                  type="date"
+                  value={birthday}
+                  onChange={(e) => setBirthday(e.target.value)}
+                  className="mt-1.5 h-10 w-full rounded-xl border border-line bg-canvas px-3 text-xs font-medium text-ink"
+                />
+              </div>
+              <div className="rounded-2xl border border-line bg-white p-3.5">
+                <label className="flex items-center gap-1.5 text-xs font-bold text-ink">
+                  <Heart className="size-3.5 text-rose-600" /> Anniversary
+                </label>
+                <input
+                  type="date"
+                  value={anniversary}
+                  onChange={(e) => setAnniversary(e.target.value)}
+                  className="mt-1.5 h-10 w-full rounded-xl border border-line bg-canvas px-3 text-xs font-medium text-ink"
+                />
+              </div>
+            </div>
+
+            {/* Additional Special Occasions */}
+            <div className="rounded-2xl border border-line bg-white p-4 space-y-3">
+              <p className="text-xs font-bold text-ink">Add Another Special Occasion (Wife&apos;s Birthday, Family Celebration, etc.)</p>
+              <div className="flex flex-wrap gap-1.5">
+                {["Wife's Birthday", "Husband's Birthday", "Parents' Anniversary", "Kids' Birthday", "Surprise Dinner"].map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => setNewOccLabel(preset)}
+                    className={
+                      newOccLabel === preset
+                        ? "rounded-full bg-brand-800 px-2.5 py-1 text-[11px] font-bold text-white"
+                        : "rounded-full border border-line bg-canvas px-2.5 py-1 text-[11px] font-semibold text-muted hover:text-ink"
+                    }
+                  >
+                    {preset}
+                  </button>
+                ))}
+              </div>
+              <div className="grid gap-2 sm:grid-cols-3">
+                <input
+                  type="text"
+                  value={newOccLabel}
+                  onChange={(e) => setNewOccLabel(e.target.value)}
+                  placeholder="Occasion (e.g. Wife's Birthday)"
+                  className="h-10 rounded-xl border border-line bg-canvas px-3 text-xs text-ink"
+                />
+                <input
+                  type="date"
+                  value={newOccDate}
+                  onChange={(e) => setNewOccDate(e.target.value)}
+                  className="h-10 rounded-xl border border-line bg-canvas px-3 text-xs text-ink"
+                />
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={newOccNote}
+                    onChange={(e) => setNewOccNote(e.target.value)}
+                    placeholder="Note (e.g. Loves Malai Tikka)"
+                    className="h-10 flex-1 rounded-xl border border-line bg-canvas px-3 text-xs text-ink"
+                  />
+                  <button
+                    type="button"
+                    disabled={!newOccLabel.trim() || !newOccDate}
+                    onClick={() => {
+                      const next: SpecialOccasion[] = [
+                        ...specialOccasions,
+                        {
+                          id: crypto.randomUUID(),
+                          occasion: newOccLabel.trim(),
+                          date: newOccDate,
+                          ...(newOccNote.trim() ? { note: newOccNote.trim() } : {}),
+                        },
+                      ];
+                      setSpecialOccasions(next);
+                      setNewOccDate("");
+                      setNewOccNote("");
+                    }}
+                    className="inline-flex h-10 shrink-0 items-center gap-1 rounded-xl bg-brand-800 px-3 text-xs font-bold text-white disabled:opacity-40"
+                  >
+                    <Plus className="size-3.5" /> Add
+                  </button>
+                </div>
+              </div>
+
+              {specialOccasions.length > 0 ? (
+                <div className="divide-y divide-line rounded-xl border border-line bg-canvas/50">
+                  {specialOccasions.map((occ) => (
+                    <div key={occ.id} className="flex items-center justify-between gap-2 px-3 py-2 text-xs">
+                      <div>
+                        <span className="font-bold text-ink">{occ.occasion}</span>
+                        <span className="ml-2 text-muted">{occ.date}</span>
+                        {occ.note ? <span className="ml-2 italic text-muted">· {occ.note}</span> : null}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setSpecialOccasions((prev) => prev.filter((x) => x.id !== occ.id))}
+                        aria-label={`Remove ${occ.occasion}`}
+                        className="rounded-lg p-1 text-muted hover:bg-red-50 hover:text-red-600"
+                      >
+                        <Trash2 className="size-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <label className="flex items-center gap-2 text-xs font-medium text-ink">
+                <input
+                  type="checkbox"
+                  checked={marketingConsent}
+                  onChange={(e) => setMarketingConsent(e.target.checked)}
+                  className="size-4 rounded accent-orange-500"
+                />
+                <span>Send me special occasion offers &amp; custom celebration menus</span>
+              </label>
+              <button
+                type="button"
+                disabled={savingCelebrations}
+                onClick={() => handleSaveCelebrations()}
+                className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-brand-800 px-5 text-xs font-bold text-white shadow-xs hover:bg-brand-900 disabled:opacity-40"
+              >
+                {savingCelebrations ? "Saving…" : "Save Special Days"}
+              </button>
+            </div>
+            {celebrationsMsg ? <p className="text-xs font-semibold text-emerald-700">{celebrationsMsg}</p> : null}
+            {celebrationsErr ? <p className="text-xs font-semibold text-red-600">{celebrationsErr}</p> : null}
+          </div>
 
           {/* Order History with Status, Live Tracking & Working Reorder */}
           <div className="rounded-3xl border border-line bg-surface p-6 shadow-xs">

@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import type { Db } from "../db/create";
 import * as s from "../db/schema";
+import type { SpecialOccasion } from "../db/schema/people";
 import { hashPassword, safeEqual, verifyPassword } from "../crypto";
 import { invalid } from "../errors";
 import { enforceRateLimit } from "../rate-limit";
@@ -31,11 +32,15 @@ export async function ensureCustomerAccountsTable(db: Db): Promise<void> {
             "phone" text NOT NULL,
             "email" text,
             "password_hash" text NOT NULL,
+            "anniversary" date,
+            "special_occasions" jsonb DEFAULT '[]'::jsonb NOT NULL,
             "last_login_at" timestamp with time zone,
             "created_at" timestamp with time zone DEFAULT now() NOT NULL,
             "updated_at" timestamp with time zone DEFAULT now() NOT NULL
           )
         `);
+        await db.execute(sql`ALTER TABLE "customer_accounts" ADD COLUMN IF NOT EXISTS "anniversary" date`);
+        await db.execute(sql`ALTER TABLE "customer_accounts" ADD COLUMN IF NOT EXISTS "special_occasions" jsonb DEFAULT '[]'::jsonb NOT NULL`);
         await db.execute(sql`
           CREATE UNIQUE INDEX IF NOT EXISTS "customer_accounts_biz_phone_uq"
           ON "customer_accounts" ("business_id", "phone")
@@ -125,11 +130,56 @@ export async function readAuthenticatedCustomerCookie(businessId: string): Promi
   return { customerId: payload.cid, businessId: payload.bid };
 }
 
+function sanitizeDate(raw?: string | null): string | null {
+  const v = (raw ?? "").trim();
+  if (!v) return null;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) throw invalid("Please enter a valid date (YYYY-MM-DD).");
+  return v;
+}
+
+function sanitizeSpecialOccasions(raw?: SpecialOccasion[] | null): SpecialOccasion[] {
+  if (!Array.isArray(raw)) return [];
+  const cleaned: SpecialOccasion[] = [];
+  for (const item of raw.slice(0, 12)) {
+    const occasion = (item?.occasion ?? "").trim().slice(0, 80);
+    const date = sanitizeDate(item?.date);
+    if (!occasion || !date) continue;
+    cleaned.push({
+      id: (item.id || crypto.randomUUID()).slice(0, 64),
+      occasion,
+      date,
+      ...(item.forWhom?.trim() ? { forWhom: item.forWhom.trim().slice(0, 80) } : {}),
+      ...(item.note?.trim() ? { note: item.note.trim().slice(0, 200) } : {}),
+    });
+  }
+  return cleaned;
+}
+
+function formatCelebrationSummary(birthday: string | null, anniversary: string | null, occasions: SpecialOccasion[]): string | null {
+  const parts: string[] = [];
+  if (birthday) parts.push(`Birthday: ${birthday}`);
+  if (anniversary) parts.push(`Anniversary: ${anniversary}`);
+  for (const o of occasions) {
+    const label = o.forWhom ? `${o.occasion} (${o.forWhom})` : o.occasion;
+    parts.push(`${label}: ${o.date}${o.note ? ` — ${o.note}` : ""}`);
+  }
+  return parts.length ? parts.join(" | ") : null;
+}
+
 export async function registerCustomerAccount(
   db: Db,
   businessId: string,
   ip: string,
-  input: { name: string; phone: string; password: string; email?: string },
+  input: {
+    name: string;
+    phone: string;
+    password: string;
+    email?: string;
+    birthday?: string;
+    anniversary?: string;
+    specialOccasions?: SpecialOccasion[];
+    marketingConsent?: boolean;
+  },
 ) {
   await enforceRateLimit(db, `cust:reg:${ip}`, 10, 60_000);
   await ensureCustomerAccountsTable(db);
@@ -138,6 +188,9 @@ export async function registerCustomerAccount(
   const phone = normalizePhone(input.phone);
   const email = input.email?.trim().toLowerCase() || null;
   const password = input.password;
+  const birthday = sanitizeDate(input.birthday);
+  const anniversary = sanitizeDate(input.anniversary);
+  const specialOccasions = sanitizeSpecialOccasions(input.specialOccasions);
 
   if (name.length < 2) throw invalid("Please enter your full name.");
   if (phone.length < 7) throw invalid("Please enter a valid mobile number.");
@@ -157,11 +210,17 @@ export async function registerCustomerAccount(
     phone,
     name,
     email: email ?? undefined,
-    marketingConsent: false,
+    birthday: birthday ?? undefined,
+    marketingConsent: Boolean(input.marketingConsent),
     consentSource: "website_register",
   });
 
   if (!customerId) throw invalid("Could not create customer profile.");
+
+  const summary = formatCelebrationSummary(birthday, anniversary, specialOccasions);
+  if (summary) {
+    await db.update(s.customers).set({ notes: summary }).where(eq(s.customers.id, customerId));
+  }
 
   const passwordHash = await hashPassword(password);
   await db.insert(s.customerAccounts).values({
@@ -170,11 +229,64 @@ export async function registerCustomerAccount(
     phone,
     email,
     passwordHash,
+    anniversary,
+    specialOccasions,
     lastLoginAt: new Date(),
   });
 
   const portal = await getCustomerPortalById(db, businessId, customerId);
   return { customerId, name, phone, portal };
+}
+
+export async function updateCustomerCelebrations(
+  db: Db,
+  businessId: string,
+  customerId: string,
+  input: {
+    birthday?: string | null;
+    anniversary?: string | null;
+    specialOccasions?: SpecialOccasion[];
+    marketingConsent?: boolean;
+  },
+) {
+  await ensureCustomerAccountsTable(db);
+  const birthday = sanitizeDate(input.birthday);
+  const anniversary = sanitizeDate(input.anniversary);
+  const specialOccasions = sanitizeSpecialOccasions(input.specialOccasions);
+
+  const custPatch: Partial<typeof s.customers.$inferInsert> = {
+    birthday,
+  };
+  if (typeof input.marketingConsent === "boolean") {
+    custPatch.marketingConsent = input.marketingConsent;
+    if (input.marketingConsent) {
+      custPatch.consentAt = new Date();
+      custPatch.consentSource = "website_account";
+      custPatch.unsubscribedAt = null;
+    } else {
+      custPatch.unsubscribedAt = new Date();
+    }
+  }
+  const summary = formatCelebrationSummary(birthday, anniversary, specialOccasions);
+  if (summary !== null) {
+    custPatch.notes = summary;
+  }
+
+  await db
+    .update(s.customers)
+    .set(custPatch)
+    .where(and(eq(s.customers.businessId, businessId), eq(s.customers.id, customerId)));
+
+  await db
+    .update(s.customerAccounts)
+    .set({
+      anniversary,
+      specialOccasions,
+      updatedAt: new Date(),
+    })
+    .where(and(eq(s.customerAccounts.businessId, businessId), eq(s.customerAccounts.customerId, customerId)));
+
+  return getCustomerPortalById(db, businessId, customerId);
 }
 
 export async function loginCustomerAccount(

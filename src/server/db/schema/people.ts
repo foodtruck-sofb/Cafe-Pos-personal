@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { boolean, check, date, index, integer, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, check, date, index, integer, jsonb, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { businessRef, createdAt, id, locations, trucks, ts, users } from "./core";
 
 export const staffProfiles = pgTable("staff_profiles", {
@@ -121,6 +121,14 @@ export const feedback = pgTable(
   (t) => [check("feedback_rating_ck", sql`${t.rating} between 1 and 5`)],
 );
 
+export type SpecialOccasion = {
+  id: string;
+  occasion: string;
+  date: string;
+  forWhom?: string;
+  note?: string;
+};
+
 export const customerAccounts = pgTable(
   "customer_accounts",
   {
@@ -132,6 +140,8 @@ export const customerAccounts = pgTable(
     phone: text("phone").notNull(),
     email: text("email"),
     passwordHash: text("password_hash").notNull(),
+    anniversary: date("anniversary"),
+    specialOccasions: jsonb("special_occasions").$type<SpecialOccasion[]>().notNull().default([]),
     lastLoginAt: ts("last_login_at"),
     createdAt: createdAt(),
     updatedAt: ts("updated_at").notNull().defaultNow(),

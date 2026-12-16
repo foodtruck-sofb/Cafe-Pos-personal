@@ -10,7 +10,9 @@ import {
   readAuthenticatedCustomerCookie,
   registerCustomerAccount,
   setCustomerSessionCookie,
+  updateCustomerCelebrations,
 } from "@/server/services/customer-auth";
+import type { SpecialOccasion } from "@/server/db/schema/people";
 import {
   getCustomerPortalById,
   getPrimaryBusinessId,
@@ -50,6 +52,10 @@ export async function registerCustomerAction(input: {
   phone: string;
   password: string;
   email?: string;
+  birthday?: string;
+  anniversary?: string;
+  specialOccasions?: SpecialOccasion[];
+  marketingConsent?: boolean;
 }) {
   try {
     const businessId = await getPrimaryBusinessId(db);
@@ -79,6 +85,24 @@ export async function loginCustomerAction(input: { phone: string; password: stri
 export async function logoutCustomerAction() {
   await clearCustomerSessionCookie();
   return { ok: true as const };
+}
+
+export async function updateCustomerCelebrationsAction(input: {
+  birthday?: string | null;
+  anniversary?: string | null;
+  specialOccasions?: SpecialOccasion[];
+  marketingConsent?: boolean;
+}) {
+  try {
+    const businessId = await getPrimaryBusinessId(db);
+    if (!businessId) return { ok: false as const, error: "Store is not configured." };
+    const session = await readAuthenticatedCustomerCookie(businessId);
+    if (!session) return { ok: false as const, error: "Please sign in to update your special days." };
+    const portal = await updateCustomerCelebrations(db, businessId, session.customerId, input);
+    return { ok: true as const, data: portal };
+  } catch (err) {
+    return toActionError(err);
+  }
 }
 
 export async function joinRewardsAction(input: { name: string; phone: string }) {

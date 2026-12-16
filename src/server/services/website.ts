@@ -391,6 +391,8 @@ type PortalCustomerRow = {
   id: string;
   name: string | null;
   phone: string | null;
+  birthday: string | null;
+  marketingConsent: boolean;
   pointsBalance: number;
   referralCode: string | null;
 };
@@ -399,6 +401,25 @@ async function buildCustomerPortal(db: Db, businessId: string, cust: PortalCusto
   const settings = await getSettings(db, businessId);
   const config = await getWebsiteConfig(db, businessId);
   const punchTarget = config.pages.rewards.punchCardTarget || 5;
+
+  let anniversary: string | null = null;
+  let specialOccasions: Array<{ id: string; occasion: string; date: string; forWhom?: string; note?: string }> = [];
+  try {
+    const [acc] = await db
+      .select({
+        anniversary: s.customerAccounts.anniversary,
+        specialOccasions: s.customerAccounts.specialOccasions,
+      })
+      .from(s.customerAccounts)
+      .where(and(eq(s.customerAccounts.businessId, businessId), eq(s.customerAccounts.customerId, cust.id)))
+      .limit(1);
+    if (acc) {
+      anniversary = acc.anniversary ?? null;
+      specialOccasions = Array.isArray(acc.specialOccasions) ? acc.specialOccasions : [];
+    }
+  } catch {
+    // customer_accounts may not exist yet in older test DBs or unmigrated instances
+  }
 
   const [orderCountRow] = await db
     .select({ n: sql<number>`count(*)::int` })
@@ -515,6 +536,10 @@ async function buildCustomerPortal(db: Db, businessId: string, cust: PortalCusto
     fullName: cust.name ?? "Customer",
     firstName: cust.name?.split(" ")[0] ?? "Guest",
     phone: cust.phone ?? "",
+    birthday: cust.birthday ?? null,
+    anniversary,
+    specialOccasions,
+    marketingConsent: cust.marketingConsent,
     pointsBalance: cust.pointsBalance,
     pointsValuePaise: cust.pointsBalance * settings.loyaltyPointValuePaise,
     loyaltyEnabled: settings.loyaltyEnabled,
@@ -554,6 +579,8 @@ export async function getCustomerPortalById(db: Db, businessId: string, customer
       id: s.customers.id,
       name: s.customers.name,
       phone: s.customers.phone,
+      birthday: s.customers.birthday,
+      marketingConsent: s.customers.marketingConsent,
       pointsBalance: s.customers.pointsBalance,
       referralCode: s.customers.referralCode,
     })
@@ -574,6 +601,8 @@ export async function lookupCustomerPortalByPhone(db: Db, businessId: string, ra
       id: s.customers.id,
       name: s.customers.name,
       phone: s.customers.phone,
+      birthday: s.customers.birthday,
+      marketingConsent: s.customers.marketingConsent,
       pointsBalance: s.customers.pointsBalance,
       referralCode: s.customers.referralCode,
     })

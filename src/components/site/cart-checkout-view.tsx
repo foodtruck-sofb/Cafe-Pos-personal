@@ -147,6 +147,7 @@ export function CartCheckoutView({
   const [loginErr, setLoginErr] = useState<string | null>(null);
   const [createAccount, setCreateAccount] = useState(false);
   const [accountPassword, setAccountPassword] = useState("");
+  const [accountBirthday, setAccountBirthday] = useState("");
 
   useEffect(() => {
     Promise.resolve().then(async () => {
@@ -493,6 +494,8 @@ export function CartCheckoutView({
             name: name.trim(),
             phone: phone.trim(),
             password: accountPassword,
+            birthday: accountBirthday || undefined,
+            marketingConsent: Boolean(accountBirthday),
           });
           if (reg.ok) {
             setAuthUser({ name: reg.data.name, phone: reg.data.phone });
@@ -932,14 +935,26 @@ export function CartCheckoutView({
                 <span>Create a password to secure my account &amp; track orders</span>
               </label>
               {createAccount ? (
-                <input
-                  type="password"
-                  value={accountPassword}
-                  onChange={(e) => setAccountPassword(e.target.value)}
-                  minLength={6}
-                  placeholder="Create password (min 6 characters)"
-                  className={`h-9 w-full rounded-xl border px-3 text-xs ${inputCls}`}
-                />
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    name="newPassword"
+                    type="password"
+                    autoComplete="new-password"
+                    value={accountPassword}
+                    onChange={(e) => setAccountPassword(e.target.value)}
+                    minLength={6}
+                    placeholder="Create password (6+ chars)"
+                    className={`h-9 w-full rounded-xl border px-3 text-xs ${inputCls}`}
+                  />
+                  <input
+                    name="birthday"
+                    type="date"
+                    title="Birthday (optional, for birthday treats)"
+                    value={accountBirthday}
+                    onChange={(e) => setAccountBirthday(e.target.value)}
+                    className={`h-9 w-full rounded-xl border px-3 text-xs ${inputCls}`}
+                  />
+                </div>
               ) : null}
             </div>
           ) : null}
