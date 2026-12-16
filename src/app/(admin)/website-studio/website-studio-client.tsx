@@ -23,7 +23,9 @@ import {
   UtensilsCrossed,
 } from "lucide-react";
 import { AssetManagerPanel, AssetPickerField } from "@/components/admin/asset-manager";
+import { BuiltInPagesPanel } from "@/components/admin/built-in-pages-panel";
 import { CheckoutSettingsPanel } from "@/components/admin/checkout-settings-panel";
+import { PageTemplatesGallery } from "@/components/admin/page-templates-gallery";
 import { StudioOverviewPanel } from "@/components/admin/studio-overview-panel";
 import { Button } from "@/components/ui/button";
 import { Badge, Card, CardBody, CardHeader } from "@/components/ui/layout";
@@ -1391,196 +1393,18 @@ export function WebsiteStudioClient({
 
       {/* TAB 3: BUILT-IN PAGES */}
       {tab === "pages" ? (
-        <div className="grid gap-6 lg:grid-cols-2">
-          <Card>
-            <CardHeader title="Order Page (/order)" description="Checkout features, upsells, coupons & loyalty redemption" />
-            <CardBody className="space-y-3">
-              <label className="block text-xs font-bold text-ink">
-                Page Title
-                <input
-                  value={config.pages.order.title}
-                  onChange={(e) => setConfig({ ...config, pages: { ...config.pages, order: { ...config.pages.order, title: e.target.value } } })}
-                  className="mt-1 h-9 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
-                />
-              </label>
-              <label className="block text-xs font-bold text-ink">
-                Subtitle
-                <input
-                  value={config.pages.order.subtitle}
-                  onChange={(e) => setConfig({ ...config, pages: { ...config.pages, order: { ...config.pages.order, subtitle: e.target.value } } })}
-                  className="mt-1 h-9 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
-                />
-              </label>
-              <div className="grid gap-2 sm:grid-cols-2 pt-1">
-                {[
-                  { key: "enabled", label: "Enable Online Ordering" },
-                  { key: "showCouponBox", label: "Show Promo Code Box" },
-                  { key: "showComboUpsells", label: "Show 1-Tap Combo Upsells" },
-                  { key: "showLoyaltyRedemption", label: "Show Loyalty Redemption" },
-                  { key: "showNutritionBadges", label: "Show Protein/Calorie Badges" },
-                ].map((f) => (
-                  <label key={f.key} className="flex items-center gap-2 text-xs font-semibold">
-                    <input
-                      type="checkbox"
-                      checked={Boolean(config.pages.order[f.key as keyof typeof config.pages.order])}
-                      onChange={(e) =>
-                        setConfig({
-                          ...config,
-                          pages: { ...config.pages, order: { ...config.pages.order, [f.key]: e.target.checked } },
-                        })
-                      }
-                      className="size-4 accent-brand-700"
-                    />
-                    {f.label}
-                  </label>
-                ))}
-              </div>
-              <label className="block text-xs font-bold text-ink">
-                Deal Nudge Threshold (₹)
-                <input
-                  type="number"
-                  value={Math.round(config.pages.order.dealNudgeThresholdPaise / 100)}
-                  onChange={(e) =>
-                    setConfig({
-                      ...config,
-                      pages: {
-                        ...config.pages,
-                        order: { ...config.pages.order, dealNudgeThresholdPaise: Math.max(0, Number(e.target.value) || 0) * 100 },
-                      },
-                    })
-                  }
-                  className="mt-1 h-9 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
-                />
-              </label>
-              <label className="block text-xs font-bold text-ink">
-                Deal Nudge Text
-                <input
-                  value={config.pages.order.dealNudgeText}
-                  onChange={(e) => setConfig({ ...config, pages: { ...config.pages, order: { ...config.pages.order, dealNudgeText: e.target.value } } })}
-                  className="mt-1 h-9 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
-                />
-              </label>
-            </CardBody>
-          </Card>
-
-          <Card>
-            <CardHeader title="Find Us & Catering Page (/find-us)" description="Truck pitches, events & catering copy" />
-            <CardBody className="space-y-3">
-              <label className="block text-xs font-bold text-ink">
-                Page Title
-                <input
-                  value={config.pages.locations.title}
-                  onChange={(e) => setConfig({ ...config, pages: { ...config.pages, locations: { ...config.pages.locations, title: e.target.value } } })}
-                  className="mt-1 h-9 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
-                />
-              </label>
-              <label className="block text-xs font-bold text-ink">
-                Subtitle
-                <input
-                  value={config.pages.locations.subtitle}
-                  onChange={(e) => setConfig({ ...config, pages: { ...config.pages, locations: { ...config.pages.locations, subtitle: e.target.value } } })}
-                  className="mt-1 h-9 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
-                />
-              </label>
-              <label className="block text-xs font-bold text-ink">
-                Catering Headline
-                <input
-                  value={config.pages.locations.cateringTitle}
-                  onChange={(e) => setConfig({ ...config, pages: { ...config.pages, locations: { ...config.pages.locations, cateringTitle: e.target.value } } })}
-                  className="mt-1 h-9 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
-                />
-              </label>
-              <label className="block text-xs font-bold text-ink">
-                Catering Description
-                <textarea
-                  value={config.pages.locations.cateringBody}
-                  onChange={(e) => setConfig({ ...config, pages: { ...config.pages, locations: { ...config.pages.locations, cateringBody: e.target.value } } })}
-                  rows={2}
-                  className="mt-1 w-full rounded-xl border border-line bg-white p-2.5 text-sm font-normal"
-                />
-              </label>
-            </CardBody>
-          </Card>
-
-          <Card>
-            <CardHeader title="Offers & Referrals Page (/offers)" description="Coupons, Meal Passes & Referral bonus points" />
-            <CardBody className="space-y-3">
-              <label className="block text-xs font-bold text-ink">
-                Page Title
-                <input
-                  value={config.pages.offers.title}
-                  onChange={(e) => setConfig({ ...config, pages: { ...config.pages, offers: { ...config.pages.offers, title: e.target.value } } })}
-                  className="mt-1 h-9 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
-                />
-              </label>
-              <label className="block text-xs font-bold text-ink">
-                Referral Bonus Points (given to both referrer & friend)
-                <input
-                  type="number"
-                  value={config.pages.offers.referralBonusPoints}
-                  onChange={(e) =>
-                    setConfig({
-                      ...config,
-                      pages: { ...config.pages, offers: { ...config.pages.offers, referralBonusPoints: Math.max(0, Number(e.target.value) || 0) } },
-                    })
-                  }
-                  className="mt-1 h-9 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
-                />
-              </label>
-              <label className="block text-xs font-bold text-ink">
-                Referral Headline
-                <input
-                  value={config.pages.offers.referralTitle}
-                  onChange={(e) => setConfig({ ...config, pages: { ...config.pages, offers: { ...config.pages.offers, referralTitle: e.target.value } } })}
-                  className="mt-1 h-9 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
-                />
-              </label>
-            </CardBody>
-          </Card>
-
-          <Card>
-            <CardHeader title="Rewards & Punch Card Page (/rewards)" description="Stamp card target & reward text" />
-            <CardBody className="space-y-3">
-              <label className="block text-xs font-bold text-ink">
-                Page Title
-                <input
-                  value={config.pages.rewards.title}
-                  onChange={(e) => setConfig({ ...config, pages: { ...config.pages, rewards: { ...config.pages.rewards, title: e.target.value } } })}
-                  className="mt-1 h-9 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
-                />
-              </label>
-              <label className="block text-xs font-bold text-ink">
-                Punch Card Target (Orders to complete 1 card)
-                <input
-                  type="number"
-                  min={2}
-                  max={20}
-                  value={config.pages.rewards.punchCardTarget}
-                  onChange={(e) =>
-                    setConfig({
-                      ...config,
-                      pages: { ...config.pages, rewards: { ...config.pages.rewards, punchCardTarget: Math.min(20, Math.max(2, Number(e.target.value) || 5)) } },
-                    })
-                  }
-                  className="mt-1 h-9 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
-                />
-              </label>
-              <label className="block text-xs font-bold text-ink">
-                Punch Card Reward Text
-                <input
-                  value={config.pages.rewards.punchCardRewardText}
-                  onChange={(e) => setConfig({ ...config, pages: { ...config.pages, rewards: { ...config.pages.rewards, punchCardRewardText: e.target.value } } })}
-                  className="mt-1 h-9 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
-                />
-              </label>
-            </CardBody>
-          </Card>
-        </div>
+        <BuiltInPagesPanel config={config} setConfig={setConfig} />
       ) : null}
 
       {/* TAB 4: CUSTOM PAGES (/p/[slug]) */}
       {tab === "custom" ? (
-        <div className="grid gap-6 lg:grid-cols-12">
+        <div className="space-y-6">
+          <PageTemplatesGallery
+            config={config}
+            setConfig={setConfig}
+            onSelectPage={(id) => setSelectedCustomPageId(id)}
+          />
+          <div className="grid gap-6 lg:grid-cols-12">
           <Card className="lg:col-span-4">
             <CardHeader
               title="Custom Pages"
@@ -1636,6 +1460,16 @@ export function WebsiteStudioClient({
                   <button type="button" onClick={() => setSelectedCustomPageId(cp.id)} className="min-w-0 flex-1 text-left">
                     <p className="truncate text-sm font-bold text-ink">{cp.title}</p>
                     <p className="font-mono text-[11px] text-muted">/onlineorders/p/{cp.slug}</p>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => updateCustomPage(cp.id, { isPublished: !cp.isPublished })}
+                    className={`mr-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                      cp.isPublished ? "bg-emerald-100 text-emerald-800" : "bg-stone-200 text-stone-700"
+                    }`}
+                    title={cp.isPublished ? "Click to set Unlive" : "Click to set Live"}
+                  >
+                    {cp.isPublished ? "Live" : "Unlive"}
                   </button>
                   <button
                     type="button"
@@ -1789,6 +1623,7 @@ export function WebsiteStudioClient({
               <CardBody className="py-12 text-center text-sm text-muted">Select or create a custom page on the left.</CardBody>
             )}
           </Card>
+        </div>
         </div>
       ) : null}
 

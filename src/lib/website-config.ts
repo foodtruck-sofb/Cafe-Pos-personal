@@ -262,6 +262,10 @@ export const WebsiteConfigSchema = z.object({
       cateringTitle: z.string().trim().max(100).default("Book the Truck for Your Event"),
       cateringBody: z.string().trim().max(500).default("Office lunches, gym competitions, college fests, and private parties — custom high-protein and crowd-favorite menus."),
       cateringCtaLabel: z.string().trim().max(50).default("Inquire on WhatsApp"),
+      showMapEmbed: z.boolean().default(true),
+      mapEmbedQuery: z.string().trim().max(300).default(""),
+      hoursLabel: z.string().trim().max(120).default(""),
+      showCateringBanner: z.boolean().default(true),
     }),
     offers: z.object({
       enabled: z.boolean().default(true),
@@ -641,6 +645,10 @@ export function defaultWebsiteConfig(businessName = "ASH & FLAMES"): WebsiteConf
         cateringTitle: "Book Us for Catering & Pop-Ups",
         cateringBody: "Hosting a fitness event, corporate lunch, or college fest? We bring the full grill and macro-friendly menu to your venue.",
         cateringCtaLabel: "Message Us on WhatsApp",
+        showMapEmbed: true,
+        mapEmbedQuery: "",
+        hoursLabel: "",
+        showCateringBanner: true,
       },
       offers: {
         enabled: true,
@@ -1026,4 +1034,41 @@ export function resolveCartDrawerTheme(config: WebsiteConfig) {
         : config.brand.primaryColor || "#F36A18";
   const primaryText = tpl === "burgry_gold" ? "#1c1917" : "#ffffff";
   return { isLight, primary, primaryText };
+}
+
+/** Extracts a clean query string from a Google Maps URL or address for iframe embed & directions. */
+export function extractMapsQuery(googleMapsUrl?: string | null, fallbackAddress?: string | null): string {
+  const raw = (googleMapsUrl ?? "").trim();
+  if (raw) {
+    // Match @lat,lng or ?q=lat,lng or ?q=place
+    const atMatch = raw.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
+    if (atMatch) return `${atMatch[1]},${atMatch[2]}`;
+    try {
+      const u = new URL(raw);
+      const q = u.searchParams.get("q") || u.searchParams.get("query") || u.searchParams.get("destination");
+      if (q) return q.trim();
+      const placeMatch = u.pathname.match(/\/place\/([^/]+)/);
+      if (placeMatch) return decodeURIComponent(placeMatch[1].replace(/\+/g, " "));
+    } catch {
+      // Not a URL — treat raw text itself as a search query / coordinates
+      return raw;
+    }
+  }
+  return (fallbackAddress ?? "").trim();
+}
+
+/** Builds a keyless Google Maps embed URL from a Maps URL, coordinates, or address. */
+export function buildGoogleMapsEmbedUrl(googleMapsUrl?: string | null, fallbackAddress?: string | null): string | null {
+  const q = extractMapsQuery(googleMapsUrl, fallbackAddress);
+  if (!q) return null;
+  return `https://maps.google.com/maps?q=${encodeURIComponent(q)}&z=15&output=embed`;
+}
+
+/** Builds a clickable Google Maps directions URL. */
+export function buildGoogleMapsDirectionsUrl(googleMapsUrl?: string | null, fallbackAddress?: string | null): string | null {
+  const raw = (googleMapsUrl ?? "").trim();
+  if (raw && /^https?:\/\//i.test(raw)) return raw;
+  const q = extractMapsQuery(raw, fallbackAddress);
+  if (!q) return null;
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
 }

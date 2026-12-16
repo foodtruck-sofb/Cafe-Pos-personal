@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { db } from "@/server/db/client";
 import { getPublicWebsiteBundle } from "@/server/services/website";
@@ -10,6 +11,23 @@ export default async function RewardsPage() {
   if (!bundle) redirect("/setup");
 
   const cfg = bundle.config.pages.rewards;
+  if (!cfg.enabled) {
+    return (
+      <div className="mx-auto max-w-2xl px-4 py-16 text-center">
+        <h1 className="font-display text-2xl font-extrabold">Rewards Page Unavailable</h1>
+        <p className="mt-2 text-sm" style={{ color: "var(--site-muted)" }}>
+          Browse our live menu to place an order.
+        </p>
+        <Link
+          href="/onlineorders/order"
+          className="mt-6 inline-block rounded-full px-5 py-2.5 text-sm font-bold text-white"
+          style={{ backgroundColor: "var(--site-primary)" }}
+        >
+          Explore Menu
+        </Link>
+      </div>
+    );
+  }
 
   return (
     <>
