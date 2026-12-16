@@ -177,6 +177,17 @@ export const PincodeRequestSchema = z.object({
 
 export type PincodeRequest = z.infer<typeof PincodeRequestSchema>;
 
+export const PunchRewardItemSchema = z.object({
+  id: z.string().min(1),
+  type: z.enum(["free_gift", "points", "coupon"]).default("free_gift"),
+  label: z.string().trim().min(1).max(120),
+  productId: z.string().trim().max(80).optional(),
+  points: z.number().int().min(0).max(100_000).optional(),
+  couponCode: z.string().trim().max(40).optional(),
+});
+
+export type PunchRewardItem = z.infer<typeof PunchRewardItemSchema>;
+
 export const WebsiteConfigSchema = z.object({
   offlineMode: OfflineModeSchema.default({
     isLive: true,
@@ -286,6 +297,7 @@ export const WebsiteConfigSchema = z.object({
       loyaltyShortInfo: z.string().trim().max(240).default("Earn reward points on every item you order! Points are credited on payment and can be redeemed for discounts at checkout."),
       minLoyaltyRedeemPaise: z.number().int().min(0).max(500_000).default(10_000),
       loyaltyItemPoints: z.record(z.string(), z.number().int().min(0).max(100_000)).default({}),
+      punchCardRewardPool: z.array(PunchRewardItemSchema).max(10).default([]),
       howItWorksSteps: z
         .array(
           z.object({
@@ -674,6 +686,7 @@ export function defaultWebsiteConfig(businessName = "ASH & FLAMES"): WebsiteConf
         loyaltyShortInfo: "Earn reward points on every item you order! Points are credited on payment and can be redeemed for discounts at checkout.",
         minLoyaltyRedeemPaise: 10_000,
         loyaltyItemPoints: {},
+        punchCardRewardPool: [],
         howItWorksSteps: [
           { id: "step-1", title: "Order with Your Phone", description: "Enter your mobile number whenever you order at the counter, kiosk, QR, or website." },
           { id: "step-2", title: "Collect Points & Stamps", description: "Every order adds loyalty points and moves your punch card one step closer to a freebie." },

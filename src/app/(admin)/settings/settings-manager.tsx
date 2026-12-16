@@ -5,11 +5,16 @@ import {
   Award,
   Building2,
   Clock,
+  Gift,
   Palette,
   Percent,
+  Plus,
   Receipt,
   Save,
+  Stamp,
+  Trash2,
 } from "lucide-react";
+import type { PunchRewardItem } from "@/lib/website-config";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/layout";
 import { useAction, useToast } from "@/components/ui/client";
@@ -43,13 +48,22 @@ export type SettingsData = {
   loyaltyEnabled: boolean;
   loyaltyPointsPer100Paise: number;
   loyaltyPointValuePaise: number;
+  loyaltyShortInfo: string;
+  minLoyaltyRedeemPaise: number;
+  punchCardTarget: number;
+  punchCardRewardText: string;
+  punchCardRewardPool: PunchRewardItem[];
 };
 
 export function SettingsManager({
   settings,
+  products = [],
+  coupons = [],
   canManage,
 }: {
   settings: SettingsData;
+  products?: { id: string; name: string }[];
+  coupons?: { code: string; name: string }[];
   canManage: boolean;
 }) {
   const toast = useToast();
@@ -86,6 +100,11 @@ export function SettingsManager({
   const [loyaltyEnabled, setLoyaltyEnabled] = useState(settings.loyaltyEnabled);
   const [loyaltyPointsPer100Paise, setLoyaltyPointsPer100Paise] = useState(settings.loyaltyPointsPer100Paise);
   const [loyaltyPointValuePaise, setLoyaltyPointValuePaise] = useState(settings.loyaltyPointValuePaise);
+  const [loyaltyShortInfo, setLoyaltyShortInfo] = useState(settings.loyaltyShortInfo);
+  const [minLoyaltyRedeemRs, setMinLoyaltyRedeemRs] = useState(String(Math.round((settings.minLoyaltyRedeemPaise ?? 10000) / 100)));
+  const [punchCardTarget, setPunchCardTarget] = useState(settings.punchCardTarget);
+  const [punchCardRewardText, setPunchCardRewardText] = useState(settings.punchCardRewardText);
+  const [punchCardRewardPool, setPunchCardRewardPool] = useState<PunchRewardItem[]>(settings.punchCardRewardPool ?? []);
 
   const { run: runSave, pending: saving } = useAction(saveSettingsAction, {
     onSuccess: () => {
@@ -125,6 +144,11 @@ export function SettingsManager({
       loyaltyEnabled,
       loyaltyPointsPer100Paise: Math.max(0, Number(loyaltyPointsPer100Paise) || 0),
       loyaltyPointValuePaise: Math.max(1, Number(loyaltyPointValuePaise) || 1),
+      loyaltyShortInfo: loyaltyShortInfo.trim(),
+      minLoyaltyRedeemPaise: Math.max(0, Math.round((parseFloat(minLoyaltyRedeemRs) || 0) * 100)),
+      punchCardTarget: Math.min(20, Math.max(2, Number(punchCardTarget) || 5)),
+      punchCardRewardText: punchCardRewardText.trim() || "Complete your punch card to unlock a surprise reward!",
+      punchCardRewardPool: punchCardRewardPool.filter((r) => r.label.trim().length > 0),
     });
   };
 
@@ -612,6 +636,225 @@ export function SettingsManager({
               <p className="text-[11px] text-muted mt-1.5">
                 Fallback rate when an item does not have custom per-item points set in Menu &amp; Products.
               </p>
+            </div>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2 pt-3 border-t border-line">
+            <div>
+              <label className="block text-xs font-semibold text-ink uppercase mb-1">
+                Minimum Points Value to Redeem at Checkout (₹)
+              </label>
+              <input
+                type="number"
+                min={0}
+                max={5000}
+                value={minLoyaltyRedeemRs}
+                onChange={(e) => setMinLoyaltyRedeemRs(e.target.value)}
+                className="w-full rounded-lg border border-line px-3 py-2 text-sm bg-surface font-bold text-ink"
+              />
+              <p className="text-[11px] text-muted mt-1">
+                Customers can redeem points once their wallet reaches this ₹ value (e.g. ₹100). Set 0 for no minimum.
+              </p>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-ink uppercase mb-1">
+                Loyalty Short Info (Storefront &amp; Cart Banner)
+              </label>
+              <input
+                type="text"
+                value={loyaltyShortInfo}
+                onChange={(e) => setLoyaltyShortInfo(e.target.value)}
+                placeholder="Earn reward points on every item you order! Redeem at checkout."
+                className="w-full rounded-lg border border-line px-3 py-2 text-sm bg-surface"
+              />
+            </div>
+          </div>
+
+          {/* Punch Card Settings & Random Reward Pool */}
+          <div className="space-y-4 pt-4 border-t border-line">
+            <div className="flex items-center gap-2">
+              <Stamp className="h-4 w-4 text-emerald-700" />
+              <h3 className="text-sm font-bold text-ink">Punch Card &amp; Random Surprise Reward Pool</h3>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className="block text-xs font-semibold text-ink uppercase mb-1">
+                  Orders Required to Complete 1 Punch Card
+                </label>
+                <input
+                  type="number"
+                  min={2}
+                  max={20}
+                  value={punchCardTarget}
+                  onChange={(e) => setPunchCardTarget(Math.min(20, Math.max(2, Number(e.target.value) || 5)))}
+                  className="w-full rounded-lg border border-line px-3 py-2 text-sm bg-surface font-bold text-ink"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-ink uppercase mb-1">
+                  Punch Card Reward Headline
+                </label>
+                <input
+                  type="text"
+                  value={punchCardRewardText}
+                  onChange={(e) => setPunchCardRewardText(e.target.value)}
+                  className="w-full rounded-lg border border-line px-3 py-2 text-sm bg-surface"
+                />
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-line bg-canvas/50 p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-xs font-bold text-ink flex items-center gap-1.5">
+                    <Gift className="size-3.5 text-orange-600" /> Random Punch Card Reward Pool ({punchCardRewardPool.length} configured)
+                  </p>
+                  <p className="text-[11px] text-muted">
+                    Add 4–5 rewards (Free Gift, Bonus Points, or Coupon). When a customer completes a punch card, one reward is randomly awarded (unless a custom reward is set on their profile).
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setPunchCardRewardPool((prev) => [
+                      ...prev,
+                      {
+                        id: crypto.randomUUID(),
+                        type: "points",
+                        label: "Surprise +200 Bonus Points",
+                        points: 200,
+                      },
+                    ])
+                  }
+                  disabled={punchCardRewardPool.length >= 10}
+                  className="inline-flex items-center gap-1 rounded-lg bg-brand-800 px-3 py-1.5 text-xs font-bold text-white hover:bg-brand-900 disabled:opacity-40"
+                >
+                  <Plus className="size-3.5" /> Add Reward
+                </button>
+              </div>
+
+              {punchCardRewardPool.length === 0 ? (
+                <p className="text-xs text-muted py-2">
+                  No random rewards added yet. Click &ldquo;Add Reward&rdquo; to set up 4–5 rewards (Free Gifts, Points, or Coupons).
+                </p>
+              ) : (
+                <div className="space-y-2.5">
+                  {punchCardRewardPool.map((item, idx) => (
+                    <div key={item.id} className="grid gap-2 rounded-xl border border-line bg-white p-3 sm:grid-cols-12 items-center">
+                      <div className="sm:col-span-3">
+                        <select
+                          value={item.type}
+                          onChange={(e) => {
+                            const nextType = e.target.value as PunchRewardItem["type"];
+                            setPunchCardRewardPool((prev) =>
+                              prev.map((x, i) => (i === idx ? { ...x, type: nextType } : x)),
+                            );
+                          }}
+                          className="h-9 w-full rounded-lg border border-line bg-surface px-2.5 text-xs font-semibold"
+                        >
+                          <option value="free_gift">Free Gift (Menu Item)</option>
+                          <option value="points">Bonus Points</option>
+                          <option value="coupon">Coupon Code</option>
+                        </select>
+                      </div>
+                      <div className="sm:col-span-4">
+                        <input
+                          type="text"
+                          value={item.label}
+                          onChange={(e) =>
+                            setPunchCardRewardPool((prev) =>
+                              prev.map((x, i) => (i === idx ? { ...x, label: e.target.value } : x)),
+                            )
+                          }
+                          placeholder="Display label (e.g. Free Crispy Fries)"
+                          className="h-9 w-full rounded-lg border border-line bg-surface px-2.5 text-xs"
+                        />
+                      </div>
+                      <div className="sm:col-span-4">
+                        {item.type === "free_gift" ? (
+                          <select
+                            value={item.productId || ""}
+                            onChange={(e) => {
+                              const prod = products.find((p) => p.id === e.target.value);
+                              setPunchCardRewardPool((prev) =>
+                                prev.map((x, i) =>
+                                  i === idx
+                                    ? {
+                                        ...x,
+                                        productId: e.target.value || undefined,
+                                        label: prod ? `Free ${prod.name}` : x.label,
+                                      }
+                                    : x,
+                                ),
+                              );
+                            }}
+                            className="h-9 w-full rounded-lg border border-line bg-surface px-2.5 text-xs"
+                          >
+                            <option value="">Select Menu Product…</option>
+                            {products.map((p) => (
+                              <option key={p.id} value={p.id}>
+                                {p.name}
+                              </option>
+                            ))}
+                          </select>
+                        ) : item.type === "points" ? (
+                          <input
+                            type="number"
+                            min={1}
+                            max={100000}
+                            value={item.points ?? 100}
+                            onChange={(e) =>
+                              setPunchCardRewardPool((prev) =>
+                                prev.map((x, i) =>
+                                  i === idx ? { ...x, points: Math.max(1, Number(e.target.value) || 0) } : x,
+                                ),
+                              )
+                            }
+                            placeholder="Bonus points (e.g. 200)"
+                            className="h-9 w-full rounded-lg border border-line bg-surface px-2.5 text-xs"
+                          />
+                        ) : (
+                          <select
+                            value={item.couponCode || ""}
+                            onChange={(e) =>
+                              setPunchCardRewardPool((prev) =>
+                                prev.map((x, i) =>
+                                  i === idx
+                                    ? {
+                                        ...x,
+                                        couponCode: e.target.value || undefined,
+                                        label: e.target.value ? `Coupon ${e.target.value}` : x.label,
+                                      }
+                                    : x,
+                                ),
+                              )
+                            }
+                            className="h-9 w-full rounded-lg border border-line bg-surface px-2.5 text-xs"
+                          >
+                            <option value="">Select Active Coupon…</option>
+                            {coupons.map((c) => (
+                              <option key={c.code} value={c.code}>
+                                {c.code} — {c.name}
+                              </option>
+                            ))}
+                          </select>
+                        )}
+                      </div>
+                      <div className="sm:col-span-1 flex justify-end">
+                        <button
+                          type="button"
+                          onClick={() => setPunchCardRewardPool((prev) => prev.filter((_, i) => i !== idx))}
+                          aria-label="Remove reward"
+                          className="rounded-lg p-1.5 text-muted hover:bg-red-50 hover:text-red-600"
+                        >
+                          <Trash2 className="size-4" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         </CardBody>

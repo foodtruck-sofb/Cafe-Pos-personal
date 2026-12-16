@@ -495,7 +495,29 @@ export function RewardsClient({
                   );
                 })}
               </div>
-              <p className="mt-3 text-xs text-muted">{rewardsConfig.punchCardRewardText}</p>
+              <p className="mt-3 text-xs text-muted">
+                {data.customPunchReward ? `Your special reward: ${data.customPunchReward.label}` : rewardsConfig.punchCardRewardText}
+              </p>
+              {data.awardedPunchRewards && data.awardedPunchRewards.length > 0 ? (
+                <div className="mt-3 space-y-1.5 border-t border-line pt-3">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-800">
+                    Your Unlocked Punch Rewards
+                  </p>
+                  {data.awardedPunchRewards.map((aw) => (
+                    <div key={aw.cardNumber} className="flex items-center justify-between gap-2 rounded-xl bg-emerald-50 px-3 py-1.5 text-xs border border-emerald-200">
+                      <span className="font-bold text-emerald-950">
+                        <Gift className="size-3.5 inline mr-1 text-orange-600" />
+                        Card #{aw.cardNumber}: {aw.label}
+                      </span>
+                      {aw.couponCode ? (
+                        <span className="rounded-md bg-white px-2 py-0.5 font-mono text-[11px] font-bold text-brand-800 border border-emerald-200">
+                          {aw.couponCode}
+                        </span>
+                      ) : null}
+                    </div>
+                  ))}
+                </div>
+              ) : null}
             </div>
           </div>
 

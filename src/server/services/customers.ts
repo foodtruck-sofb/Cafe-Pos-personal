@@ -8,6 +8,7 @@ import { randomSlug } from "../crypto";
 import { invalid, notFound } from "../errors";
 import { getSettings } from "./business";
 import { computeOrderRewardPoints, mergeWebsiteConfig } from "@/lib/website-config";
+import { getCustomerPunchRewardState } from "./punch-rewards";
 
 export function normalizePhone(phone: string): string {
   return phone.replace(/[^\d+]/g, "");
@@ -250,11 +251,18 @@ export async function getCustomer(db: DbOrTx, businessId: string, customerId: st
     // customer_accounts may not exist yet on unmigrated instances
   }
 
+  const punchState = await getCustomerPunchRewardState(db as Db, businessId, customerId).catch(() => ({
+    customReward: null,
+    awardedRewards: [],
+  }));
+
   return {
     ...customer,
     hasPasswordAccount,
     anniversary,
     specialOccasions,
+    customPunchReward: punchState.customReward,
+    awardedPunchRewards: punchState.awardedRewards,
     ledger,
     recentOrders,
   };

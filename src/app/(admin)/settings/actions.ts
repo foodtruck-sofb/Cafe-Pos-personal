@@ -4,6 +4,8 @@ import { z } from "zod";
 import { db } from "@/server/db/client";
 import { action } from "@/server/actions/safe-action";
 import { updateSettings } from "@/server/services/business";
+import { getWebsiteConfig, saveWebsiteConfig } from "@/server/services/website";
+import { PunchRewardItemSchema } from "@/lib/website-config";
 
 const SaveSettingsInput = z.object({
   displayName: z.string().trim().min(2).max(100),
@@ -33,6 +35,11 @@ const SaveSettingsInput = z.object({
   loyaltyEnabled: z.boolean().default(true),
   loyaltyPointsPer100Paise: z.number().int().min(0).max(10000).default(1),
   loyaltyPointValuePaise: z.number().int().min(1).max(10000).default(100),
+  loyaltyShortInfo: z.string().trim().max(240).optional(),
+  minLoyaltyRedeemPaise: z.number().int().min(0).max(500_000).optional(),
+  punchCardTarget: z.number().int().min(2).max(20).optional(),
+  punchCardRewardText: z.string().trim().max(140).optional(),
+  punchCardRewardPool: z.array(PunchRewardItemSchema).max(10).optional(),
 });
 
 export const saveSettingsAction = action(
@@ -42,7 +49,38 @@ export const saveSettingsAction = action(
     revalidate: ["/settings", "/dashboard", "/onlineorders", "/onlineorders/rewards"],
   },
   async (input, actor) => {
-    const row = await updateSettings(db, actor, input);
+    const {
+      loyaltyShortInfo,
+      minLoyaltyRedeemPaise,
+      punchCardTarget,
+      punchCardRewardText,
+      punchCardRewardPool,
+      ...bizInput
+    } = input;
+    const row = await updateSettings(db, actor, bizInput);
+    if (
+      loyaltyShortInfo !== undefined ||
+      minLoyaltyRedeemPaise !== undefined ||
+      punchCardTarget !== undefined ||
+      punchCardRewardText !== undefined ||
+      punchCardRewardPool !== undefined
+    ) {
+      const cfg = await getWebsiteConfig(db, actor.businessId);
+      await saveWebsiteConfig(db, actor, {
+        ...cfg,
+        pages: {
+          ...cfg.pages,
+          rewards: {
+            ...cfg.pages.rewards,
+            ...(loyaltyShortInfo !== undefined ? { loyaltyShortInfo } : {}),
+            ...(minLoyaltyRedeemPaise !== undefined ? { minLoyaltyRedeemPaise } : {}),
+            ...(punchCardTarget !== undefined ? { punchCardTarget } : {}),
+            ...(punchCardRewardText !== undefined ? { punchCardRewardText } : {}),
+            ...(punchCardRewardPool !== undefined ? { punchCardRewardPool } : {}),
+          },
+        },
+      });
+    }
     return { displayName: row.displayName };
   },
 );

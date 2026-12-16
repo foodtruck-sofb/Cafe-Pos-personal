@@ -151,3 +151,33 @@ export const customerAccounts = pgTable(
     uniqueIndex("customer_accounts_customer_uq").on(t.customerId),
   ],
 );
+
+export type PunchRewardConfig = {
+  id?: string;
+  type: "free_gift" | "points" | "coupon";
+  label: string;
+  productId?: string;
+  points?: number;
+  couponCode?: string;
+};
+
+export type AwardedPunchReward = PunchRewardConfig & {
+  cardNumber: number;
+  awardedAt: string;
+  claimed?: boolean;
+};
+
+export const customerPunchRewards = pgTable(
+  "customer_punch_rewards",
+  {
+    id: id(),
+    businessId: businessRef(),
+    customerId: uuid("customer_id")
+      .notNull()
+      .references(() => customers.id, { onDelete: "cascade" }),
+    customReward: jsonb("custom_reward").$type<PunchRewardConfig | null>().default(null),
+    awardedRewards: jsonb("awarded_rewards").$type<AwardedPunchReward[]>().notNull().default([]),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("customer_punch_rewards_customer_uq").on(t.businessId, t.customerId)],
+);

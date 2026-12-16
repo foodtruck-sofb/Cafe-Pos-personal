@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   Edit2,
   ExternalLink,
+  Gift,
   Heart,
   History,
   Mail,
@@ -15,6 +16,7 @@ import {
   Phone,
   Plus,
   Sparkles,
+  Stamp,
   Star,
   Users,
 } from "lucide-react";
@@ -28,8 +30,10 @@ import {
   bulkUnsubscribeAction,
   getCustomerDetailsAction,
   saveCustomerAction,
+  saveCustomerPunchRewardAction,
   unsubscribeCustomerAction,
 } from "./actions";
+import type { AwardedPunchReward, PunchRewardConfig } from "@/server/db/schema/people";
 
 export type CustomerRow = {
   id: string;
@@ -63,6 +67,8 @@ export type CustomerDetail = CustomerRow & {
   hasPasswordAccount?: boolean;
   anniversary?: string | null;
   specialOccasions?: { id: string; occasion: string; date: string; forWhom?: string; note?: string }[];
+  customPunchReward?: PunchRewardConfig | null;
+  awardedPunchRewards?: AwardedPunchReward[];
   ledger: {
     id: string;
     points: number;
@@ -85,12 +91,16 @@ export type CustomerDetail = CustomerRow & {
 export function CustomerManager({
   customers,
   feedback,
+  products = [],
+  coupons = [],
   canManage,
   locale,
   timeZone,
 }: {
   customers: CustomerRow[];
   feedback: FeedbackRow[];
+  products?: { id: string; name: string }[];
+  coupons?: { code: string; name: string }[];
   canManage: boolean;
   locale: string;
   timeZone: string;
@@ -100,6 +110,17 @@ export function CustomerManager({
   const fmtDate = (d: Date | string) => new Date(d).toLocaleDateString(locale, { timeZone });
   const fmtDateTime = (d: Date | string) => new Date(d).toLocaleString(locale, { timeZone });
   const [activeTab, setActiveTab] = useState<"directory" | "feedback">("directory");
+  const [punchMode, setPunchMode] = useState<"default" | "free_gift" | "points" | "coupon">("default");
+  const [punchLabel, setPunchLabel] = useState("");
+  const [punchProductId, setPunchProductId] = useState("");
+  const [punchPoints, setPunchPoints] = useState("200");
+  const [punchCouponCode, setPunchCouponCode] = useState("");
+
+  const { run: runSavePunchOverride, pending: savingPunchOverride } = useAction(saveCustomerPunchRewardAction, {
+    onSuccess: () => {
+      toast({ tone: "success", message: "Customer punch card reward updated!" });
+    },
+  });
 
   // Customer Modal
   const [customerModalOpen, setCustomerModalOpen] = useState(false);
@@ -219,10 +240,22 @@ export function CustomerManager({
     try {
       const data = await getCustomerDetailsAction(c.id);
       if (data) {
-        setActiveCustomerDetail({
-          ...c,
-          ...data,
-        } as CustomerDetail);
+        const merged = { ...c, ...data } as CustomerDetail;
+        setActiveCustomerDetail(merged);
+        const cr = merged.customPunchReward;
+        if (cr) {
+          setPunchMode(cr.type);
+          setPunchLabel(cr.label);
+          setPunchProductId(cr.productId ?? "");
+          setPunchPoints(String(cr.points ?? 200));
+          setPunchCouponCode(cr.couponCode ?? "");
+        } else {
+          setPunchMode("default");
+          setPunchLabel("");
+          setPunchProductId("");
+          setPunchPoints("200");
+          setPunchCouponCode("");
+        }
       }
     } finally {
       setLoadingDetail(false);
@@ -726,6 +759,140 @@ export function CustomerManager({
                   ) : null}
                 </div>
               ) : null}
+
+              {/* Custom Punch Card Reward Override (Per-Customer) */}
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-3.5 space-y-2.5 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-900">
+                    <Stamp className="size-3.5" /> Punch Card Reward Override
+                  </span>
+                  <span className="text-[11px] text-emerald-800">
+                    {punchMode === "default" ? "Using Global Random Pool" : "Custom Reward Active"}
+                  </span>
+                </div>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <select
+                    value={punchMode}
+                    disabled={!canManage}
+                    onChange={(e) => {
+                      const m = e.target.value as "default" | "free_gift" | "points" | "coupon";
+                      setPunchMode(m);
+                      if (m === "points" && !punchLabel) setPunchLabel(`Bonus +${punchPoints} Points`);
+                    }}
+                    className="h-9 rounded-lg border border-line bg-white px-2.5 text-xs font-semibold"
+                  >
+                    <option value="default">Use Global Random Reward Pool</option>
+                    <option value="free_gift">Custom Free Gift (Menu Item)</option>
+                    <option value="points">Custom Bonus Points</option>
+                    <option value="coupon">Custom Coupon Code</option>
+                  </select>
+
+                  {punchMode !== "default" ? (
+                    <input
+                      type="text"
+                      value={punchLabel}
+                      disabled={!canManage}
+                      onChange={(e) => setPunchLabel(e.target.value)}
+                      placeholder="Reward label shown to customer"
+                      className="h-9 rounded-lg border border-line bg-white px-2.5 text-xs"
+                    />
+                  ) : null}
+                </div>
+
+                {punchMode === "free_gift" ? (
+                  <select
+                    value={punchProductId}
+                    disabled={!canManage}
+                    onChange={(e) => {
+                      setPunchProductId(e.target.value);
+                      const prod = products.find((p) => p.id === e.target.value);
+                      if (prod) setPunchLabel(`Free ${prod.name}`);
+                    }}
+                    className="h-9 w-full rounded-lg border border-line bg-white px-2.5 text-xs"
+                  >
+                    <option value="">Select Free Gift Product…</option>
+                    {products.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </select>
+                ) : punchMode === "points" ? (
+                  <input
+                    type="number"
+                    min={1}
+                    max={100000}
+                    disabled={!canManage}
+                    value={punchPoints}
+                    onChange={(e) => {
+                      setPunchPoints(e.target.value);
+                      setPunchLabel(`+${e.target.value || 0} Bonus Points`);
+                    }}
+                    placeholder="Bonus points on completion (e.g. 500)"
+                    className="h-9 w-full rounded-lg border border-line bg-white px-2.5 text-xs"
+                  />
+                ) : punchMode === "coupon" ? (
+                  <select
+                    value={punchCouponCode}
+                    disabled={!canManage}
+                    onChange={(e) => {
+                      setPunchCouponCode(e.target.value);
+                      if (e.target.value) setPunchLabel(`Coupon ${e.target.value}`);
+                    }}
+                    className="h-9 w-full rounded-lg border border-line bg-white px-2.5 text-xs"
+                  >
+                    <option value="">Select Active Coupon…</option>
+                    {coupons.map((c) => (
+                      <option key={c.code} value={c.code}>
+                        {c.code} — {c.name}
+                      </option>
+                    ))}
+                  </select>
+                ) : null}
+
+                {canManage ? (
+                  <div className="flex justify-end">
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      disabled={savingPunchOverride || (punchMode !== "default" && !punchLabel.trim())}
+                      onClick={() => {
+                        if (!activeCustomerDetail) return;
+                        runSavePunchOverride({
+                          customerId: activeCustomerDetail.id,
+                          customReward:
+                            punchMode === "default"
+                              ? null
+                              : {
+                                  type: punchMode,
+                                  label: punchLabel.trim(),
+                                  ...(punchMode === "free_gift" && punchProductId ? { productId: punchProductId } : {}),
+                                  ...(punchMode === "points" ? { points: Math.max(1, Number(punchPoints) || 100) } : {}),
+                                  ...(punchMode === "coupon" && punchCouponCode ? { couponCode: punchCouponCode } : {}),
+                                },
+                        });
+                      }}
+                    >
+                      {savingPunchOverride ? "Saving…" : "Save Punch Card Reward"}
+                    </Button>
+                  </div>
+                ) : null}
+
+                {activeCustomerDetail.awardedPunchRewards && activeCustomerDetail.awardedPunchRewards.length > 0 ? (
+                  <div className="border-t border-emerald-200 pt-2 space-y-1">
+                    <p className="text-[11px] font-bold text-emerald-900">Unlocked Punch Card Rewards:</p>
+                    {activeCustomerDetail.awardedPunchRewards.map((aw) => (
+                      <div key={aw.cardNumber} className="flex items-center justify-between rounded-lg bg-white px-2.5 py-1 border border-emerald-200">
+                        <span className="font-semibold text-ink">
+                          <Gift className="size-3 inline mr-1 text-orange-600" />
+                          Card #{aw.cardNumber}: {aw.label}
+                        </span>
+                        <span className="text-[10px] text-muted">{fmtDate(aw.awardedAt)}</span>
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
 
               {/* Loyalty Ledger */}
               <div>

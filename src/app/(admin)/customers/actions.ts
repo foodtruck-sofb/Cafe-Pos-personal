@@ -12,6 +12,7 @@ import {
   bulkUnsubscribeCustomers,
   anonymizeCustomer,
 } from "@/server/services/customers";
+import { setCustomerPunchRewardOverride } from "@/server/services/punch-rewards";
 
 export const saveCustomerAction = action(
   { schema: CustomerInput, permission: "customers.manage", revalidate: ["/customers"] },
@@ -53,5 +54,28 @@ export const anonymizeCustomerAction = action(
   async (i, actor) => {
     await anonymizeCustomer(db, actor, i.customerId, i.reason);
     return null;
+  },
+);
+
+export const saveCustomerPunchRewardAction = action(
+  {
+    schema: z.object({
+      customerId: z.uuid(),
+      customReward: z
+        .object({
+          type: z.enum(["free_gift", "points", "coupon"]),
+          label: z.string().trim().min(1).max(120),
+          productId: z.string().trim().max(80).optional(),
+          points: z.number().int().min(0).max(100_000).optional(),
+          couponCode: z.string().trim().max(40).optional(),
+        })
+        .nullable(),
+    }),
+    permission: "customers.manage",
+    revalidate: ["/customers"],
+  },
+  async (i, actor) => {
+    await setCustomerPunchRewardOverride(db, actor, i.customerId, i.customReward);
+    return { ok: true };
   },
 );

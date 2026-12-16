@@ -21,6 +21,7 @@ import { refreshPaymentStatus } from "./payments";
 import { transitionOrder } from "./orders/lifecycle";
 import { evaluateCoupon } from "./promotions";
 import { normalizePhone, upsertCustomerByPhone } from "./customers";
+import { syncAndAwardCompletedPunchCards } from "./punch-rewards";
 import { createOrder, OrderItemInput } from "./orders/create";
 
 export async function getPrimaryBusinessId(db: DbOrTx): Promise<string | null> {
@@ -435,6 +436,14 @@ async function buildCustomerPortal(db: Db, businessId: string, cust: PortalCusto
     );
 
   const totalOrders = orderCountRow?.n ?? 0;
+  const completedCards = Math.floor(totalOrders / punchTarget);
+  const punchState = await syncAndAwardCompletedPunchCards(
+    db,
+    businessId,
+    cust.id,
+    completedCards,
+    config.pages.rewards.punchCardRewardPool ?? [],
+  ).catch(() => ({ customReward: null, awardedRewards: [] }));
 
   const recentOrderRows = await db
     .select({
@@ -551,7 +560,9 @@ async function buildCustomerPortal(db: Db, businessId: string, cust: PortalCusto
     totalOrders,
     punchProgress: totalOrders % punchTarget,
     punchTarget,
-    completedCards: Math.floor(totalOrders / punchTarget),
+    completedCards,
+    customPunchReward: punchState.customReward,
+    awardedPunchRewards: punchState.awardedRewards,
     passes,
     activeOrders: activeOrderRows.map((o) => ({
       ...o,
