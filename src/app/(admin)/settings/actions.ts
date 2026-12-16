@@ -30,13 +30,16 @@ const SaveSettingsInput = z.object({
   allowNegativeStock: z.boolean().default(true),
   roundingMode: z.enum(["none", "nearest_rupee"]).default("nearest_rupee"),
   refundApprovalThresholdPaise: z.number().int().min(0).default(50000),
+  loyaltyEnabled: z.boolean().default(true),
+  loyaltyPointsPer100Paise: z.number().int().min(0).max(10000).default(1),
+  loyaltyPointValuePaise: z.number().int().min(1).max(10000).default(100),
 });
 
 export const saveSettingsAction = action(
   {
     schema: SaveSettingsInput,
     permission: "settings.manage",
-    revalidate: ["/settings", "/dashboard"],
+    revalidate: ["/settings", "/dashboard", "/onlineorders", "/onlineorders/rewards"],
   },
   async (input, actor) => {
     const row = await updateSettings(db, actor, input);

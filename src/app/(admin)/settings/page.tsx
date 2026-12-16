@@ -41,6 +41,9 @@ export default async function SettingsPage() {
           allowNegativeStock: settings.allowNegativeStock,
           roundingMode: settings.roundingMode,
           refundApprovalThresholdPaise: settings.refundApprovalThresholdPaise,
+          loyaltyEnabled: settings.loyaltyEnabled,
+          loyaltyPointsPer100Paise: settings.loyaltyPointsPer100Paise,
+          loyaltyPointValuePaise: settings.loyaltyPointValuePaise,
         }}
         canManage={canManage}
       />

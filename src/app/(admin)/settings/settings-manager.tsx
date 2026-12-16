@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import {
+  Award,
   Building2,
   Clock,
   Palette,
@@ -39,6 +40,9 @@ export type SettingsData = {
   allowNegativeStock: boolean;
   roundingMode: "none" | "nearest_rupee";
   refundApprovalThresholdPaise: number;
+  loyaltyEnabled: boolean;
+  loyaltyPointsPer100Paise: number;
+  loyaltyPointValuePaise: number;
 };
 
 export function SettingsManager({
@@ -79,6 +83,9 @@ export function SettingsManager({
   const [refundApprovalRs, setRefundApprovalRs] = useState(
     (settings.refundApprovalThresholdPaise / 100).toString(),
   );
+  const [loyaltyEnabled, setLoyaltyEnabled] = useState(settings.loyaltyEnabled);
+  const [loyaltyPointsPer100Paise, setLoyaltyPointsPer100Paise] = useState(settings.loyaltyPointsPer100Paise);
+  const [loyaltyPointValuePaise, setLoyaltyPointValuePaise] = useState(settings.loyaltyPointValuePaise);
 
   const { run: runSave, pending: saving } = useAction(saveSettingsAction, {
     onSuccess: () => {
@@ -115,6 +122,9 @@ export function SettingsManager({
       allowNegativeStock,
       roundingMode,
       refundApprovalThresholdPaise: Math.round((parseFloat(refundApprovalRs) || 0) * 100),
+      loyaltyEnabled,
+      loyaltyPointsPer100Paise: Math.max(0, Number(loyaltyPointsPer100Paise) || 0),
+      loyaltyPointValuePaise: Math.max(1, Number(loyaltyPointValuePaise) || 1),
     });
   };
 
@@ -524,6 +534,84 @@ export function SettingsManager({
                 />
                 Allow POS billing when ingredient stock reaches zero (Negative Stock Permitted)
               </label>
+            </div>
+          </div>
+        </CardBody>
+      </Card>
+
+      {/* Loyalty & Points Value */}
+      <Card>
+        <CardHeader
+          title="Loyalty &amp; Points Value"
+          description="Set how much each loyalty point is worth at checkout (e.g., 100 points = ₹1) and the fallback earn rate."
+          actions={<Award className="h-5 w-5 text-amber-600" />}
+        />
+        <CardBody className="space-y-4">
+          <label className="flex items-center gap-2 text-sm font-semibold text-ink cursor-pointer">
+            <input
+              type="checkbox"
+              checked={loyaltyEnabled}
+              onChange={(e) => setLoyaltyEnabled(e.target.checked)}
+              className="rounded border-line h-4 w-4"
+            />
+            Enable Customer Loyalty Points (earning &amp; checkout redemption)
+          </label>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="block text-xs font-semibold text-ink uppercase mb-1">
+                Point Value (Paise per 1 Point)
+              </label>
+              <input
+                type="number"
+                min={1}
+                max={10000}
+                value={loyaltyPointValuePaise}
+                onChange={(e) => setLoyaltyPointValuePaise(Math.max(1, Number(e.target.value) || 1))}
+                className="w-full rounded-lg border border-line px-3 py-2 text-sm bg-surface font-bold text-ink"
+              />
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {[
+                  { label: "100 pts = ₹1", paise: 1 },
+                  { label: "20 pts = ₹1", paise: 5 },
+                  { label: "10 pts = ₹1", paise: 10 },
+                  { label: "2 pts = ₹1", paise: 50 },
+                  { label: "1 pt = ₹1", paise: 100 },
+                ].map((preset) => (
+                  <button
+                    key={preset.paise}
+                    type="button"
+                    onClick={() => setLoyaltyPointValuePaise(preset.paise)}
+                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold border transition ${
+                      loyaltyPointValuePaise === preset.paise
+                        ? "bg-brand-800 text-white border-brand-800"
+                        : "bg-canvas text-muted border-line hover:text-ink"
+                    }`}
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
+              <p className="text-[11px] text-emerald-700 font-semibold mt-1.5">
+                Current rate: 100 points = ₹{((100 * loyaltyPointValuePaise) / 100).toFixed(2)} (1 pt = ₹{(loyaltyPointValuePaise / 100).toFixed(2)})
+              </p>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-ink uppercase mb-1">
+                Default Earn Rate (Points per ₹100 Spent)
+              </label>
+              <input
+                type="number"
+                min={0}
+                max={10000}
+                value={loyaltyPointsPer100Paise}
+                onChange={(e) => setLoyaltyPointsPer100Paise(Math.max(0, Number(e.target.value) || 0))}
+                className="w-full rounded-lg border border-line px-3 py-2 text-sm bg-surface font-bold text-ink"
+              />
+              <p className="text-[11px] text-muted mt-1.5">
+                Fallback rate when an item does not have custom per-item points set in Menu &amp; Products.
+              </p>
             </div>
           </div>
         </CardBody>
