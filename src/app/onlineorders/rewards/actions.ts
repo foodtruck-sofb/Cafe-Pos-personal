@@ -4,6 +4,7 @@ import { db } from "@/server/db/client";
 import { requestIp } from "@/server/auth/context";
 import { toActionError } from "@/server/actions/safe-action";
 import {
+  changeCustomerPassword,
   clearCustomerSessionCookie,
   getAuthenticatedCustomerActiveOrders,
   loginCustomerAccount,
@@ -11,6 +12,7 @@ import {
   registerCustomerAccount,
   setCustomerSessionCookie,
   updateCustomerCelebrations,
+  updateCustomerProfile,
 } from "@/server/services/customer-auth";
 import type { SpecialOccasion } from "@/server/db/schema/people";
 import {
@@ -100,6 +102,32 @@ export async function updateCustomerCelebrationsAction(input: {
     if (!session) return { ok: false as const, error: "Please sign in to update your special days." };
     const portal = await updateCustomerCelebrations(db, businessId, session.customerId, input);
     return { ok: true as const, data: portal };
+  } catch (err) {
+    return toActionError(err);
+  }
+}
+
+export async function updateCustomerProfileAction(input: { name: string; email?: string | null }) {
+  try {
+    const businessId = await getPrimaryBusinessId(db);
+    if (!businessId) return { ok: false as const, error: "Store is not configured." };
+    const session = await readAuthenticatedCustomerCookie(businessId);
+    if (!session) return { ok: false as const, error: "Please sign in to update your profile." };
+    const portal = await updateCustomerProfile(db, businessId, session.customerId, input);
+    return { ok: true as const, data: portal };
+  } catch (err) {
+    return toActionError(err);
+  }
+}
+
+export async function changeCustomerPasswordAction(input: { currentPassword: string; newPassword: string }) {
+  try {
+    const businessId = await getPrimaryBusinessId(db);
+    if (!businessId) return { ok: false as const, error: "Store is not configured." };
+    const session = await readAuthenticatedCustomerCookie(businessId);
+    if (!session) return { ok: false as const, error: "Please sign in to change your password." };
+    await changeCustomerPassword(db, businessId, session.customerId, input);
+    return { ok: true as const };
   } catch (err) {
     return toActionError(err);
   }

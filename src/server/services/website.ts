@@ -391,6 +391,7 @@ type PortalCustomerRow = {
   id: string;
   name: string | null;
   phone: string | null;
+  email: string | null;
   birthday: string | null;
   marketingConsent: boolean;
   pointsBalance: number;
@@ -536,6 +537,7 @@ async function buildCustomerPortal(db: Db, businessId: string, cust: PortalCusto
     fullName: cust.name ?? "Customer",
     firstName: cust.name?.split(" ")[0] ?? "Guest",
     phone: cust.phone ?? "",
+    email: cust.email ?? "",
     birthday: cust.birthday ?? null,
     anniversary,
     specialOccasions,
@@ -579,6 +581,7 @@ export async function getCustomerPortalById(db: Db, businessId: string, customer
       id: s.customers.id,
       name: s.customers.name,
       phone: s.customers.phone,
+      email: s.customers.email,
       birthday: s.customers.birthday,
       marketingConsent: s.customers.marketingConsent,
       pointsBalance: s.customers.pointsBalance,
@@ -601,6 +604,7 @@ export async function lookupCustomerPortalByPhone(db: Db, businessId: string, ra
       id: s.customers.id,
       name: s.customers.name,
       phone: s.customers.phone,
+      email: s.customers.email,
       birthday: s.customers.birthday,
       marketingConsent: s.customers.marketingConsent,
       pointsBalance: s.customers.pointsBalance,

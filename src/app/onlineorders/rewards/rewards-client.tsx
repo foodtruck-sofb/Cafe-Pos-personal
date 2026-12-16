@@ -20,6 +20,7 @@ import {
   Sparkles,
   Stamp,
   Trash2,
+  UserCog,
   UserPlus,
 } from "lucide-react";
 import { formatMoney } from "@/lib/money";
@@ -28,11 +29,13 @@ import type { WebsiteConfig } from "@/lib/website-config";
 import type { SpecialOccasion } from "@/server/db/schema/people";
 import { useWebCart } from "@/components/site/cart-context";
 import {
+  changeCustomerPasswordAction,
   getAuthenticatedPortalAction,
   loginCustomerAction,
   logoutCustomerAction,
   registerCustomerAction,
   updateCustomerCelebrationsAction,
+  updateCustomerProfileAction,
 } from "./actions";
 
 type PortalData = NonNullable<Awaited<ReturnType<typeof getAuthenticatedPortalAction>>["portal"]>;
@@ -92,12 +95,27 @@ export function RewardsClient({
   const [celebrationsMsg, setCelebrationsMsg] = useState<string | null>(null);
   const [celebrationsErr, setCelebrationsErr] = useState<string | null>(null);
 
+  const [profileName, setProfileName] = useState("");
+  const [profileEmail, setProfileEmail] = useState("");
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [profileMsg, setProfileMsg] = useState<string | null>(null);
+  const [profileErr, setProfileErr] = useState<string | null>(null);
+
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [savingPassword, setSavingPassword] = useState(false);
+  const [passwordMsg, setPasswordMsg] = useState<string | null>(null);
+  const [passwordErr, setPasswordErr] = useState<string | null>(null);
+
   const hydrateCelebrations = (portal: PortalData | null) => {
     if (!portal) return;
     setBirthday(portal.birthday ?? "");
     setAnniversary(portal.anniversary ?? "");
     setSpecialOccasions(portal.specialOccasions ?? []);
     setMarketingConsent(Boolean(portal.marketingConsent));
+    setProfileName(portal.fullName ?? "");
+    setProfileEmail(portal.email ?? "");
   };
 
   useEffect(() => {
@@ -692,6 +710,161 @@ export function RewardsClient({
             </div>
             {celebrationsMsg ? <p className="text-xs font-semibold text-emerald-700">{celebrationsMsg}</p> : null}
             {celebrationsErr ? <p className="text-xs font-semibold text-red-600">{celebrationsErr}</p> : null}
+          </div>
+
+          {/* Account Details & Password */}
+          <div className="grid gap-5 md:grid-cols-2">
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setSavingProfile(true);
+                setProfileMsg(null);
+                setProfileErr(null);
+                try {
+                  const res = await updateCustomerProfileAction({
+                    name: profileName.trim(),
+                    email: profileEmail.trim() || null,
+                  });
+                  if (!res.ok) {
+                    setProfileErr(res.error);
+                    return;
+                  }
+                  if (res.data) {
+                    setData(res.data);
+                    hydrateCelebrations(res.data);
+                    setSessionName(res.data.fullName);
+                    saveCustomerSession({ name: res.data.fullName, phone: res.data.phone });
+                  }
+                  setProfileMsg("Profile details updated!");
+                } finally {
+                  setSavingProfile(false);
+                }
+              }}
+              className="rounded-3xl border border-line bg-surface p-6 shadow-xs space-y-3"
+            >
+              <div className="flex items-center gap-2">
+                <UserCog className="size-4 text-brand-700" />
+                <h2 className="font-display text-base font-extrabold text-ink">Profile Details</h2>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-ink">Full Name *</label>
+                <input
+                  type="text"
+                  required
+                  value={profileName}
+                  onChange={(e) => setProfileName(e.target.value)}
+                  className="mt-1 h-10 w-full rounded-xl border border-line bg-canvas px-3 text-xs font-medium text-ink"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-ink">Mobile Number</label>
+                <input
+                  type="tel"
+                  value={data.phone}
+                  disabled
+                  className="mt-1 h-10 w-full rounded-xl border border-line bg-canvas/60 px-3 text-xs font-medium text-muted"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-ink">Email (optional)</label>
+                <input
+                  type="email"
+                  value={profileEmail}
+                  onChange={(e) => setProfileEmail(e.target.value)}
+                  placeholder="you@example.com"
+                  className="mt-1 h-10 w-full rounded-xl border border-line bg-canvas px-3 text-xs font-medium text-ink"
+                />
+              </div>
+              {profileMsg ? <p className="text-xs font-semibold text-emerald-700">{profileMsg}</p> : null}
+              {profileErr ? <p className="text-xs font-semibold text-red-600">{profileErr}</p> : null}
+              <button
+                type="submit"
+                disabled={savingProfile || profileName.trim().length < 2}
+                className="inline-flex h-10 items-center justify-center rounded-xl bg-brand-800 px-5 text-xs font-bold text-white hover:bg-brand-900 disabled:opacity-40"
+              >
+                {savingProfile ? "Saving…" : "Save Details"}
+              </button>
+            </form>
+
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setPasswordMsg(null);
+                setPasswordErr(null);
+                if (newPassword.length < 6) {
+                  setPasswordErr("New password must be at least 6 characters.");
+                  return;
+                }
+                if (newPassword !== confirmPassword) {
+                  setPasswordErr("New passwords do not match.");
+                  return;
+                }
+                setSavingPassword(true);
+                try {
+                  const res = await changeCustomerPasswordAction({ currentPassword, newPassword });
+                  if (!res.ok) {
+                    setPasswordErr(res.error);
+                    return;
+                  }
+                  setCurrentPassword("");
+                  setNewPassword("");
+                  setConfirmPassword("");
+                  setPasswordMsg("Password updated successfully!");
+                } finally {
+                  setSavingPassword(false);
+                }
+              }}
+              className="rounded-3xl border border-line bg-surface p-6 shadow-xs space-y-3"
+            >
+              <div className="flex items-center gap-2">
+                <Lock className="size-4 text-brand-700" />
+                <h2 className="font-display text-base font-extrabold text-ink">Update Password</h2>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-ink">Current Password *</label>
+                <input
+                  type="password"
+                  autoComplete="current-password"
+                  required
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  className="mt-1 h-10 w-full rounded-xl border border-line bg-canvas px-3 text-xs font-medium text-ink"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-ink">New Password * (min 6 chars)</label>
+                <input
+                  type="password"
+                  autoComplete="new-password"
+                  required
+                  minLength={6}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  className="mt-1 h-10 w-full rounded-xl border border-line bg-canvas px-3 text-xs font-medium text-ink"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-ink">Confirm New Password *</label>
+                <input
+                  type="password"
+                  autoComplete="new-password"
+                  required
+                  minLength={6}
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  className="mt-1 h-10 w-full rounded-xl border border-line bg-canvas px-3 text-xs font-medium text-ink"
+                />
+              </div>
+              {passwordMsg ? <p className="text-xs font-semibold text-emerald-700">{passwordMsg}</p> : null}
+              {passwordErr ? <p className="text-xs font-semibold text-red-600">{passwordErr}</p> : null}
+              <button
+                type="submit"
+                disabled={savingPassword || !currentPassword || newPassword.length < 6}
+                className="inline-flex h-10 items-center justify-center rounded-xl bg-brand-800 px-5 text-xs font-bold text-white hover:bg-brand-900 disabled:opacity-40"
+              >
+                {savingPassword ? "Updating…" : "Update Password"}
+              </button>
+            </form>
           </div>
 
           {/* Order History with Status, Live Tracking & Working Reorder */}

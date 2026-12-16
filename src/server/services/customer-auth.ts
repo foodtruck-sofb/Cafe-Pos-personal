@@ -289,6 +289,62 @@ export async function updateCustomerCelebrations(
   return getCustomerPortalById(db, businessId, customerId);
 }
 
+export async function updateCustomerProfile(
+  db: Db,
+  businessId: string,
+  customerId: string,
+  input: { name: string; email?: string | null },
+) {
+  await ensureCustomerAccountsTable(db);
+  const name = input.name.trim();
+  const email = input.email?.trim().toLowerCase() || null;
+
+  if (name.length < 2) throw invalid("Please enter your full name (at least 2 characters).");
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    throw invalid("Please enter a valid email address.");
+  }
+
+  await db
+    .update(s.customers)
+    .set({ name, email })
+    .where(and(eq(s.customers.businessId, businessId), eq(s.customers.id, customerId)));
+
+  await db
+    .update(s.customerAccounts)
+    .set({ email, updatedAt: new Date() })
+    .where(and(eq(s.customerAccounts.businessId, businessId), eq(s.customerAccounts.customerId, customerId)));
+
+  return getCustomerPortalById(db, businessId, customerId);
+}
+
+export async function changeCustomerPassword(
+  db: Db,
+  businessId: string,
+  customerId: string,
+  input: { currentPassword: string; newPassword: string },
+) {
+  await ensureCustomerAccountsTable(db);
+  if (!input.currentPassword) throw invalid("Please enter your current password.");
+  if (input.newPassword.length < 6) throw invalid("New password must be at least 6 characters.");
+
+  const [account] = await db
+    .select({ id: s.customerAccounts.id, passwordHash: s.customerAccounts.passwordHash })
+    .from(s.customerAccounts)
+    .where(and(eq(s.customerAccounts.businessId, businessId), eq(s.customerAccounts.customerId, customerId)))
+    .limit(1);
+
+  if (!account) throw invalid("Customer account not found.");
+
+  const valid = await verifyPassword(input.currentPassword, account.passwordHash);
+  if (!valid) throw invalid("Current password is incorrect.");
+
+  const nextHash = await hashPassword(input.newPassword);
+  await db
+    .update(s.customerAccounts)
+    .set({ passwordHash: nextHash, updatedAt: new Date() })
+    .where(eq(s.customerAccounts.id, account.id));
+}
+
 export async function loginCustomerAccount(
   db: Db,
   businessId: string,
