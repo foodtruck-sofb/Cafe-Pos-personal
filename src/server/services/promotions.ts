@@ -14,7 +14,7 @@ export async function evaluateCoupon(
   tx: DbOrTx,
   businessId: string,
   code: string,
-  ctx: { channelId: string; subtotalPaise: number; customerId?: string | null; at: Date },
+  ctx: { channelId: string; subtotalPaise: number; customerId?: string | null; at: Date; allowGuestPreview?: boolean },
 ): Promise<CouponEvaluation> {
   const [c] = await tx
     .select()
@@ -29,12 +29,17 @@ export async function evaluateCoupon(
   if (ctx.subtotalPaise < c.minOrderPaise) throw invalid(`Minimum order for this coupon is ₹${(c.minOrderPaise / 100).toFixed(2)}.`, { couponCode: ["Minimum not met"] });
   if (c.usageLimit !== null && c.timesUsed >= c.usageLimit) throw invalid("This coupon has reached its usage limit.", { couponCode: ["Fully used"] });
   if (c.perCustomerLimit !== null) {
-    if (!ctx.customerId) throw invalid("Add the customer to use this coupon.", { couponCode: ["Customer required"] });
-    const [used] = await tx
-      .select({ n: count() })
-      .from(s.couponRedemptions)
-      .where(and(eq(s.couponRedemptions.couponId, c.id), eq(s.couponRedemptions.customerId, ctx.customerId)));
-    if (Number(used.n) >= c.perCustomerLimit) throw invalid("This customer has already used this coupon.", { couponCode: ["Already used"] });
+    if (!ctx.customerId) {
+      if (!ctx.allowGuestPreview) {
+        throw invalid("Add the customer to use this coupon.", { couponCode: ["Customer required"] });
+      }
+    } else {
+      const [used] = await tx
+        .select({ n: count() })
+        .from(s.couponRedemptions)
+        .where(and(eq(s.couponRedemptions.couponId, c.id), eq(s.couponRedemptions.customerId, ctx.customerId)));
+      if (Number(used.n) >= c.perCustomerLimit) throw invalid("This customer has already used this coupon.", { couponCode: ["Already used"] });
+    }
   }
   let discount = c.kind === "percent" ? applyBps(ctx.subtotalPaise, c.value) : c.value;
   if (c.maxDiscountPaise !== null) discount = Math.min(discount, c.maxDiscountPaise);

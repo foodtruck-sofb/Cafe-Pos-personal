@@ -988,3 +988,42 @@ export function isDarkHex(hex: string): boolean {
   const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
   return luminance < 0.55;
 }
+
+/** Piecewise-linear progress percentage aligned to equally spaced milestone grid nodes. */
+export function computeMilestoneProgressPct(
+  subtotalPaise: number,
+  visibleMilestones: { thresholdPaise: number }[],
+): number {
+  const n = visibleMilestones.length;
+  if (n === 0 || subtotalPaise <= 0) return 0;
+  const lastThreshold = visibleMilestones[n - 1].thresholdPaise;
+  if (lastThreshold <= 0 || subtotalPaise >= lastThreshold) return 100;
+
+  let prevThreshold = 0;
+  let prevPct = 0;
+  for (let i = 0; i < n; i++) {
+    const threshold = Math.max(prevThreshold + 1, visibleMilestones[i].thresholdPaise);
+    const nodePct = ((i + 0.5) / n) * 100;
+    if (subtotalPaise <= threshold) {
+      const ratio = (subtotalPaise - prevThreshold) / (threshold - prevThreshold);
+      return Math.max(0, Math.min(100, Math.round(prevPct + ratio * (nodePct - prevPct))));
+    }
+    prevThreshold = threshold;
+    prevPct = nodePct;
+  }
+  return 100;
+}
+
+/** Resolves Cart Drawer & Checkout palette to match the active Website Layout Template. */
+export function resolveCartDrawerTheme(config: WebsiteConfig) {
+  const tpl = config.brand.layoutTemplate;
+  const isLight = tpl === "tastehouse" || tpl === "ember_grill" || !isDarkHex(config.brand.backgroundColor);
+  const primary =
+    tpl === "burgry_gold"
+      ? "#ffba00"
+      : isLight && config.brand.primaryColor === "#194432"
+        ? "#f97316"
+        : config.brand.primaryColor || "#F36A18";
+  const primaryText = tpl === "burgry_gold" ? "#1c1917" : "#ffffff";
+  return { isLight, primary, primaryText };
+}

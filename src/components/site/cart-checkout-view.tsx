@@ -23,7 +23,7 @@ import {
 import QRCode from "qrcode";
 import { buildUpiUri } from "@/lib/upi";
 import { formatMoney } from "@/lib/money";
-import { resolveDeliveryArea, type WebsiteConfig } from "@/lib/website-config";
+import { resolveCartDrawerTheme, resolveDeliveryArea, type WebsiteConfig } from "@/lib/website-config";
 import {
   createRazorpayCheckoutAction,
   placeWebsiteOrderAction,
@@ -68,6 +68,26 @@ function tomorrowIso(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
+function loadRazorpaySdk(): Promise<boolean> {
+  if (typeof window === "undefined") return Promise.resolve(false);
+  const w = window as unknown as { Razorpay?: unknown };
+  if (w.Razorpay) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    const existing = document.querySelector<HTMLScriptElement>('script[src="https://checkout.razorpay.com/v1/checkout.js"]');
+    if (existing) {
+      existing.addEventListener("load", () => resolve(true), { once: true });
+      existing.addEventListener("error", () => resolve(false), { once: true });
+      return;
+    }
+    const script = document.createElement("script");
+    script.src = "https://checkout.razorpay.com/v1/checkout.js";
+    script.async = true;
+    script.onload = () => resolve(true);
+    script.onerror = () => resolve(false);
+    document.body.appendChild(script);
+  });
+}
+
 export function CartCheckoutView({
   config,
   currency,
@@ -102,6 +122,9 @@ export function CartCheckoutView({
   const cart = useWebCart()!;
   const ck = config.checkout;
   const fmt = (p: number) => formatMoney(p, currency, locale);
+  const theme = resolveCartDrawerTheme(config);
+  const isLight = theme.isLight;
+
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
@@ -113,13 +136,21 @@ export function CartCheckoutView({
   const [scheduleDate, setScheduleDate] = useState(todayIso);
   const [timeSlot, setTimeSlot] = useState("express");
 
-  const defaultPay: PaymentOption =
-    ck.allowDirectUpi && directUpi
-      ? "direct_upi"
-      : ck.allowRazorpay && razorpayEnabled
-        ? "razorpay"
-        : "cod";
-  const [paymentOption, setPaymentOption] = useState<PaymentOption>(defaultPay);
+  const canCod =
+    (cart.fulfillment === "delivery" && ck.allowCashOnDelivery) ||
+    (cart.fulfillment !== "delivery" && ck.allowPayAtCounter);
+  const canDirectUpi = ck.allowDirectUpi && Boolean(directUpi);
+  const canRazorpay = ck.allowRazorpay && razorpayEnabled;
+
+  const pickDefaultPayment = (): PaymentOption => {
+    if (ck.defaultPaymentMethod === "counter" && canCod) return "cod";
+    if (canDirectUpi) return "direct_upi";
+    if (canRazorpay) return "razorpay";
+    if (canCod) return "cod";
+    return "cod";
+  };
+
+  const [paymentOption, setPaymentOption] = useState<PaymentOption>(pickDefaultPayment);
   const [upiQrDataUrl, setUpiQrDataUrl] = useState<string>("");
   const [copiedUpi, setCopiedUpi] = useState(false);
   const [proofUrl, setProofUrl] = useState("");
@@ -135,6 +166,21 @@ export function CartCheckoutView({
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Keep paymentOption valid if fulfillment or gateway availability changes
+  useEffect(() => {
+    const valid =
+      (paymentOption === "cod" && canCod) ||
+      (paymentOption === "direct_upi" && canDirectUpi) ||
+      (paymentOption === "razorpay" && canRazorpay);
+    if (!valid) {
+      Promise.resolve().then(() => {
+        if (canDirectUpi) setPaymentOption("direct_upi");
+        else if (canRazorpay) setPaymentOption("razorpay");
+        else if (canCod) setPaymentOption("cod");
+      });
+    }
+  }, [paymentOption, canCod, canDirectUpi, canRazorpay]);
 
   const areaResolved = resolveDeliveryArea(ck, {
     areaId: cart.deliveryAreaId,
@@ -190,22 +236,44 @@ export function CartCheckoutView({
     };
   }, [paymentOption, upiUri]);
 
-  async function handleUseCurrentLocation() {
-    if (!navigator.geolocation) {
-      setError("Geolocation is not supported by your browser.");
+  function handleUseCurrentLocation() {
+    if (typeof window === "undefined" || !("geolocation" in navigator)) {
+      setError("Geolocation is not supported by your browser. Please paste your Maps link.");
       return;
     }
+    setError(null);
     setLocatingGps(true);
+
+    const onSuccess = (pos: GeolocationPosition) => {
+      setMapsUrl(`https://maps.google.com/?q=${pos.coords.latitude.toFixed(6)},${pos.coords.longitude.toFixed(6)}`);
+      setError(null);
+      setLocatingGps(false);
+    };
+
+    const onFinalError = (err: GeolocationPositionError) => {
+      if (err.code === 1) {
+        setError("Location permission denied. Allow location access in your browser bar, or paste your Maps link below.");
+      } else {
+        setError("Unable to detect location automatically. Please paste your Google Maps link below.");
+      }
+      setLocatingGps(false);
+    };
+
     navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setMapsUrl(`https://maps.google.com/?q=${pos.coords.latitude.toFixed(6)},${pos.coords.longitude.toFixed(6)}`);
-        setLocatingGps(false);
+      onSuccess,
+      (err) => {
+        if (err.code === 1) {
+          onFinalError(err);
+          return;
+        }
+        // Fallback to network/IP location if high-accuracy GPS times out or is unavailable on desktop
+        navigator.geolocation.getCurrentPosition(onSuccess, onFinalError, {
+          enableHighAccuracy: false,
+          timeout: 8000,
+          maximumAge: 120_000,
+        });
       },
-      () => {
-        setError("Could not read your GPS location. Please paste your Maps link manually.");
-        setLocatingGps(false);
-      },
-      { enableHighAccuracy: true, timeout: 8000 },
+      { enableHighAccuracy: true, timeout: 6000, maximumAge: 30_000 },
     );
   }
 
@@ -317,8 +385,9 @@ export function CartCheckoutView({
       }
 
       if (paymentOption === "razorpay" && razorpayEnabled) {
+        const sdkLoaded = await loadRazorpaySdk();
         const rz = await createRazorpayCheckoutAction(res.data.publicToken);
-        if (rz.ok && typeof window !== "undefined") {
+        if (sdkLoaded && rz.ok && typeof window !== "undefined") {
           const w = window as unknown as {
             Razorpay?: new (opts: Record<string, unknown>) => { open: () => void };
           };
@@ -353,21 +422,33 @@ export function CartCheckoutView({
     }
   }
 
+  // Theme-aware classes
+  const cardCls = isLight ? "rounded-2xl border border-stone-200 bg-white p-3.5 shadow-2xs" : "rounded-2xl border border-white/10 bg-[#1B1917] p-3.5";
+  const labelText = isLight ? "text-stone-500" : "text-[#F2E8D8]/60";
+  const fieldLabel = isLight ? "text-stone-700" : "text-[#F2E8D8]/75";
+  const inputCls = isLight
+    ? "border-stone-200 bg-[#f9f8f6] text-stone-900 placeholder:text-stone-400 focus:border-orange-500 focus:outline-none"
+    : "border-white/10 bg-[#101010] text-[#F2E8D8] placeholder:text-[#F2E8D8]/35 focus:border-[#F36A18] focus:outline-none";
+  const pillIdle = isLight
+    ? "border-stone-200 bg-[#f9f8f6] text-stone-700 hover:border-stone-300"
+    : "border-white/10 bg-[#101010] text-[#F2E8D8]/75 hover:text-white";
+  const pillActive = isLight
+    ? "border-orange-500 bg-orange-50 text-orange-700"
+    : "border-[#F36A18] bg-[#F36A18]/20 text-[#FF8A24]";
+
   return (
     <>
       <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
         {/* Fulfillment Switcher */}
-        <div className="rounded-2xl border border-white/10 bg-[#1B1917] p-3.5 space-y-3">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-[#F2E8D8]/60">Fulfillment</p>
+        <div className={`${cardCls} space-y-3`}>
+          <p className={`text-[11px] font-bold uppercase tracking-wider ${labelText}`}>Fulfillment</p>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             {ck.enableHomeDelivery ? (
               <button
                 type="button"
                 onClick={() => cart.setFulfillment("delivery")}
                 className={`flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2.5 text-xs font-bold transition ${
-                  cart.fulfillment === "delivery"
-                    ? "border-[#F36A18] bg-[#F36A18]/20 text-[#FF8A24]"
-                    : "border-white/10 bg-[#101010] text-[#F2E8D8]/75 hover:text-white"
+                  cart.fulfillment === "delivery" ? pillActive : pillIdle
                 }`}
               >
                 <Truck className="size-3.5" /> Home Delivery
@@ -378,9 +459,7 @@ export function CartCheckoutView({
                 type="button"
                 onClick={() => cart.setFulfillment("pickup")}
                 className={`flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2.5 text-xs font-bold transition ${
-                  cart.fulfillment === "pickup"
-                    ? "border-[#F36A18] bg-[#F36A18]/20 text-[#FF8A24]"
-                    : "border-white/10 bg-[#101010] text-[#F2E8D8]/75 hover:text-white"
+                  cart.fulfillment === "pickup" ? pillActive : pillIdle
                 }`}
               >
                 <Store className="size-3.5" /> Pickup at Shop
@@ -391,9 +470,7 @@ export function CartCheckoutView({
                 type="button"
                 onClick={() => cart.setFulfillment("dine_in")}
                 className={`flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2.5 text-xs font-bold transition ${
-                  cart.fulfillment === "dine_in"
-                    ? "border-[#F36A18] bg-[#F36A18]/20 text-[#FF8A24]"
-                    : "border-white/10 bg-[#101010] text-[#F2E8D8]/75 hover:text-white"
+                  cart.fulfillment === "dine_in" ? pillActive : pillIdle
                 }`}
               >
                 <Utensils className="size-3.5" /> Dine-In
@@ -402,9 +479,9 @@ export function CartCheckoutView({
           </div>
 
           {ck.enableScheduledOrders ? (
-            <div className="space-y-2 border-t border-white/10 pt-3">
+            <div className={`space-y-2 border-t pt-3 ${isLight ? "border-stone-100" : "border-white/10"}`}>
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-semibold text-[#F2E8D8]/70">
+                <span className={`text-[11px] font-semibold ${fieldLabel}`}>
                   {cart.fulfillment === "delivery" ? "Delivery date & time slot" : "Pickup date & time slot"}
                 </span>
                 <div className="flex gap-1.5">
@@ -415,8 +492,9 @@ export function CartCheckoutView({
                       setScheduleDate(todayIso());
                     }}
                     className={`rounded-lg px-2.5 py-1 text-[11px] font-bold ${
-                      scheduleDay === "today" ? "bg-[#F36A18] text-white" : "border border-white/15 bg-[#101010] text-[#F2E8D8]/70"
+                      scheduleDay === "today" ? "" : `border ${pillIdle}`
                     }`}
+                    style={scheduleDay === "today" ? { backgroundColor: theme.primary, color: theme.primaryText } : undefined}
                   >
                     Today
                   </button>
@@ -427,8 +505,9 @@ export function CartCheckoutView({
                       setScheduleDate(tomorrowIso());
                     }}
                     className={`rounded-lg px-2.5 py-1 text-[11px] font-bold ${
-                      scheduleDay === "tomorrow" ? "bg-[#F36A18] text-white" : "border border-white/15 bg-[#101010] text-[#F2E8D8]/70"
+                      scheduleDay === "tomorrow" ? "" : `border ${pillIdle}`
                     }`}
+                    style={scheduleDay === "tomorrow" ? { backgroundColor: theme.primary, color: theme.primaryText } : undefined}
                   >
                     Tomorrow
                   </button>
@@ -440,12 +519,12 @@ export function CartCheckoutView({
                   value={scheduleDate}
                   min={todayIso()}
                   onChange={(e) => setScheduleDate(e.target.value)}
-                  className="h-9 rounded-xl border border-white/10 bg-[#101010] px-2.5 text-xs text-[#F2E8D8]"
+                  className={`h-9 rounded-xl border px-2.5 text-xs ${inputCls}`}
                 />
                 <select
                   value={timeSlot}
                   onChange={(e) => setTimeSlot(e.target.value)}
-                  className="h-9 rounded-xl border border-white/10 bg-[#101010] px-2.5 text-xs text-[#F2E8D8]"
+                  className={`h-9 rounded-xl border px-2.5 text-xs ${inputCls}`}
                 >
                   {TIME_SLOTS.map((sl) => (
                     <option key={sl.value} value={sl.value}>
@@ -459,33 +538,33 @@ export function CartCheckoutView({
         </div>
 
         {/* YOUR DETAILS */}
-        <div className="rounded-2xl border border-white/10 bg-[#1B1917] p-3.5 space-y-3">
+        <div className={`${cardCls} space-y-3`}>
           <div className="flex items-center justify-between gap-2">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-[#F2E8D8]/60">Your Details</p>
+            <p className={`text-[11px] font-bold uppercase tracking-wider ${labelText}`}>Your Details</p>
             {cart.fulfillment === "delivery" && areaResolved.area ? (
-              <span className="rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[10px] font-bold text-emerald-300">
+              <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${isLight ? "bg-emerald-50 text-emerald-700" : "bg-emerald-500/20 text-emerald-300"}`}>
                 Area: {areaResolved.area.areaName}
               </span>
             ) : null}
           </div>
 
           <div className="grid grid-cols-2 gap-2.5">
-            <label className="block text-[11px] font-semibold text-[#F2E8D8]/75">
+            <label className={`block text-[11px] font-semibold ${fieldLabel}`}>
               Name
               <input
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Your name"
-                className="mt-1 h-9 w-full rounded-xl border border-white/10 bg-[#101010] px-3 text-xs text-[#F2E8D8] placeholder:text-[#F2E8D8]/35 focus:border-[#F36A18] focus:outline-none"
+                className={`mt-1 h-9 w-full rounded-xl border px-3 text-xs ${inputCls}`}
               />
             </label>
-            <label className="block text-[11px] font-semibold text-[#F2E8D8]/75">
+            <label className={`block text-[11px] font-semibold ${fieldLabel}`}>
               Mobile (saves orders)
               <input
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 placeholder="10-digit number"
-                className="mt-1 h-9 w-full rounded-xl border border-white/10 bg-[#101010] px-3 text-xs text-[#F2E8D8] placeholder:text-[#F2E8D8]/35 focus:border-[#F36A18] focus:outline-none"
+                className={`mt-1 h-9 w-full rounded-xl border px-3 text-xs ${inputCls}`}
               />
             </label>
           </div>
@@ -493,16 +572,16 @@ export function CartCheckoutView({
           {cart.fulfillment === "delivery" ? (
             <>
               <div className="grid grid-cols-3 gap-2">
-                <label className="col-span-2 block text-[11px] font-semibold text-[#F2E8D8]/75">
+                <label className={`col-span-2 block text-[11px] font-semibold ${fieldLabel}`}>
                   Delivery address
                   <input
                     value={address}
                     onChange={(e) => setAddress(e.target.value)}
                     placeholder="House / flat / street / landmark"
-                    className="mt-1 h-9 w-full rounded-xl border border-white/10 bg-[#101010] px-3 text-xs text-[#F2E8D8] placeholder:text-[#F2E8D8]/35 focus:border-[#F36A18] focus:outline-none"
+                    className={`mt-1 h-9 w-full rounded-xl border px-3 text-xs ${inputCls}`}
                   />
                 </label>
-                <label className="block text-[11px] font-semibold text-[#F2E8D8]/75">
+                <label className={`block text-[11px] font-semibold ${fieldLabel}`}>
                   Pincode
                   <input
                     value={pincode}
@@ -511,13 +590,13 @@ export function CartCheckoutView({
                       setPinRequestedMsg(null);
                     }}
                     placeholder="500001"
-                    className="mt-1 h-9 w-full rounded-xl border border-white/10 bg-[#101010] px-2.5 text-xs text-[#F2E8D8] placeholder:text-[#F2E8D8]/35 focus:border-[#F36A18] focus:outline-none"
+                    className={`mt-1 h-9 w-full rounded-xl border px-2.5 text-xs ${inputCls}`}
                   />
                 </label>
               </div>
 
               {!areaResolved.serviceable && pincode.trim().length >= 4 ? (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-200">
+                <div className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-[11px] ${isLight ? "border-amber-200 bg-amber-50 text-amber-800" : "border-amber-500/30 bg-amber-500/10 text-amber-200"}`}>
                   <span>We don&apos;t deliver to {pincode} yet.</span>
                   <button
                     type="button"
@@ -529,20 +608,20 @@ export function CartCheckoutView({
                   </button>
                 </div>
               ) : null}
-              {pinRequestedMsg ? <p className="text-[11px] font-semibold text-emerald-300">{pinRequestedMsg}</p> : null}
+              {pinRequestedMsg ? <p className="text-[11px] font-semibold text-emerald-500">{pinRequestedMsg}</p> : null}
 
               {/* Google Maps Location */}
-              <div className="rounded-xl border border-white/10 bg-[#101010] p-2.5 space-y-2">
+              <div className={`rounded-xl border p-2.5 space-y-2 ${isLight ? "border-stone-200 bg-[#f9f8f6]" : "border-white/10 bg-[#101010]"}`}>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="flex items-center gap-1.5 text-[11px] font-semibold text-[#F2E8D8]/80">
-                    <MapPin className="size-3.5 text-emerald-400" /> Google Maps location (optional)
+                  <span className={`flex items-center gap-1.5 text-[11px] font-semibold ${fieldLabel}`}>
+                    <MapPin className="size-3.5 text-emerald-500" /> Google Maps location (optional)
                   </span>
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
                       disabled={locatingGps}
                       onClick={handleUseCurrentLocation}
-                      className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-[#1B1917] px-2 py-1 text-[10px] font-bold text-[#F2E8D8] hover:border-[#F36A18]"
+                      className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[10px] font-bold ${pillIdle}`}
                     >
                       <Crosshair className="size-3" /> {locatingGps ? "Locating…" : "Use current"}
                     </button>
@@ -550,7 +629,8 @@ export function CartCheckoutView({
                       href={mapsUrl || "https://maps.google.com"}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1 text-[10px] font-bold text-[#FF8A24] hover:underline"
+                      className="inline-flex items-center gap-1 text-[10px] font-bold hover:underline"
+                      style={{ color: theme.primary }}
                     >
                       Maps <ExternalLink className="size-2.5" />
                     </a>
@@ -560,18 +640,18 @@ export function CartCheckoutView({
                   value={mapsUrl}
                   onChange={(e) => setMapsUrl(e.target.value)}
                   placeholder="Paste Google Maps or Live Location link"
-                  className="h-8 w-full rounded-lg border border-white/10 bg-[#141210] px-2.5 text-[11px] text-[#F2E8D8] placeholder:text-[#F2E8D8]/35 focus:border-[#F36A18] focus:outline-none"
+                  className={`h-8 w-full rounded-lg border px-2.5 text-[11px] ${inputCls}`}
                 />
               </div>
 
               {ck.leaveAtDoorEnabled ? (
-                <label className="flex items-center justify-between gap-2 text-xs font-semibold text-[#F2E8D8]/85">
+                <label className={`flex items-center justify-between gap-2 text-xs font-semibold ${fieldLabel}`}>
                   <span>Leave at door</span>
                   <input
                     type="checkbox"
                     checked={leaveAtDoor}
                     onChange={(e) => setLeaveAtDoor(e.target.checked)}
-                    className="size-4 accent-[#F36A18]"
+                    className="size-4 accent-orange-500"
                   />
                 </label>
               ) : null}
@@ -579,36 +659,36 @@ export function CartCheckoutView({
           ) : null}
 
           {ck.enableCookingInstructions ? (
-            <label className="block text-[11px] font-semibold text-[#F2E8D8]/75">
+            <label className={`block text-[11px] font-semibold ${fieldLabel}`}>
               Note for kitchen / delivery
               <textarea
                 rows={2}
                 value={cart.cookingNote}
                 onChange={(e) => cart.setCookingNote(e.target.value)}
                 placeholder="Any special instructions..."
-                className="mt-1 w-full rounded-xl border border-white/10 bg-[#101010] px-3 py-2 text-xs text-[#F2E8D8] placeholder:text-[#F2E8D8]/35 focus:border-[#F36A18] focus:outline-none"
+                className={`mt-1 w-full rounded-xl border px-3 py-2 text-xs ${inputCls}`}
               />
             </label>
           ) : null}
 
           {ck.enableCutleryOption ? (
-            <label className="flex items-center justify-between gap-2 text-xs font-semibold text-[#F2E8D8]/85">
+            <label className={`flex items-center justify-between gap-2 text-xs font-semibold ${fieldLabel}`}>
               <span>Request cutlery &amp; tissues</span>
               <input
                 type="checkbox"
                 checked={cart.cutleryRequested}
                 onChange={(e) => cart.setCutleryRequested(e.target.checked)}
-                className="size-4 accent-[#F36A18]"
+                className="size-4 accent-orange-500"
               />
             </label>
           ) : null}
         </div>
 
         {/* Preferences & Payment */}
-        <div className="rounded-2xl border border-white/10 bg-[#1B1917] p-3.5 space-y-3">
+        <div className={`${cardCls} space-y-3`}>
           {ck.substitutionPreferenceEnabled ? (
             <div>
-              <p className="text-[11px] font-semibold text-[#F2E8D8]/75">If an item runs out</p>
+              <p className={`text-[11px] font-semibold ${fieldLabel}`}>If an item runs out</p>
               <div className="mt-1.5 grid grid-cols-3 gap-1.5">
                 {(
                   [
@@ -622,9 +702,7 @@ export function CartCheckoutView({
                     type="button"
                     onClick={() => setSubstitution(val)}
                     className={`rounded-xl border py-2 text-[11px] font-bold transition ${
-                      substitution === val
-                        ? "border-[#F36A18] bg-[#F36A18]/20 text-[#FF8A24]"
-                        : "border-white/10 bg-[#101010] text-[#F2E8D8]/70 hover:text-white"
+                      substitution === val ? pillActive : pillIdle
                     }`}
                   >
                     {lbl}
@@ -635,45 +713,38 @@ export function CartCheckoutView({
           ) : null}
 
           <div>
-            <p className="text-[11px] font-semibold text-[#F2E8D8]/75">Payment preference</p>
+            <p className={`text-[11px] font-semibold ${fieldLabel}`}>Payment preference</p>
             <div className="mt-1.5 grid grid-cols-2 gap-2">
-              {((cart.fulfillment === "delivery" && ck.allowCashOnDelivery) ||
-                (cart.fulfillment !== "delivery" && ck.allowPayAtCounter)) ? (
+              {canCod ? (
                 <button
                   type="button"
                   onClick={() => setPaymentOption("cod")}
                   className={`rounded-xl border px-2.5 py-2.5 text-[11px] font-bold transition ${
-                    paymentOption === "cod"
-                      ? "border-[#F36A18] bg-[#F36A18]/20 text-[#FF8A24]"
-                      : "border-white/10 bg-[#101010] text-[#F2E8D8]/70 hover:text-white"
+                    paymentOption === "cod" ? pillActive : pillIdle
                   }`}
                 >
                   {cart.fulfillment === "delivery" ? ck.codLabel : ck.counterPayLabel}
                 </button>
               ) : null}
 
-              {ck.allowDirectUpi && directUpi ? (
+              {canDirectUpi ? (
                 <button
                   type="button"
                   onClick={() => setPaymentOption("direct_upi")}
                   className={`rounded-xl border px-2.5 py-2.5 text-[11px] font-bold transition ${
-                    paymentOption === "direct_upi"
-                      ? "border-[#F36A18] bg-[#F36A18]/20 text-[#FF8A24]"
-                      : "border-white/10 bg-[#101010] text-[#F2E8D8]/70 hover:text-white"
+                    paymentOption === "direct_upi" ? pillActive : pillIdle
                   }`}
                 >
                   UPI now (QR / App)
                 </button>
               ) : null}
 
-              {ck.allowRazorpay && razorpayEnabled ? (
+              {canRazorpay ? (
                 <button
                   type="button"
                   onClick={() => setPaymentOption("razorpay")}
                   className={`col-span-2 rounded-xl border px-2.5 py-2.5 text-[11px] font-bold transition ${
-                    paymentOption === "razorpay"
-                      ? "border-[#F36A18] bg-[#F36A18]/20 text-[#FF8A24]"
-                      : "border-white/10 bg-[#101010] text-[#F2E8D8]/70 hover:text-white"
+                    paymentOption === "razorpay" ? pillActive : pillIdle
                   }`}
                 >
                   <ShieldCheck className="mr-1 inline size-3.5" /> Pay Online (Card / UPI / NetBanking)
@@ -684,9 +755,9 @@ export function CartCheckoutView({
 
           {/* Direct UPI QR & Payment Proof */}
           {paymentOption === "direct_upi" && directUpi ? (
-            <div className="rounded-xl border border-emerald-500/35 bg-emerald-950/25 p-3.5 space-y-3">
+            <div className={`rounded-xl border p-3.5 space-y-3 ${isLight ? "border-emerald-200 bg-emerald-50/70" : "border-emerald-500/35 bg-emerald-950/25"}`}>
               <div className="flex items-center justify-between">
-                <span className="flex items-center gap-1.5 text-xs font-bold text-emerald-300">
+                <span className={`flex items-center gap-1.5 text-xs font-bold ${isLight ? "text-emerald-800" : "text-emerald-300"}`}>
                   <QrCode className="size-4" /> Scan &amp; pay {fmt(payableTotal)} via UPI
                 </span>
                 <button
@@ -696,13 +767,13 @@ export function CartCheckoutView({
                     setCopiedUpi(true);
                     setTimeout(() => setCopiedUpi(false), 1800);
                   }}
-                  className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 px-2 py-1 text-[10px] font-bold text-emerald-200 hover:bg-emerald-500/20"
+                  className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[10px] font-bold ${isLight ? "border-emerald-300 bg-white text-emerald-800" : "border-emerald-500/40 text-emerald-200"}`}
                 >
                   <Copy className="size-3" /> {copiedUpi ? "Copied" : "Copy ID"}
                 </button>
               </div>
 
-              <div className="flex flex-col items-center rounded-xl bg-white p-3 text-center text-neutral-900">
+              <div className="flex flex-col items-center rounded-xl bg-white p-3 text-center text-neutral-900 shadow-2xs">
                 {upiQrDataUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={upiQrDataUrl} alt="UPI Payment QR" className="size-36" />
@@ -720,23 +791,23 @@ export function CartCheckoutView({
               </div>
 
               <div>
-                <p className="text-[11px] font-bold text-emerald-200">
+                <p className={`text-[11px] font-bold ${isLight ? "text-emerald-900" : "text-emerald-200"}`}>
                   Attach payment screenshot {ck.requireUpiScreenshot ? "(required)" : "(optional)"}
                 </p>
-                <p className="mt-0.5 text-[10px] text-[#F2E8D8]/60">
+                <p className={`mt-0.5 text-[10px] ${isLight ? "text-emerald-700" : "text-[#F2E8D8]/60"}`}>
                   After paying, upload your successful transaction screenshot for instant verification.
                 </p>
                 {proofUrl ? (
-                  <div className="mt-2 flex items-center justify-between rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-3 py-2 text-xs text-emerald-200">
+                  <div className={`mt-2 flex items-center justify-between rounded-xl border px-3 py-2 text-xs ${isLight ? "border-emerald-300 bg-white text-emerald-800" : "border-emerald-500/40 bg-emerald-500/15 text-emerald-200"}`}>
                     <span className="flex items-center gap-1.5 font-semibold">
-                      <CheckCircle2 className="size-4 text-emerald-400" /> Screenshot attached
+                      <CheckCircle2 className="size-4 text-emerald-500" /> Screenshot attached
                     </span>
-                    <button type="button" onClick={() => setProofUrl("")} className="text-[#F2E8D8]/60 hover:text-red-400">
+                    <button type="button" onClick={() => setProofUrl("")} className="hover:text-red-500">
                       <X className="size-3.5" />
                     </button>
                   </div>
                 ) : (
-                  <label className="mt-2 flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-emerald-500/50 bg-black/20 px-3 py-2.5 text-xs font-bold text-emerald-200 hover:bg-emerald-500/10">
+                  <label className={`mt-2 flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed px-3 py-2.5 text-xs font-bold ${isLight ? "border-emerald-400 bg-white text-emerald-800 hover:bg-emerald-50" : "border-emerald-500/50 bg-black/20 text-emerald-200 hover:bg-emerald-500/10"}`}>
                     {uploadingProof ? <Loader2 className="size-4 animate-spin" /> : <Upload className="size-4" />}
                     {uploadingProof ? "Uploading screenshot…" : "Tap to attach payment screenshot"}
                     <input
@@ -757,16 +828,16 @@ export function CartCheckoutView({
 
         {/* Promo / Coupon code */}
         {channelId ? (
-          <div className="rounded-2xl border border-white/10 bg-[#1B1917] p-3.5">
-            <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#F2E8D8]/60">
-              <Tag className="size-3.5 text-[#FF8A24]" /> Promo / Coupon code
+          <div className={cardCls}>
+            <p className={`flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider ${labelText}`}>
+              <Tag className="size-3.5" style={{ color: theme.primary }} /> Promo / Coupon code
             </p>
             {appliedCoupon ? (
-              <div className="mt-2 flex items-center justify-between rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-3 py-2 text-xs text-emerald-200">
+              <div className={`mt-2 flex items-center justify-between rounded-xl border px-3 py-2 text-xs ${isLight ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-emerald-500/40 bg-emerald-500/15 text-emerald-200"}`}>
                 <span>
                   <strong className="font-mono">{appliedCoupon.code}</strong> · -{fmt(appliedCoupon.discountPaise)}
                 </span>
-                <button type="button" onClick={onRemoveCoupon} className="text-emerald-200 hover:text-red-400">
+                <button type="button" onClick={onRemoveCoupon} className="hover:text-red-500">
                   <X className="size-4" />
                 </button>
               </div>
@@ -779,26 +850,27 @@ export function CartCheckoutView({
                     setCouponError(null);
                   }}
                   placeholder="ENTER COUPON CODE"
-                  className="h-9 flex-1 rounded-xl border border-white/10 bg-[#101010] px-3 font-mono text-xs uppercase text-[#F2E8D8] placeholder:text-[#F2E8D8]/35 focus:border-[#F36A18] focus:outline-none"
+                  className={`h-9 flex-1 rounded-xl border px-3 font-mono text-xs uppercase ${inputCls}`}
                 />
                 <button
                   type="button"
                   disabled={!couponInput.trim() || checkingCoupon}
                   onClick={handleApplyCoupon}
-                  className="rounded-xl bg-[#F36A18] px-3.5 text-xs font-extrabold text-white disabled:opacity-40"
+                  className="rounded-xl px-3.5 text-xs font-extrabold disabled:opacity-40"
+                  style={{ backgroundColor: theme.primary, color: theme.primaryText }}
                 >
                   {checkingCoupon ? "…" : "Apply"}
                 </button>
               </div>
             )}
-            {couponError ? <p className="mt-1.5 text-[11px] text-red-400">{couponError}</p> : null}
+            {couponError ? <p className="mt-1.5 text-[11px] text-red-500">{couponError}</p> : null}
           </div>
         ) : null}
 
         {/* Tip Presets */}
         {ck.enableTipping && ck.tipPresetsPaise.length > 0 ? (
-          <div className="rounded-2xl border border-white/10 bg-[#1B1917] p-3.5">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-[#F2E8D8]/60">Tip the Grill Team (Optional)</p>
+          <div className={cardCls}>
+            <p className={`text-[11px] font-bold uppercase tracking-wider ${labelText}`}>Tip the Grill Team (Optional)</p>
             <div className="mt-2 flex flex-wrap gap-2">
               {ck.tipPresetsPaise.map((amt) => {
                 const active = cart.tipPaise === amt;
@@ -808,7 +880,7 @@ export function CartCheckoutView({
                     type="button"
                     onClick={() => cart.setTipPaise(active ? 0 : amt)}
                     className={`rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
-                      active ? "border-[#F36A18] bg-[#F36A18]/20 text-[#FF8A24]" : "border-white/10 bg-[#101010] text-[#F2E8D8]/75"
+                      active ? pillActive : pillIdle
                     }`}
                   >
                     {fmt(amt)}
@@ -820,33 +892,33 @@ export function CartCheckoutView({
         ) : null}
 
         {/* Total Summary */}
-        <div className="rounded-2xl border border-white/10 bg-[#1B1917] p-3.5 space-y-1.5 text-xs">
-          <div className="flex justify-between text-[#F2E8D8]/75">
+        <div className={`${cardCls} space-y-1.5 text-xs`}>
+          <div className={`flex justify-between ${fieldLabel}`}>
             <span>Sub Total ({cart.count} {cart.count === 1 ? "Item" : "Items"})</span>
             <span>{fmt(cart.subtotalPaise)}</span>
           </div>
           {couponDiscountPaise > 0 ? (
-            <div className="flex justify-between font-semibold text-emerald-400">
+            <div className="flex justify-between font-semibold text-emerald-500">
               <span>Coupon ({appliedCoupon?.code})</span>
               <span>-{fmt(couponDiscountPaise)}</span>
             </div>
           ) : null}
           {msEval.discountPaise > 0 ? (
-            <div className="flex justify-between font-semibold text-emerald-400">
+            <div className="flex justify-between font-semibold text-emerald-500">
               <span>Milestone Discount</span>
               <span>-{fmt(msEval.discountPaise)}</span>
             </div>
           ) : null}
           {freeGiftItems.length > 0 ? (
             <>
-              <div className="flex justify-between text-[#F2E8D8]/65">
+              <div className={`flex justify-between ${labelText}`}>
                 <span className="flex items-center gap-1">
-                  <Gift className="size-3 text-emerald-400" />
+                  <Gift className="size-3 text-emerald-500" />
                   Free Gift{freeGiftItems.length > 1 ? `s (${freeGiftItems.length})` : `: ${freeGiftItems[0].name}`}
                 </span>
                 <span className="line-through">{fmt(freeGiftSavingsPaise)}</span>
               </div>
-              <div className="flex justify-between font-semibold text-emerald-400">
+              <div className="flex justify-between font-semibold text-emerald-500">
                 <span>Free Gift Savings</span>
                 <span>-{fmt(freeGiftSavingsPaise)}</span>
               </div>
@@ -854,51 +926,53 @@ export function CartCheckoutView({
           ) : null}
           {cart.fulfillment === "delivery" ? (
             <>
-              <div className="flex justify-between text-[#F2E8D8]/75">
+              <div className={`flex justify-between ${fieldLabel}`}>
                 <span>{msEval.freeDelivery ? "Milestone Delivery" : `Delivery Fee${areaResolved.area ? ` (${areaResolved.area.areaName})` : ""}`}</span>
-                <span className={deliveryFeePaise === 0 ? "font-bold text-emerald-400" : ""}>
+                <span className={deliveryFeePaise === 0 ? "font-bold text-emerald-500" : ""}>
                   {deliveryFeePaise === 0 ? "FREE" : fmt(deliveryFeePaise)}
                 </span>
               </div>
               {remainingForFreeDelivery > 0 ? (
-                <p className="text-[11px] text-amber-300">Add {fmt(remainingForFreeDelivery)} more for FREE delivery</p>
+                <p className="text-[11px] font-medium" style={{ color: theme.primary }}>
+                  Add {fmt(remainingForFreeDelivery)} more for FREE delivery
+                </p>
               ) : null}
             </>
           ) : null}
           {codFeePaise > 0 ? (
-            <div className="flex justify-between text-[#F2E8D8]/75">
+            <div className={`flex justify-between ${fieldLabel}`}>
               <span>COD Fee</span>
               <span>{fmt(codFeePaise)}</span>
             </div>
           ) : null}
           {activeTipPaise > 0 ? (
-            <div className="flex justify-between text-[#F2E8D8]/75">
+            <div className={`flex justify-between ${fieldLabel}`}>
               <span>Kitchen Tip</span>
               <span>{fmt(activeTipPaise)}</span>
             </div>
           ) : null}
-          <div className="flex justify-between border-t border-white/10 pt-2 text-sm font-extrabold text-[#F2E8D8]">
+          <div className={`flex justify-between border-t pt-2 text-sm font-extrabold ${isLight ? "border-stone-200 text-stone-900" : "border-white/10 text-[#F2E8D8]"}`}>
             <span>Total</span>
             <span>{fmt(payableTotal)}</span>
           </div>
-          <p className="text-[10px] text-[#F2E8D8]/50">Prices include GST where applicable.</p>
+          <p className={`text-[10px] ${labelText}`}>Prices include GST where applicable.</p>
         </div>
 
         {error ? (
-          <div className="rounded-xl border border-red-500/40 bg-red-500/15 px-3 py-2 text-xs font-semibold text-red-300">
+          <div className={`rounded-xl border px-3 py-2 text-xs font-semibold ${isLight ? "border-red-200 bg-red-50 text-red-700" : "border-red-500/40 bg-red-500/15 text-red-300"}`}>
             {error}
           </div>
         ) : null}
       </div>
 
       {/* Sticky Confirm Footer */}
-      <div className="border-t border-white/10 bg-[#1B1917] p-4">
+      <div className={`border-t p-4 ${isLight ? "border-stone-200 bg-white" : "border-white/10 bg-[#1B1917]"}`}>
         <button
           type="button"
           disabled={submitting || cart.items.length === 0}
           onClick={handleSubmitOrder}
-          className="flex w-full items-center justify-center gap-2 rounded-xl py-3.5 text-sm font-extrabold text-white shadow-lg transition hover:brightness-110 disabled:opacity-50"
-          style={{ backgroundColor: config.brand.primaryColor || "#F36A18" }}
+          className="flex w-full items-center justify-center gap-2 rounded-xl py-3.5 text-sm font-extrabold shadow-lg transition hover:brightness-110 disabled:opacity-50"
+          style={{ backgroundColor: theme.primary, color: theme.primaryText }}
         >
           {submitting ? <Loader2 className="size-4 animate-spin" /> : <Flame className="size-4" />}
           {submitting ? "Placing Order…" : `Confirm & Order · ${fmt(payableTotal)}`}

@@ -537,6 +537,7 @@ export async function previewPublicCoupon(
       subtotalPaise: input.subtotalPaise,
       customerId,
       at: new Date(),
+      allowGuestPreview: true,
     }),
   );
 }
