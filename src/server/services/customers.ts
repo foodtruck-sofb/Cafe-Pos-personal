@@ -195,6 +195,8 @@ export async function getCustomer(db: DbOrTx, businessId: string, customerId: st
       totalPaise: s.orders.totalPaise,
       status: s.orders.status,
       paymentStatus: s.orders.paymentStatus,
+      fulfillment: s.orders.fulfillment,
+      deliveryAddress: s.orders.deliveryAddress,
       createdAt: s.orders.createdAt,
     })
     .from(s.orders)
@@ -202,8 +204,32 @@ export async function getCustomer(db: DbOrTx, businessId: string, customerId: st
     .orderBy(desc(s.orders.createdAt))
     .limit(20);
 
+  let anniversary: string | null = null;
+  let specialOccasions: Array<{ id: string; occasion: string; date: string; forWhom?: string; note?: string }> = [];
+  let hasPasswordAccount = false;
+  try {
+    const [acc] = await db
+      .select({
+        anniversary: s.customerAccounts.anniversary,
+        specialOccasions: s.customerAccounts.specialOccasions,
+      })
+      .from(s.customerAccounts)
+      .where(and(eq(s.customerAccounts.businessId, businessId), eq(s.customerAccounts.customerId, customerId)))
+      .limit(1);
+    if (acc) {
+      hasPasswordAccount = true;
+      anniversary = acc.anniversary ?? null;
+      specialOccasions = Array.isArray(acc.specialOccasions) ? acc.specialOccasions : [];
+    }
+  } catch {
+    // customer_accounts may not exist yet on unmigrated instances
+  }
+
   return {
     ...customer,
+    hasPasswordAccount,
+    anniversary,
+    specialOccasions,
     ledger,
     recentOrders,
   };

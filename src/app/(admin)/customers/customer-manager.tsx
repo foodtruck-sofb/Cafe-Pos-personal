@@ -1,13 +1,20 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import {
   Award,
+  Cake,
   CheckCircle2,
   Edit2,
+  ExternalLink,
+  Heart,
   History,
+  Mail,
   MessageSquare,
+  Phone,
   Plus,
+  Sparkles,
   Star,
   Users,
 } from "lucide-react";
@@ -53,6 +60,9 @@ export type FeedbackRow = {
 };
 
 export type CustomerDetail = CustomerRow & {
+  hasPasswordAccount?: boolean;
+  anniversary?: string | null;
+  specialOccasions?: { id: string; occasion: string; date: string; forWhom?: string; note?: string }[];
   ledger: {
     id: string;
     points: number;
@@ -66,6 +76,8 @@ export type CustomerDetail = CustomerRow & {
     totalPaise: number;
     status: string;
     paymentStatus: string;
+    fulfillment?: string;
+    deliveryAddress?: string | null;
     createdAt: Date;
   }[];
 };
@@ -399,7 +411,13 @@ export function CustomerManager({
                       </div>
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-semibold text-ink">{c.name || "Anonymous Guest"}</span>
+                          <button
+                            type="button"
+                            onClick={() => handleOpenDetail(c)}
+                            className="text-left font-semibold text-ink hover:text-brand-700 hover:underline cursor-pointer"
+                          >
+                            {c.name || "Anonymous Guest"}
+                          </button>
                           {c.marketingConsent && (
                             <Badge tone="green">Opted-In</Badge>
                           )}
@@ -639,6 +657,76 @@ export function CustomerManager({
                 </div>
               </div>
 
+              {/* Complete Contact & Account Info */}
+              <div className="rounded-xl border border-line bg-white p-3.5 space-y-2 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-bold uppercase tracking-wider text-muted text-[11px]">Profile &amp; Contact</span>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {activeCustomerDetail.hasPasswordAccount ? (
+                      <Badge tone="green">Registered Account</Badge>
+                    ) : (
+                      <Badge tone="neutral">Guest Profile</Badge>
+                    )}
+                    {activeCustomerDetail.marketingConsent ? (
+                      <Badge tone="green">Marketing Opted-In</Badge>
+                    ) : (
+                      <Badge tone="neutral">Not Opted-In</Badge>
+                    )}
+                    {activeCustomerDetail.referralCode ? (
+                      <Badge tone="blue">Ref: {activeCustomerDetail.referralCode}</Badge>
+                    ) : null}
+                  </div>
+                </div>
+                <div className="grid gap-2 sm:grid-cols-2 pt-1">
+                  <div className="flex items-center gap-1.5 text-ink">
+                    <Phone className="size-3.5 text-muted" />
+                    <span>{activeCustomerDetail.phone || "No phone"}</span>
+                  </div>
+                  <div className="flex items-center gap-1.5 text-ink">
+                    <Mail className="size-3.5 text-muted" />
+                    <span>{activeCustomerDetail.email || "No email"}</span>
+                  </div>
+                </div>
+                {activeCustomerDetail.notes ? (
+                  <p className="text-xs text-muted pt-1 border-t border-line">
+                    <strong className="text-ink">Notes:</strong> {activeCustomerDetail.notes}
+                  </p>
+                ) : null}
+              </div>
+
+              {/* Birthday, Anniversary & Special Occasions */}
+              {(activeCustomerDetail.birthday ||
+                activeCustomerDetail.anniversary ||
+                (activeCustomerDetail.specialOccasions?.length ?? 0) > 0) ? (
+                <div className="rounded-xl border border-amber-200 bg-amber-50/50 p-3.5 space-y-2 text-xs">
+                  <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-orange-800">
+                    <Sparkles className="size-3.5" /> Special Days &amp; Occasions
+                  </p>
+                  <div className="flex flex-wrap gap-3">
+                    {activeCustomerDetail.birthday ? (
+                      <span className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 border border-amber-200 font-semibold text-ink">
+                        <Cake className="size-3.5 text-orange-600" /> Birthday: {activeCustomerDetail.birthday}
+                      </span>
+                    ) : null}
+                    {activeCustomerDetail.anniversary ? (
+                      <span className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 border border-amber-200 font-semibold text-ink">
+                        <Heart className="size-3.5 text-rose-600" /> Anniversary: {activeCustomerDetail.anniversary}
+                      </span>
+                    ) : null}
+                  </div>
+                  {activeCustomerDetail.specialOccasions && activeCustomerDetail.specialOccasions.length > 0 ? (
+                    <div className="space-y-1 pt-1">
+                      {activeCustomerDetail.specialOccasions.map((occ) => (
+                        <div key={occ.id} className="rounded-lg bg-white px-2.5 py-1.5 border border-amber-200 flex flex-wrap justify-between gap-2">
+                          <span className="font-bold text-ink">{occ.occasion}{occ.forWhom ? ` (${occ.forWhom})` : ""}</span>
+                          <span className="text-muted">{occ.date}{occ.note ? ` · ${occ.note}` : ""}</span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
+
               {/* Loyalty Ledger */}
               <div>
                 <h4 className="text-xs font-bold text-ink uppercase mb-2">Points History</h4>
@@ -675,16 +763,27 @@ export function CustomerManager({
                 ) : (
                   <div className="max-h-48 overflow-y-auto divide-y divide-line border border-line rounded-lg">
                     {activeCustomerDetail.recentOrders?.map((o) => (
-                      <div key={o.id} className="p-2.5 flex items-center justify-between text-xs">
-                        <div className="flex items-center gap-2">
-                          <span className="font-bold text-ink">#{o.orderNumber}</span>
+                      <Link
+                        key={o.id}
+                        href={`/orders/${o.id}`}
+                        className="p-2.5 flex items-center justify-between text-xs hover:bg-canvas transition"
+                      >
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-bold text-brand-700 inline-flex items-center gap-1">
+                            #{o.orderNumber} <ExternalLink className="size-3" />
+                          </span>
                           <Badge tone="neutral">{o.status}</Badge>
+                          {o.fulfillment ? (
+                            <span className="rounded-full bg-stone-100 px-2 py-0.5 text-[10px] font-semibold capitalize text-stone-700">
+                              {o.fulfillment.replace("_", " ")}
+                            </span>
+                          ) : null}
                         </div>
                         <div className="text-right">
                           <span className="font-bold text-ink">₹{(o.totalPaise / 100).toFixed(0)}</span>
                           <span className="text-muted ml-2">{fmtDate(o.createdAt)}</span>
                         </div>
-                      </div>
+                      </Link>
                     ))}
                   </div>
                 )}
