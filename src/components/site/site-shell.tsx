@@ -12,6 +12,7 @@ import {
   Heart,
   Home,
   LayoutGrid,
+  LifeBuoy,
   MapPin,
   Menu,
   MessageCircle,
@@ -31,6 +32,7 @@ import { cn } from "@/lib/cn";
 import { requestPincodeAction } from "@/app/onlineorders/order/actions";
 import { CartProvider, useWebCart } from "./cart-context";
 import { CartDrawer } from "./cart-drawer";
+import { HelpTicketModal } from "./help-ticket-modal";
 import { LiveOrderTrackingCard } from "./live-order-card";
 import { readCustomerSession, SESSION_EVENT, type CustomerSession } from "@/lib/customer-session";
 
@@ -120,6 +122,7 @@ function SiteShellInner({
   const [activeIdx, setActiveIdx] = useState(-1);
   const [pendingFromPath, setPendingFromPath] = useState<string | null>(null);
   const [customerSession, setCustomerSession] = useState<CustomerSession | null>(null);
+  const [helpOpen, setHelpOpen] = useState(false);
   const navPending = pendingFromPath === pathname;
   const searchBoxRef = useRef<HTMLDivElement>(null);
 
@@ -510,6 +513,15 @@ function SiteShellInner({
               </Link>
               <button
                 type="button"
+                onClick={() => setHelpOpen(true)}
+                aria-label="Help & Support"
+                className="flex flex-col items-center gap-0.5 text-[10px] font-semibold text-stone-600 hover:text-stone-900"
+              >
+                <LifeBuoy className="size-4" />
+                <span>Help</span>
+              </button>
+              <button
+                type="button"
                 onClick={() => cart?.openDrawer()}
                 className="relative flex flex-col items-center gap-0.5 text-[10px] font-semibold text-stone-700 hover:text-stone-950"
               >
@@ -745,6 +757,7 @@ function SiteShellInner({
             {config.brand.copyrightText}
           </div>
         </footer>
+        <HelpTicketModal open={helpOpen} onClose={() => setHelpOpen(false)} primaryColor={effectivePrimary} />
       </div>
     );
   }
@@ -906,6 +919,16 @@ function SiteShellInner({
             >
               <Bell className="size-4" />
             </Link>
+            <button
+              type="button"
+              onClick={() => setHelpOpen(true)}
+              aria-label="Help & Support"
+              title="Help & Support"
+              className="grid size-9 place-items-center rounded-full transition hover:opacity-80"
+              style={{ backgroundColor: config.brand.surfaceColor, border: `1px solid ${borderCol}` }}
+            >
+              <LifeBuoy className="size-4" />
+            </button>
             <Link
               href="/onlineorders/rewards"
               aria-label={customerSession ? `Account (${customerSession.name})` : "Account & Rewards"}
@@ -1270,6 +1293,7 @@ function SiteShellInner({
           </div>
         </div>
       ) : null}
+      <HelpTicketModal open={helpOpen} onClose={() => setHelpOpen(false)} primaryColor={config.brand.primaryColor} />
     </div>
   );
 }

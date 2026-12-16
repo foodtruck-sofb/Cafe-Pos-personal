@@ -10,6 +10,7 @@ import {
   ExternalLink,
   Gift,
   Heart,
+  LifeBuoy,
   Lock,
   LogIn,
   LogOut,
@@ -28,6 +29,7 @@ import { clearCustomerSession, saveCustomerSession } from "@/lib/customer-sessio
 import type { WebsiteConfig } from "@/lib/website-config";
 import type { SpecialOccasion } from "@/server/db/schema/people";
 import { useWebCart } from "@/components/site/cart-context";
+import { HelpTicketModal } from "@/components/site/help-ticket-modal";
 import {
   changeCustomerPasswordAction,
   getAuthenticatedPortalAction,
@@ -83,6 +85,7 @@ export function RewardsClient({
   const [data, setData] = useState<PortalData | null>(null);
   const [sessionName, setSessionName] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [helpOrderNum, setHelpOrderNum] = useState<string | null>(null);
 
   const [birthday, setBirthday] = useState("");
   const [anniversary, setAnniversary] = useState("");
@@ -956,6 +959,13 @@ export function RewardsClient({
                             <ShoppingBag className="size-3.5" /> Order Again
                           </button>
                         ) : null}
+                        <button
+                          type="button"
+                          onClick={() => setHelpOrderNum(ord.orderNumber)}
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-canvas px-3 py-2 text-xs font-bold text-muted hover:text-ink hover:bg-brand-50"
+                        >
+                          <LifeBuoy className="size-3.5" /> Need Help
+                        </button>
                       </div>
                     </div>
                   );
@@ -983,6 +993,11 @@ export function RewardsClient({
           </div>
         </section>
       ) : null}
+      <HelpTicketModal
+        open={helpOrderNum !== null}
+        onClose={() => setHelpOrderNum(null)}
+        prefillOrderNumber={helpOrderNum ?? ""}
+      />
     </div>
   );
 }

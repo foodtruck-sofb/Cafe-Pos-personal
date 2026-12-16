@@ -181,3 +181,29 @@ export const customerPunchRewards = pgTable(
   },
   (t) => [uniqueIndex("customer_punch_rewards_customer_uq").on(t.businessId, t.customerId)],
 );
+
+export const supportTickets = pgTable(
+  "support_tickets",
+  {
+    id: id(),
+    businessId: businessRef(),
+    ticketNumber: text("ticket_number").notNull(),
+    customerId: uuid("customer_id").references(() => customers.id, { onDelete: "set null" }),
+    orderNumber: text("order_number"),
+    customerName: text("customer_name").notNull(),
+    customerPhone: text("customer_phone").notNull(),
+    category: text("category").notNull().default("general_help"),
+    subject: text("subject").notNull(),
+    description: text("description").notNull(),
+    priority: text("priority").$type<"normal" | "urgent">().notNull().default("normal"),
+    status: text("status").$type<"open" | "in_progress" | "resolved" | "closed">().notNull().default("open"),
+    adminReply: text("admin_reply"),
+    repliedAt: ts("replied_at"),
+    createdAt: createdAt(),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("support_tickets_biz_num_uq").on(t.businessId, t.ticketNumber),
+    index("support_tickets_biz_status_idx").on(t.businessId, t.status),
+  ],
+);

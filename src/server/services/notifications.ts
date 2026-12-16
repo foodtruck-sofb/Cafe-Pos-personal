@@ -32,6 +32,7 @@ export const NOTIFICATION_TYPES: Record<string, string> = {
   checklist_exception: "Food-safety exceptions",
   approval_required: "Approvals required",
   order_review: "Orders needing review",
+  support_ticket: "Customer support tickets",
 };
 
 export async function raiseNotification(db: DbOrTx, businessId: string, n: NotificationInput) {
