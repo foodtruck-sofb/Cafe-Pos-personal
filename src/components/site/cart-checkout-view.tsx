@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
+  Award,
   CheckCircle2,
   Copy,
   Crosshair,
@@ -148,6 +149,8 @@ export function CartCheckoutView({
   const [createAccount, setCreateAccount] = useState(false);
   const [accountPassword, setAccountPassword] = useState("");
   const [accountBirthday, setAccountBirthday] = useState("");
+  const [loyaltyInfo, setLoyaltyInfo] = useState<{ enabled: boolean; pointsBalance: number; pointsValuePaise: number } | null>(null);
+  const [redeemPoints, setRedeemPoints] = useState(false);
 
   useEffect(() => {
     Promise.resolve().then(async () => {
@@ -157,6 +160,13 @@ export function CartCheckoutView({
           setAuthUser({ name: res.name, phone: res.phone });
           setName(res.name);
           setPhone(res.phone);
+          if (res.portal) {
+            setLoyaltyInfo({
+              enabled: res.portal.loyaltyEnabled,
+              pointsBalance: res.portal.pointsBalance,
+              pointsValuePaise: res.portal.pointsValuePaise,
+            });
+          }
           saveCustomerSession({ name: res.name, phone: res.phone });
           return;
         }
@@ -294,10 +304,28 @@ export function CartCheckoutView({
   const activeTipPaise = ck.enableTipping ? cart.tipPaise : 0;
   const couponDiscountPaise = appliedCoupon?.discountPaise ?? 0;
 
-  const payableTotal = Math.max(
+  const payableBeforeLoyalty = Math.max(
     0,
     cart.subtotalPaise - couponDiscountPaise - msEval.discountPaise + deliveryFeePaise + codFeePaise + activeTipPaise,
   );
+  const minRedeemPaise = config.pages.rewards.minLoyaltyRedeemPaise ?? 10_000;
+  const pointValuePaise =
+    loyaltyInfo && loyaltyInfo.pointsBalance > 0 ? loyaltyInfo.pointsValuePaise / loyaltyInfo.pointsBalance : 0;
+  const canRedeemLoyalty = Boolean(
+    authUser &&
+      loyaltyInfo?.enabled &&
+      loyaltyInfo.pointsBalance > 0 &&
+      loyaltyInfo.pointsValuePaise >= minRedeemPaise &&
+      pointValuePaise > 0,
+  );
+  const maxUsablePoints =
+    canRedeemLoyalty && pointValuePaise > 0
+      ? Math.min(loyaltyInfo!.pointsBalance, Math.floor(payableBeforeLoyalty / pointValuePaise))
+      : 0;
+  const pointsToRedeem = redeemPoints && canRedeemLoyalty ? maxUsablePoints : 0;
+  const loyaltyDiscountPaise = Math.round(pointsToRedeem * pointValuePaise);
+
+  const payableTotal = Math.max(0, payableBeforeLoyalty - loyaltyDiscountPaise);
 
   const upiUri = directUpi
     ? buildUpiUri({
@@ -461,6 +489,7 @@ export function CartCheckoutView({
         marketingConsent: false,
         notes: cart.cookingNote.trim() || undefined,
         couponCode: appliedCoupon?.code,
+        loyaltyPointsToRedeem: pointsToRedeem > 0 ? pointsToRedeem : undefined,
         fulfillment: cart.fulfillment,
         deliveryAddress: cart.fulfillment === "delivery" ? address.trim() : undefined,
         deliveryPincode: cart.fulfillment === "delivery" ? (pincode.trim() || cart.deliveryPincode || undefined) : undefined,
@@ -873,6 +902,13 @@ export function CartCheckoutView({
                     setAuthUser({ name: res.data.name, phone: res.data.phone });
                     setName(res.data.name);
                     setPhone(res.data.phone);
+                    if (res.data.portal) {
+                      setLoyaltyInfo({
+                        enabled: res.data.portal.loyaltyEnabled,
+                        pointsBalance: res.data.portal.pointsBalance,
+                        pointsValuePaise: res.data.portal.pointsValuePaise,
+                      });
+                    }
                     saveCustomerSession({ name: res.data.name, phone: res.data.phone });
                     setShowInlineLogin(false);
                     setLoginPassword("");
@@ -1245,6 +1281,70 @@ export function CartCheckoutView({
           ) : null}
         </div>
 
+        {/* Loyalty Points Redemption */}
+        <div className={cardCls}>
+          <div className="flex items-center justify-between gap-2">
+            <p className={`flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider ${labelText}`}>
+              <Award className="size-3.5" style={{ color: theme.primary }} /> Redeem Loyalty Points
+            </p>
+            {authUser && loyaltyInfo?.enabled ? (
+              <span className="text-[11px] font-bold text-amber-600">
+                {loyaltyInfo.pointsBalance} pts ({fmt(loyaltyInfo.pointsValuePaise)})
+              </span>
+            ) : null}
+          </div>
+
+          {!authUser ? (
+            <p className={`mt-1.5 text-[11px] ${labelText}`}>
+              Sign in above to view &amp; redeem your loyalty points (unlocks at {fmt(minRedeemPaise)}+).
+            </p>
+          ) : !loyaltyInfo?.enabled ? (
+            <p className={`mt-1.5 text-[11px] ${labelText}`}>Loyalty redemption is currently paused.</p>
+          ) : canRedeemLoyalty && maxUsablePoints > 0 ? (
+            <label
+              className={`mt-2 flex cursor-pointer items-center justify-between rounded-xl border px-3 py-2 text-xs transition ${
+                redeemPoints
+                  ? isLight
+                    ? "border-emerald-300 bg-emerald-50 text-emerald-900"
+                    : "border-emerald-500/40 bg-emerald-500/15 text-emerald-200"
+                  : isLight
+                    ? "border-stone-200 bg-[#f9f8f6] text-stone-800"
+                    : "border-white/10 bg-[#121110] text-[#F2E8D8]"
+              }`}
+            >
+              <span className="flex items-center gap-2 font-semibold">
+                <input
+                  type="checkbox"
+                  checked={redeemPoints}
+                  onChange={(e) => setRedeemPoints(e.target.checked)}
+                  className="size-4 rounded accent-emerald-600"
+                />
+                Use {maxUsablePoints} pts
+              </span>
+              <span className="font-extrabold text-emerald-600">-{fmt(Math.round(maxUsablePoints * pointValuePaise))}</span>
+            </label>
+          ) : (
+            <div className="mt-2 space-y-1.5">
+              <p className={`text-[11px] ${labelText}`}>
+                {minRedeemPaise > loyaltyInfo.pointsValuePaise
+                  ? `Earn ${fmt(minRedeemPaise - loyaltyInfo.pointsValuePaise)} more in points to unlock redemption (min ${fmt(minRedeemPaise)} required).`
+                  : "Add items to apply your points."}
+              </p>
+              {minRedeemPaise > 0 ? (
+                <div className={`h-1.5 w-full overflow-hidden rounded-full ${isLight ? "bg-stone-200" : "bg-white/10"}`}>
+                  <div
+                    className="h-full rounded-full transition-all"
+                    style={{
+                      width: `${Math.min(100, Math.round((loyaltyInfo.pointsValuePaise / minRedeemPaise) * 100))}%`,
+                      backgroundColor: theme.primary,
+                    }}
+                  />
+                </div>
+              ) : null}
+            </div>
+          )}
+        </div>
+
         {/* Promo / Coupon code */}
         {channelId ? (
           <div className={cardCls}>
@@ -1326,6 +1426,12 @@ export function CartCheckoutView({
             <div className="flex justify-between font-semibold text-emerald-500">
               <span>Milestone Discount</span>
               <span>-{fmt(msEval.discountPaise)}</span>
+            </div>
+          ) : null}
+          {loyaltyDiscountPaise > 0 ? (
+            <div className="flex justify-between font-semibold text-emerald-500">
+              <span>Loyalty Points (-{pointsToRedeem} pts)</span>
+              <span>-{fmt(loyaltyDiscountPaise)}</span>
             </div>
           ) : null}
           {freeGiftItems.length > 0 ? (

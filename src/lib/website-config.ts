@@ -284,6 +284,7 @@ export const WebsiteConfigSchema = z.object({
       punchCardTarget: z.number().int().min(2).max(20).default(5),
       punchCardRewardText: z.string().trim().max(140).default("Every 5th order unlocks a FREE drink or bonus reward at the counter!"),
       loyaltyShortInfo: z.string().trim().max(240).default("Earn reward points on every item you order! Points are credited on payment and can be redeemed for discounts at checkout."),
+      minLoyaltyRedeemPaise: z.number().int().min(0).max(500_000).default(10_000),
       loyaltyItemPoints: z.record(z.string(), z.number().int().min(0).max(100_000)).default({}),
       howItWorksSteps: z
         .array(
@@ -671,6 +672,7 @@ export function defaultWebsiteConfig(businessName = "ASH & FLAMES"): WebsiteConf
         punchCardTarget: 5,
         punchCardRewardText: "Complete 5 orders to unlock a FREE drink or bonus reward!",
         loyaltyShortInfo: "Earn reward points on every item you order! Points are credited on payment and can be redeemed for discounts at checkout.",
+        minLoyaltyRedeemPaise: 10_000,
         loyaltyItemPoints: {},
         howItWorksSteps: [
           { id: "step-1", title: "Order with Your Phone", description: "Enter your mobile number whenever you order at the counter, kiosk, QR, or website." },

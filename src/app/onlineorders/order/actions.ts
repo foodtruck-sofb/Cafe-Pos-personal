@@ -10,6 +10,7 @@ import {
   previewPublicCoupon,
   uploadPublicPaymentProof,
 } from "@/server/services/website";
+import { readAuthenticatedCustomerCookie } from "@/server/services/customer-auth";
 import type { CouponPreviewResult, CustomerLoyaltySummary, PlaceOrderInput, PlaceOrderResult } from "@/components/ordering/customer-order-app";
 
 export async function placeWebsiteOrderAction(input: PlaceOrderInput): Promise<PlaceOrderResult> {
@@ -17,7 +18,15 @@ export async function placeWebsiteOrderAction(input: PlaceOrderInput): Promise<P
     const businessId = await getPrimaryBusinessId(db);
     if (!businessId) return { ok: false, error: "Store is not configured yet." };
     const ip = await requestIp();
-    const order = await placeWebsiteOrder(db, { businessId, ip, order: input });
+    let authenticatedCustomerId: string | undefined;
+    if ((input.loyaltyPointsToRedeem ?? 0) > 0) {
+      const session = await readAuthenticatedCustomerCookie(businessId);
+      if (!session) {
+        return { ok: false, error: "Please sign in to your account to redeem loyalty points." };
+      }
+      authenticatedCustomerId = session.customerId;
+    }
+    const order = await placeWebsiteOrder(db, { businessId, ip, order: input, authenticatedCustomerId });
     return {
       ok: true,
       data: {

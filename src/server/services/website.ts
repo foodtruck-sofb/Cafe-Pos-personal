@@ -737,7 +737,7 @@ export const WebOrderInput = z.object({
 
 export async function placeWebsiteOrder(
   db: Db,
-  input: { businessId: string; ip: string | null; order: z.input<typeof WebOrderInput> },
+  input: { businessId: string; ip: string | null; order: z.input<typeof WebOrderInput>; authenticatedCustomerId?: string },
 ) {
   const siteCfg = await getWebsiteConfig(db, input.businessId);
   if (!siteCfg.offlineMode.isLive) throw invalid("Online ordering is currently paused. Check back soon!");
@@ -795,6 +795,13 @@ export async function placeWebsiteOrder(
     .join(" · ");
 
   const settings = await getSettings(db, input.businessId);
+  if ((o.loyaltyPointsToRedeem ?? 0) > 0) {
+    const minRedeemPaise = siteCfg.pages.rewards.minLoyaltyRedeemPaise ?? 10_000;
+    const redeemValuePaise = (o.loyaltyPointsToRedeem ?? 0) * settings.loyaltyPointValuePaise;
+    if (minRedeemPaise > 0 && redeemValuePaise < minRedeemPaise) {
+      throw invalid(`You need at least ₹${Math.round(minRedeemPaise / 100)} worth of points to redeem.`);
+    }
+  }
   const channel = await getChannelByCode(db, input.businessId, "qr");
   const actor: PublicActor = { kind: "public", businessId: input.businessId, ip: input.ip };
 

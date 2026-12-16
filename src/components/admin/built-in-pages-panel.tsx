@@ -410,6 +410,31 @@ export function BuiltInPagesPanel({
               className="mt-1 h-9 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
             />
           </label>
+          <label className="block text-xs font-bold text-ink">
+            Minimum Points Value to Redeem at Checkout (₹)
+            <input
+              type="number"
+              min={0}
+              max={5000}
+              value={Math.round((config.pages.rewards.minLoyaltyRedeemPaise ?? 10000) / 100)}
+              onChange={(e) =>
+                setConfig({
+                  ...config,
+                  pages: {
+                    ...config.pages,
+                    rewards: {
+                      ...config.pages.rewards,
+                      minLoyaltyRedeemPaise: Math.max(0, Number(e.target.value) || 0) * 100,
+                    },
+                  },
+                })
+              }
+              className="mt-1 h-9 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
+            />
+            <span className="mt-1 block text-[11px] font-normal text-muted">
+              Example: set to 100 so customers can redeem points once they accumulate ₹100+ worth of points (0 = no minimum).
+            </span>
+          </label>
         </CardBody>
       </Card>
     </div>
