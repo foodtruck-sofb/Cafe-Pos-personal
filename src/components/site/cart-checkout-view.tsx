@@ -24,8 +24,14 @@ import {
 import QRCode from "qrcode";
 import { buildUpiUri } from "@/lib/upi";
 import { formatMoney } from "@/lib/money";
-import { readCustomerSession, saveActiveOrder, saveCustomerSession } from "@/lib/customer-session";
+import { clearCustomerSession, readCustomerSession, saveActiveOrder, saveCustomerSession } from "@/lib/customer-session";
 import { resolveCartDrawerTheme, resolveDeliveryArea, type WebsiteConfig } from "@/lib/website-config";
+import {
+  getAuthenticatedPortalAction,
+  loginCustomerAction,
+  logoutCustomerAction,
+  registerCustomerAction,
+} from "@/app/onlineorders/rewards/actions";
 import {
   checkYoupiPaymentStatusAction,
   createRazorpayCheckoutAction,
@@ -133,9 +139,29 @@ export function CartCheckoutView({
 
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  const [authUser, setAuthUser] = useState<{ name: string; phone: string } | null>(null);
+  const [showInlineLogin, setShowInlineLogin] = useState(false);
+  const [loginPhone, setLoginPhone] = useState("");
+  const [loginPassword, setLoginPassword] = useState("");
+  const [loggingIn, setLoggingIn] = useState(false);
+  const [loginErr, setLoginErr] = useState<string | null>(null);
+  const [createAccount, setCreateAccount] = useState(false);
+  const [accountPassword, setAccountPassword] = useState("");
 
   useEffect(() => {
-    Promise.resolve().then(() => {
+    Promise.resolve().then(async () => {
+      try {
+        const res = await getAuthenticatedPortalAction();
+        if (res.authenticated) {
+          setAuthUser({ name: res.name, phone: res.phone });
+          setName(res.name);
+          setPhone(res.phone);
+          saveCustomerSession({ name: res.name, phone: res.phone });
+          return;
+        }
+      } catch {
+        // ignore
+      }
       const sess = readCustomerSession();
       if (sess) {
         setName((prev) => prev || sess.name);
@@ -413,6 +439,11 @@ export function CartCheckoutView({
       }
     }
 
+    if (createAccount && !authUser && accountPassword.length < 6) {
+      raiseError("Password must be at least 6 characters to create your account.", "phone");
+      return;
+    }
+
     setSubmitting(true);
     try {
       const idempotencyKey = `web-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
@@ -455,6 +486,23 @@ export function CartCheckoutView({
         orderNumber: res.data.orderNumber,
         totalPaise: res.data.totalPaise,
       });
+
+      if (createAccount && !authUser && accountPassword.length >= 6) {
+        try {
+          const reg = await registerCustomerAction({
+            name: name.trim(),
+            phone: phone.trim(),
+            password: accountPassword,
+          });
+          if (reg.ok) {
+            setAuthUser({ name: reg.data.name, phone: reg.data.phone });
+            setCreateAccount(false);
+            setAccountPassword("");
+          }
+        } catch {
+          // Order already placed; don't block order completion if account already existed
+        }
+      }
 
       if (paymentOption === "youpi" && youpiEnabled) {
         const yp = await createYoupiCheckoutAction(res.data.publicToken);
@@ -747,14 +795,95 @@ export function CartCheckoutView({
 
         {/* YOUR DETAILS */}
         <div className={`${cardCls} space-y-3`}>
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <p className={`text-[11px] font-bold uppercase tracking-wider ${labelText}`}>Your Details</p>
-            {cart.fulfillment === "delivery" && areaResolved.area ? (
-              <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${isLight ? "bg-emerald-50 text-emerald-700" : "bg-emerald-500/20 text-emerald-300"}`}>
-                Area: {areaResolved.area.areaName}
-              </span>
-            ) : null}
+            <div className="flex items-center gap-2">
+              {authUser ? (
+                <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-bold ${isLight ? "bg-emerald-50 text-emerald-700" : "bg-emerald-500/20 text-emerald-300"}`}>
+                  <span className="size-1.5 rounded-full bg-emerald-500" />
+                  Signed in
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await logoutCustomerAction();
+                      clearCustomerSession();
+                      setAuthUser(null);
+                    }}
+                    className="ml-1 underline opacity-80 hover:opacity-100"
+                  >
+                    Sign out
+                  </button>
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowInlineLogin((v) => !v);
+                    setLoginErr(null);
+                    setLoginPhone((prev) => prev || phone);
+                  }}
+                  className="text-[11px] font-bold underline"
+                  style={{ color: theme.primary }}
+                >
+                  {showInlineLogin ? "Close sign in" : "Have an account? Sign in"}
+                </button>
+              )}
+              {cart.fulfillment === "delivery" && areaResolved.area ? (
+                <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${isLight ? "bg-emerald-50 text-emerald-700" : "bg-emerald-500/20 text-emerald-300"}`}>
+                  Area: {areaResolved.area.areaName}
+                </span>
+              ) : null}
+            </div>
           </div>
+
+          {!authUser && showInlineLogin ? (
+            <div className={`space-y-2 rounded-xl border p-2.5 ${isLight ? "border-stone-200 bg-[#f9f8f6]" : "border-white/10 bg-[#121110]"}`}>
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  value={loginPhone}
+                  onChange={(e) => setLoginPhone(e.target.value)}
+                  inputMode="tel"
+                  placeholder="Mobile number"
+                  className={`h-8 rounded-lg border px-2.5 text-xs ${inputCls}`}
+                />
+                <input
+                  type="password"
+                  value={loginPassword}
+                  onChange={(e) => setLoginPassword(e.target.value)}
+                  placeholder="Password"
+                  className={`h-8 rounded-lg border px-2.5 text-xs ${inputCls}`}
+                />
+              </div>
+              {loginErr ? <p className="text-[11px] font-semibold text-red-500">{loginErr}</p> : null}
+              <button
+                type="button"
+                disabled={loggingIn || loginPhone.trim().length < 7 || !loginPassword}
+                onClick={async () => {
+                  setLoggingIn(true);
+                  setLoginErr(null);
+                  try {
+                    const res = await loginCustomerAction({ phone: loginPhone.trim(), password: loginPassword });
+                    if (!res.ok) {
+                      setLoginErr(res.error);
+                      return;
+                    }
+                    setAuthUser({ name: res.data.name, phone: res.data.phone });
+                    setName(res.data.name);
+                    setPhone(res.data.phone);
+                    saveCustomerSession({ name: res.data.name, phone: res.data.phone });
+                    setShowInlineLogin(false);
+                    setLoginPassword("");
+                  } finally {
+                    setLoggingIn(false);
+                  }
+                }}
+                className="h-8 w-full rounded-lg text-xs font-bold disabled:opacity-50"
+                style={{ backgroundColor: theme.primary, color: theme.primaryText }}
+              >
+                {loggingIn ? "Signing in…" : "Sign in & Autofill"}
+              </button>
+            </div>
+          ) : null}
 
           <div className="grid grid-cols-2 gap-2.5">
             <label className={`block text-[11px] font-semibold ${fieldLabel}`}>
@@ -790,6 +919,30 @@ export function CartCheckoutView({
               />
             </label>
           </div>
+
+          {!authUser ? (
+            <div className="space-y-2">
+              <label className={`flex items-center gap-2 text-[11px] font-medium ${fieldLabel}`}>
+                <input
+                  type="checkbox"
+                  checked={createAccount}
+                  onChange={(e) => setCreateAccount(e.target.checked)}
+                  className="size-3.5 rounded accent-orange-500"
+                />
+                <span>Create a password to secure my account &amp; track orders</span>
+              </label>
+              {createAccount ? (
+                <input
+                  type="password"
+                  value={accountPassword}
+                  onChange={(e) => setAccountPassword(e.target.value)}
+                  minLength={6}
+                  placeholder="Create password (min 6 characters)"
+                  className={`h-9 w-full rounded-xl border px-3 text-xs ${inputCls}`}
+                />
+              ) : null}
+            </div>
+          ) : null}
 
           {cart.fulfillment === "delivery" ? (
             <>

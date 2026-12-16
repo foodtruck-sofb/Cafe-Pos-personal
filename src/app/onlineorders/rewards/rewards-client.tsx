@@ -2,13 +2,48 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Award, Check, Copy, Gift, LogOut, Search, Share2, ShoppingBag, Stamp } from "lucide-react";
+import {
+  Award,
+  Check,
+  Copy,
+  ExternalLink,
+  Gift,
+  Lock,
+  LogIn,
+  LogOut,
+  Share2,
+  ShieldCheck,
+  ShoppingBag,
+  Stamp,
+  UserPlus,
+} from "lucide-react";
 import { formatMoney } from "@/lib/money";
-import { clearCustomerSession, readCustomerSession, saveCustomerSession } from "@/lib/customer-session";
+import { clearCustomerSession, saveCustomerSession } from "@/lib/customer-session";
 import type { WebsiteConfig } from "@/lib/website-config";
-import { joinRewardsAction, lookupRewardsPortalAction } from "./actions";
+import { useWebCart } from "@/components/site/cart-context";
+import {
+  getAuthenticatedPortalAction,
+  loginCustomerAction,
+  logoutCustomerAction,
+  registerCustomerAction,
+} from "./actions";
 
-type PortalData = NonNullable<Awaited<ReturnType<typeof lookupRewardsPortalAction>>>;
+type PortalData = NonNullable<Awaited<ReturnType<typeof getAuthenticatedPortalAction>>["portal"]>;
+
+const ORDER_STATUS_META: Record<string, { label: string; badgeClass: string }> = {
+  pending_payment: { label: "Awaiting Payment", badgeClass: "bg-amber-100 text-amber-800 border-amber-200" },
+  open: { label: "Order Placed", badgeClass: "bg-amber-100 text-amber-800 border-amber-200" },
+  confirmed: { label: "Confirmed", badgeClass: "bg-sky-100 text-sky-800 border-sky-200" },
+  accepted: { label: "Confirmed", badgeClass: "bg-sky-100 text-sky-800 border-sky-200" },
+  preparing: { label: "Preparing", badgeClass: "bg-orange-100 text-orange-800 border-orange-200" },
+  ready: { label: "Ready", badgeClass: "bg-emerald-100 text-emerald-800 border-emerald-200" },
+  completed: { label: "Completed", badgeClass: "bg-emerald-100 text-emerald-800 border-emerald-200" },
+  cancelled: { label: "Cancelled", badgeClass: "bg-red-100 text-red-700 border-red-200" },
+};
+
+function isOrderActive(status: string): boolean {
+  return status !== "completed" && status !== "cancelled";
+}
 
 export function RewardsClient({
   rewardsConfig,
@@ -23,135 +58,277 @@ export function RewardsClient({
   locale: string;
   referralBonusPoints: number;
 }) {
+  const cart = useWebCart();
   const fmt = (p: number) => formatMoney(p, currency, locale);
+
+  const [authTab, setAuthTab] = useState<"login" | "register">("login");
+  const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+
   const [data, setData] = useState<PortalData | null>(null);
-  const [searched, setSearched] = useState(false);
-  const [joinName, setJoinName] = useState("");
-  const [joining, setJoining] = useState(false);
-  const [joinError, setJoinError] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
   const [sessionName, setSessionName] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
+    let active = true;
     Promise.resolve().then(async () => {
-      const sess = readCustomerSession();
-      if (!sess || sess.phone.trim().length < 7) return;
-      setSessionName(sess.name);
-      setPhone(sess.phone);
-      setLoading(true);
-      setSearched(true);
       try {
-        const res = await lookupRewardsPortalAction(sess.phone.trim());
-        setData(res);
+        const res = await getAuthenticatedPortalAction();
+        if (!active) return;
+        if (res.authenticated && res.portal) {
+          setData(res.portal);
+          setSessionName(res.name);
+          setPhone(res.phone);
+          saveCustomerSession({ name: res.name, phone: res.phone });
+        }
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     });
+    return () => {
+      active = false;
+    };
   }, []);
 
-  const search = async (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (phone.trim().length < 7) return;
-    setLoading(true);
-    setSearched(true);
+    setAuthError(null);
+    setSubmitting(true);
     try {
-      const res = await lookupRewardsPortalAction(phone.trim());
-      setData(res);
-      if (res) {
-        saveCustomerSession({ name: res.firstName, phone: phone.trim() });
-        setSessionName(res.firstName);
+      const res = await loginCustomerAction({ phone: phone.trim(), password });
+      if (!res.ok) {
+        setAuthError(res.error);
+        return;
       }
+      setData(res.data.portal);
+      setSessionName(res.data.name);
+      saveCustomerSession({ name: res.data.name, phone: res.data.phone });
+      setPassword("");
     } finally {
-      setLoading(false);
+      setSubmitting(false);
     }
+  };
+
+  const handleRegister = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError(null);
+    setSubmitting(true);
+    try {
+      const res = await registerCustomerAction({
+        name: name.trim(),
+        phone: phone.trim(),
+        password,
+        email: email.trim() || undefined,
+      });
+      if (!res.ok) {
+        setAuthError(res.error);
+        return;
+      }
+      setData(res.data.portal);
+      setSessionName(res.data.name);
+      saveCustomerSession({ name: res.data.name, phone: res.data.phone });
+      setPassword("");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleSignOut = async () => {
+    await logoutCustomerAction();
+    clearCustomerSession();
+    setData(null);
+    setSessionName(null);
+    setPhone("");
+    setPassword("");
+  };
+
+  const handleReorder = (ord: PortalData["recentOrders"][number]) => {
+    if (!cart || ord.items.length === 0) return;
+    for (const item of ord.items) {
+      for (let q = 0; q < item.quantity; q += 1) {
+        cart.addItem({
+          productId: item.productId,
+          variantId: item.variantId,
+          name: item.name,
+          variantName: item.variantName || "Regular",
+          unitPricePaise: item.unitPricePaise,
+          modifierOptionIds: item.modifierOptionIds,
+          modifierNames: [],
+        });
+      }
+    }
+    cart.openDrawer();
   };
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-12 sm:px-6 space-y-10">
-      {/* Phone Lookup Form */}
-      <form onSubmit={search} className="rounded-3xl border border-line bg-surface p-6 shadow-sm">
-        <label className="block text-sm font-bold text-ink">Enter your mobile number</label>
-        <div className="mt-2 flex flex-col gap-2 sm:flex-row">
-          <input
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            inputMode="tel"
-            placeholder="e.g. 9876543210"
-            className="h-12 flex-1 rounded-xl border border-line bg-canvas px-4 text-base font-medium text-ink focus:border-brand-500 focus:outline-none"
-          />
-          <button
-            type="submit"
-            disabled={loading || phone.trim().length < 7}
-            className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-brand-800 px-6 text-sm font-bold text-white hover:bg-brand-900 disabled:opacity-40"
-          >
-            <Search className="size-4" />
-            <span>{loading ? "Checking…" : "Check My Rewards"}</span>
-          </button>
+      {loading ? (
+        <div className="rounded-3xl border border-line bg-surface p-8 text-center text-sm font-medium text-muted shadow-sm">
+          Loading your account…
         </div>
-      </form>
+      ) : !data ? (
+        <div className="rounded-3xl border border-line bg-surface p-6 sm:p-8 shadow-sm space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-brand-700">
+                <ShieldCheck className="size-4" /> Protected Customer Account
+              </span>
+              <h2 className="mt-1 font-display text-xl font-extrabold text-ink">
+                {authTab === "login" ? "Sign in to your account" : "Create your customer account"}
+              </h2>
+              <p className="text-xs text-muted">
+                Your order history, live tracking, loyalty points, and punch cards are private to your signed-in account.
+              </p>
+            </div>
+            <div className="inline-flex rounded-xl border border-line bg-canvas p-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthTab("login");
+                  setAuthError(null);
+                }}
+                className={
+                  authTab === "login"
+                    ? "inline-flex items-center gap-1.5 rounded-lg bg-brand-800 px-3.5 py-2 text-xs font-bold text-white shadow-xs"
+                    : "inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold text-muted hover:text-ink"
+                }
+              >
+                <LogIn className="size-3.5" /> Sign In
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthTab("register");
+                  setAuthError(null);
+                }}
+                className={
+                  authTab === "register"
+                    ? "inline-flex items-center gap-1.5 rounded-lg bg-brand-800 px-3.5 py-2 text-xs font-bold text-white shadow-xs"
+                    : "inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold text-muted hover:text-ink"
+                }
+              >
+                <UserPlus className="size-3.5" /> Create Account
+              </button>
+            </div>
+          </div>
 
-      {searched && !loading && !data ? (
-        <div className="rounded-3xl border border-amber-200 bg-amber-50 p-6 text-center space-y-4">
-          <div>
-            <p className="font-bold text-amber-950">No rewards profile found for that number yet.</p>
-            <p className="mt-1 text-sm text-amber-800">
-              Join free right now to get your personal referral code and start earning points!
-            </p>
-          </div>
-          <div className="mx-auto flex max-w-md flex-col gap-2 sm:flex-row">
-            <input
-              value={joinName}
-              onChange={(e) => setJoinName(e.target.value)}
-              placeholder="Your Name"
-              className="h-11 flex-1 rounded-xl border border-amber-300 bg-white px-3.5 text-sm text-stone-900"
-            />
-            <button
-              type="button"
-              disabled={joining || !joinName.trim()}
-              onClick={async () => {
-                setJoining(true);
-                setJoinError(null);
-                const r = await joinRewardsAction({ name: joinName.trim(), phone: phone.trim() });
-                setJoining(false);
-                if (r.ok) {
-                  setData(r.data);
-                  saveCustomerSession({ name: r.data.firstName, phone: phone.trim() });
-                  setSessionName(r.data.firstName);
-                } else setJoinError(r.error);
-              }}
-              className="h-11 rounded-xl bg-brand-800 px-5 text-xs font-bold text-white hover:bg-brand-900 disabled:opacity-40"
-            >
-              {joining ? "Creating…" : "Get My Referral Code"}
-            </button>
-          </div>
-          {joinError ? <p className="text-xs font-semibold text-red-600">{joinError}</p> : null}
+          {authTab === "login" ? (
+            <form onSubmit={handleLogin} className="space-y-4">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="block text-xs font-bold text-ink">Mobile Number</label>
+                  <input
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    inputMode="tel"
+                    required
+                    placeholder="e.g. 9876543210"
+                    className="mt-1 h-11 w-full rounded-xl border border-line bg-canvas px-3.5 text-sm font-medium text-ink focus:border-brand-500 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-ink">Password</label>
+                  <input
+                    type="password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    required
+                    placeholder="Enter your password"
+                    className="mt-1 h-11 w-full rounded-xl border border-line bg-canvas px-3.5 text-sm font-medium text-ink focus:border-brand-500 focus:outline-none"
+                  />
+                </div>
+              </div>
+              {authError ? <p className="text-xs font-semibold text-red-600">{authError}</p> : null}
+              <button
+                type="submit"
+                disabled={submitting || phone.trim().length < 7 || !password}
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-brand-800 px-6 text-sm font-bold text-white hover:bg-brand-900 disabled:opacity-40"
+              >
+                <Lock className="size-4" />
+                <span>{submitting ? "Signing in…" : "Sign In"}</span>
+              </button>
+            </form>
+          ) : (
+            <form onSubmit={handleRegister} className="space-y-4">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="block text-xs font-bold text-ink">Full Name *</label>
+                  <input
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    required
+                    placeholder="e.g. Syed Omer"
+                    className="mt-1 h-11 w-full rounded-xl border border-line bg-canvas px-3.5 text-sm font-medium text-ink focus:border-brand-500 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-ink">Mobile Number *</label>
+                  <input
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    inputMode="tel"
+                    required
+                    placeholder="e.g. 9876543210"
+                    className="mt-1 h-11 w-full rounded-xl border border-line bg-canvas px-3.5 text-sm font-medium text-ink focus:border-brand-500 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-ink">Email (optional)</label>
+                  <input
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="you@example.com"
+                    className="mt-1 h-11 w-full rounded-xl border border-line bg-canvas px-3.5 text-sm font-medium text-ink focus:border-brand-500 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-ink">Create Password * (min 6 chars)</label>
+                  <input
+                    type="password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    required
+                    minLength={6}
+                    placeholder="At least 6 characters"
+                    className="mt-1 h-11 w-full rounded-xl border border-line bg-canvas px-3.5 text-sm font-medium text-ink focus:border-brand-500 focus:outline-none"
+                  />
+                </div>
+              </div>
+              {authError ? <p className="text-xs font-semibold text-red-600">{authError}</p> : null}
+              <button
+                type="submit"
+                disabled={submitting || name.trim().length < 2 || phone.trim().length < 7 || password.length < 6}
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-brand-800 px-6 text-sm font-bold text-white hover:bg-brand-900 disabled:opacity-40"
+              >
+                <UserPlus className="size-4" />
+                <span>{submitting ? "Creating Account…" : "Create Account"}</span>
+              </button>
+            </form>
+          )}
         </div>
-      ) : null}
-
-      {data ? (
+      ) : (
         <div className="space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-200 bg-emerald-50/80 px-4 py-2.5 text-xs">
             <div className="flex items-center gap-2 font-semibold text-emerald-900">
               <span className="size-2 rounded-full bg-emerald-500" />
-              Signed in as <span className="font-bold">{sessionName || data.firstName}</span> ({phone})
+              Signed in as <span className="font-bold">{sessionName || data.fullName}</span> ({data.phone})
             </div>
             <button
               type="button"
-              onClick={() => {
-                clearCustomerSession();
-                setSessionName(null);
-                setData(null);
-                setSearched(false);
-                setPhone("");
-              }}
+              onClick={handleSignOut}
               className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-white px-2.5 py-1 text-[11px] font-bold text-emerald-900 hover:bg-emerald-100"
             >
               <LogOut className="size-3" />
-              Switch / Sign Out
+              Sign Out
             </button>
           </div>
+
           {/* Points & Punch Card */}
           <div className="grid gap-5 md:grid-cols-2">
             <div className="rounded-3xl border border-brand-200 bg-gradient-to-br from-brand-900 to-brand-800 p-6 text-white shadow-lg">
@@ -264,39 +441,77 @@ export function RewardsClient({
             </div>
           ) : null}
 
-          {/* Recent Orders */}
-          {data.recentOrders.length > 0 ? (
-            <div className="rounded-3xl border border-line bg-surface p-6 shadow-xs">
-              <div className="flex items-center justify-between">
-                <h2 className="font-display text-lg font-extrabold text-ink">Recent Orders</h2>
-                <Link href="/onlineorders/order" className="text-xs font-bold text-brand-700 hover:underline">
-                  Order New →
-                </Link>
-              </div>
-              <div className="mt-4 divide-y divide-line">
-                {data.recentOrders.map((ord) => (
-                  <div key={ord.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-                    <div>
-                      <p className="text-sm font-bold text-ink">
-                        #{ord.orderNumber} · {fmt(ord.totalPaise)}
-                      </p>
-                      <p className="text-xs text-muted">
-                        {ord.items.map((i) => `${i.quantity}× ${i.name}`).join(", ")}
-                      </p>
-                    </div>
-                    <Link
-                      href="/onlineorders/order"
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-canvas px-3.5 py-2 text-xs font-bold text-ink hover:bg-brand-50"
-                    >
-                      <ShoppingBag className="size-3.5" /> Order Again
-                    </Link>
-                  </div>
-                ))}
-              </div>
+          {/* Order History with Status, Live Tracking & Working Reorder */}
+          <div className="rounded-3xl border border-line bg-surface p-6 shadow-xs">
+            <div className="flex items-center justify-between">
+              <h2 className="font-display text-lg font-extrabold text-ink">Your Orders</h2>
+              <Link href="/onlineorders/order" className="text-xs font-bold text-brand-700 hover:underline">
+                Order New →
+              </Link>
             </div>
-          ) : null}
+            {data.recentOrders.length === 0 ? (
+              <p className="mt-4 text-sm text-muted">You haven&apos;t placed any orders yet.</p>
+            ) : (
+              <div className="mt-4 divide-y divide-line">
+                {data.recentOrders.map((ord) => {
+                  const meta = ORDER_STATUS_META[ord.status] ?? {
+                    label: ord.status.replace(/_/g, " "),
+                    badgeClass: "bg-stone-100 text-stone-700 border-stone-200",
+                  };
+                  const active = isOrderActive(ord.status);
+                  return (
+                    <div key={ord.id} className="flex flex-wrap items-center justify-between gap-3 py-3.5">
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-sm font-extrabold text-ink">
+                            #{ord.orderNumber} · {fmt(ord.totalPaise)}
+                          </span>
+                          <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${meta.badgeClass}`}>
+                            {meta.label}
+                          </span>
+                          <span className="rounded-full bg-canvas px-2 py-0.5 text-[11px] font-semibold capitalize text-muted">
+                            {ord.fulfillment}
+                          </span>
+                        </div>
+                        <p className="text-xs text-muted">
+                          {ord.items.map((i) => `${i.quantity}× ${i.name}`).join(", ")}
+                        </p>
+                        <p className="text-[11px] text-muted">
+                          Placed {new Date(ord.placedAt).toLocaleString()}
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {ord.publicToken ? (
+                          <Link
+                            href={`/o/${ord.publicToken}`}
+                            className={
+                              active
+                                ? "inline-flex items-center gap-1.5 rounded-xl bg-brand-800 px-3.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-brand-900"
+                                : "inline-flex items-center gap-1.5 rounded-xl border border-line bg-canvas px-3.5 py-2 text-xs font-bold text-ink hover:bg-brand-50"
+                            }
+                          >
+                            <ExternalLink className="size-3.5" />
+                            {active ? "Track Live →" : "View Receipt"}
+                          </Link>
+                        ) : null}
+                        {!active && ord.items.length > 0 ? (
+                          <button
+                            type="button"
+                            onClick={() => handleReorder(ord)}
+                            className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-canvas px-3.5 py-2 text-xs font-bold text-ink hover:bg-brand-50"
+                          >
+                            <ShoppingBag className="size-3.5" /> Order Again
+                          </button>
+                        ) : null}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </div>
-      ) : null}
+      )}
 
       {/* How It Works */}
       {rewardsConfig.howItWorksSteps.length > 0 ? (

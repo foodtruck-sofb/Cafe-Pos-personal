@@ -387,24 +387,15 @@ async function loadPublicWebsiteBundleUncached(db: Db) {
   };
 }
 
-export async function lookupCustomerPortalByPhone(db: Db, businessId: string, rawPhone: string) {
-  const phone = normalizePhone(rawPhone);
-  if (phone.length < 7) return null;
+type PortalCustomerRow = {
+  id: string;
+  name: string | null;
+  phone: string | null;
+  pointsBalance: number;
+  referralCode: string | null;
+};
 
-  const [cust] = await db
-    .select({
-      id: s.customers.id,
-      name: s.customers.name,
-      phone: s.customers.phone,
-      pointsBalance: s.customers.pointsBalance,
-      referralCode: s.customers.referralCode,
-    })
-    .from(s.customers)
-    .where(and(eq(s.customers.businessId, businessId), eq(s.customers.phone, phone), isNull(s.customers.anonymizedAt)))
-    .limit(1);
-
-  if (!cust) return null;
-
+async function buildCustomerPortal(db: Db, businessId: string, cust: PortalCustomerRow) {
   const settings = await getSettings(db, businessId);
   const config = await getWebsiteConfig(db, businessId);
   const punchTarget = config.pages.rewards.punchCardTarget || 5;
@@ -427,6 +418,9 @@ export async function lookupCustomerPortalByPhone(db: Db, businessId: string, ra
     .select({
       id: s.orders.id,
       orderNumber: s.orders.orderNumber,
+      publicToken: s.orders.publicToken,
+      fulfillment: s.orders.fulfillment,
+      paymentStatus: s.orders.paymentStatus,
       totalPaise: s.orders.totalPaise,
       status: s.orders.status,
       placedAt: s.orders.placedAt,
@@ -434,7 +428,29 @@ export async function lookupCustomerPortalByPhone(db: Db, businessId: string, ra
     .from(s.orders)
     .where(and(eq(s.orders.businessId, businessId), eq(s.orders.customerId, cust.id), sql`${s.orders.status} != 'cancelled'`))
     .orderBy(desc(s.orders.placedAt))
-    .limit(3);
+    .limit(10);
+
+  const activeOrderRows = await db
+    .select({
+      id: s.orders.id,
+      orderNumber: s.orders.orderNumber,
+      publicToken: s.orders.publicToken,
+      fulfillment: s.orders.fulfillment,
+      paymentStatus: s.orders.paymentStatus,
+      totalPaise: s.orders.totalPaise,
+      status: s.orders.status,
+      placedAt: s.orders.placedAt,
+    })
+    .from(s.orders)
+    .where(
+      and(
+        eq(s.orders.businessId, businessId),
+        eq(s.orders.customerId, cust.id),
+        sql`${s.orders.status} NOT IN ('completed', 'cancelled')`,
+      ),
+    )
+    .orderBy(desc(s.orders.placedAt))
+    .limit(5);
 
   const recentOrderIds = recentOrderRows.map((o) => o.id);
   const itemRows = recentOrderIds.length
@@ -442,8 +458,11 @@ export async function lookupCustomerPortalByPhone(db: Db, businessId: string, ra
         .select({
           id: s.orderItems.id,
           orderId: s.orderItems.orderId,
+          productId: s.orderItems.productId,
           variantId: s.orderItems.variantId,
           name: s.orderItems.name,
+          variantName: s.orderItems.variantName,
+          unitPricePaise: s.orderItems.unitPricePaise,
           quantity: s.orderItems.quantity,
         })
         .from(s.orderItems)
@@ -492,7 +511,10 @@ export async function lookupCustomerPortalByPhone(db: Db, businessId: string, ra
     .where(and(eq(s.loyaltyLedger.customerId, cust.id), eq(s.loyaltyLedger.reason, "referral")));
 
   return {
+    customerId: cust.id,
+    fullName: cust.name ?? "Customer",
     firstName: cust.name?.split(" ")[0] ?? "Guest",
+    phone: cust.phone ?? "",
     pointsBalance: cust.pointsBalance,
     pointsValuePaise: cust.pointsBalance * settings.loyaltyPointValuePaise,
     loyaltyEnabled: settings.loyaltyEnabled,
@@ -504,19 +526,63 @@ export async function lookupCustomerPortalByPhone(db: Db, businessId: string, ra
     punchTarget,
     completedCards: Math.floor(totalOrders / punchTarget),
     passes,
+    activeOrders: activeOrderRows.map((o) => ({
+      ...o,
+      placedAt: o.placedAt.toISOString(),
+    })),
     recentOrders: recentOrderRows.map((o) => ({
       ...o,
       placedAt: o.placedAt.toISOString(),
       items: itemRows
         .filter((i) => i.orderId === o.id && i.variantId)
         .map((i) => ({
+          productId: i.productId ?? i.variantId!,
           variantId: i.variantId!,
           name: i.name,
+          variantName: i.variantName ?? "Regular",
+          unitPricePaise: i.unitPricePaise,
           quantity: i.quantity,
           modifierOptionIds: modsByItem.get(i.id) ?? [],
         })),
     })),
   };
+}
+
+export async function getCustomerPortalById(db: Db, businessId: string, customerId: string) {
+  const [cust] = await db
+    .select({
+      id: s.customers.id,
+      name: s.customers.name,
+      phone: s.customers.phone,
+      pointsBalance: s.customers.pointsBalance,
+      referralCode: s.customers.referralCode,
+    })
+    .from(s.customers)
+    .where(and(eq(s.customers.businessId, businessId), eq(s.customers.id, customerId), isNull(s.customers.anonymizedAt)))
+    .limit(1);
+
+  if (!cust) return null;
+  return buildCustomerPortal(db, businessId, cust);
+}
+
+export async function lookupCustomerPortalByPhone(db: Db, businessId: string, rawPhone: string) {
+  const phone = normalizePhone(rawPhone);
+  if (phone.length < 7) return null;
+
+  const [cust] = await db
+    .select({
+      id: s.customers.id,
+      name: s.customers.name,
+      phone: s.customers.phone,
+      pointsBalance: s.customers.pointsBalance,
+      referralCode: s.customers.referralCode,
+    })
+    .from(s.customers)
+    .where(and(eq(s.customers.businessId, businessId), eq(s.customers.phone, phone), isNull(s.customers.anonymizedAt)))
+    .limit(1);
+
+  if (!cust) return null;
+  return buildCustomerPortal(db, businessId, cust);
 }
 
 export async function previewPublicCoupon(

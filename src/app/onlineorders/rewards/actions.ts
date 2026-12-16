@@ -4,15 +4,81 @@ import { db } from "@/server/db/client";
 import { requestIp } from "@/server/auth/context";
 import { toActionError } from "@/server/actions/safe-action";
 import {
+  clearCustomerSessionCookie,
+  getAuthenticatedCustomerActiveOrders,
+  loginCustomerAccount,
+  readAuthenticatedCustomerCookie,
+  registerCustomerAccount,
+  setCustomerSessionCookie,
+} from "@/server/services/customer-auth";
+import {
+  getCustomerPortalById,
   getPrimaryBusinessId,
   joinPublicRewards,
-  lookupCustomerPortalByPhone,
 } from "@/server/services/website";
 
-export async function lookupRewardsPortalAction(phone: string) {
+export async function getAuthenticatedPortalAction() {
   const businessId = await getPrimaryBusinessId(db);
-  if (!businessId) return null;
-  return lookupCustomerPortalByPhone(db, businessId, phone);
+  if (!businessId) return { authenticated: false as const, portal: null };
+  const session = await readAuthenticatedCustomerCookie(businessId);
+  if (!session) return { authenticated: false as const, portal: null };
+
+  const portal = await getCustomerPortalById(db, businessId, session.customerId);
+  if (!portal) {
+    await clearCustomerSessionCookie();
+    return { authenticated: false as const, portal: null };
+  }
+
+  return {
+    authenticated: true as const,
+    name: portal.fullName,
+    phone: portal.phone,
+    portal,
+  };
+}
+
+export async function getAuthenticatedActiveOrdersAction() {
+  const businessId = await getPrimaryBusinessId(db);
+  if (!businessId) return [];
+  const session = await readAuthenticatedCustomerCookie(businessId);
+  if (!session) return [];
+  return getAuthenticatedCustomerActiveOrders(db, businessId, session.customerId);
+}
+
+export async function registerCustomerAction(input: {
+  name: string;
+  phone: string;
+  password: string;
+  email?: string;
+}) {
+  try {
+    const businessId = await getPrimaryBusinessId(db);
+    if (!businessId) return { ok: false as const, error: "Store is not configured." };
+    const ip = (await requestIp()) ?? "unknown";
+    const res = await registerCustomerAccount(db, businessId, ip, input);
+    await setCustomerSessionCookie(res.customerId, businessId);
+    return { ok: true as const, data: { name: res.name, phone: res.phone, portal: res.portal } };
+  } catch (err) {
+    return toActionError(err);
+  }
+}
+
+export async function loginCustomerAction(input: { phone: string; password: string }) {
+  try {
+    const businessId = await getPrimaryBusinessId(db);
+    if (!businessId) return { ok: false as const, error: "Store is not configured." };
+    const ip = (await requestIp()) ?? "unknown";
+    const res = await loginCustomerAccount(db, businessId, ip, input);
+    await setCustomerSessionCookie(res.customerId, businessId);
+    return { ok: true as const, data: { name: res.name, phone: res.phone, portal: res.portal } };
+  } catch (err) {
+    return toActionError(err);
+  }
+}
+
+export async function logoutCustomerAction() {
+  await clearCustomerSessionCookie();
+  return { ok: true as const };
 }
 
 export async function joinRewardsAction(input: { name: string; phone: string }) {

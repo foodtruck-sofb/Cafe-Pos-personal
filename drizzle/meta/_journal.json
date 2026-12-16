@@ -50,6 +50,13 @@
       "when": 1797244450793,
       "tag": "0006_motionless_spirit",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797402702822,
+      "tag": "0007_romantic_sersi",
+      "breakpoints": true
     }
   ]
 }

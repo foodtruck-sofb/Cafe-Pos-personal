@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Check, ChefHat, Clock, PackageCheck, X } from "lucide-react";
 import { orderStatusAction } from "@/app/q/[slug]/actions";
+import { getAuthenticatedActiveOrdersAction } from "@/app/onlineorders/rewards/actions";
 import { clearActiveOrder, readActiveOrder, SESSION_EVENT, type ActiveTrackedOrder } from "@/lib/customer-session";
 import { formatMoney } from "@/lib/money";
 import type { PublicOrderStatus } from "@/server/services/public-ordering";
@@ -30,13 +31,33 @@ export function LiveOrderTrackingCard({ primaryColor }: { primaryColor: string }
   const [live, setLive] = useState<PublicOrderStatus | null>(null);
 
   useEffect(() => {
+    let mounted = true;
     const sync = () => {
-      Promise.resolve().then(() => setTracked(readActiveOrder()));
+      Promise.resolve().then(async () => {
+        try {
+          const serverOrders = await getAuthenticatedActiveOrdersAction();
+          if (mounted && serverOrders.length > 0) {
+            const first = serverOrders[0]!;
+            setTracked({
+              publicToken: first.publicToken,
+              orderNumber: first.orderNumber,
+              totalPaise: first.totalPaise,
+            });
+            return;
+          }
+        } catch {
+          // ignore and fall back to localStorage
+        }
+        if (mounted) {
+          setTracked(readActiveOrder());
+        }
+      });
     };
     sync();
     window.addEventListener(SESSION_EVENT, sync);
     window.addEventListener("storage", sync);
     return () => {
+      mounted = false;
       window.removeEventListener(SESSION_EVENT, sync);
       window.removeEventListener("storage", sync);
     };

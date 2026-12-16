@@ -31,7 +31,7 @@ export function buildCspHeader(opts: {
     "media-src 'self' blob: data: https:",
     "font-src 'self' data:",
     `connect-src ${connectSrc}`,
-    "frame-src 'self' https://api.razorpay.com https://checkout.razorpay.com",
+    "frame-src 'self' https://api.razorpay.com https://checkout.razorpay.com https://maps.google.com https://www.google.com",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",

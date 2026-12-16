@@ -120,3 +120,24 @@ export const feedback = pgTable(
   },
   (t) => [check("feedback_rating_ck", sql`${t.rating} between 1 and 5`)],
 );
+
+export const customerAccounts = pgTable(
+  "customer_accounts",
+  {
+    id: id(),
+    businessId: businessRef(),
+    customerId: uuid("customer_id")
+      .notNull()
+      .references(() => customers.id, { onDelete: "cascade" }),
+    phone: text("phone").notNull(),
+    email: text("email"),
+    passwordHash: text("password_hash").notNull(),
+    lastLoginAt: ts("last_login_at"),
+    createdAt: createdAt(),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("customer_accounts_biz_phone_uq").on(t.businessId, t.phone),
+    uniqueIndex("customer_accounts_customer_uq").on(t.customerId),
+  ],
+);
