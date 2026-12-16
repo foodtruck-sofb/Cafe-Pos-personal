@@ -79,7 +79,11 @@ export async function listOrders(db: DbOrTx, businessId: string, f: OrderFilters
     eq(s.orders.businessId, businessId),
     f.status ? eq(s.orders.status, f.status as s.OrderStatus) : undefined,
     f.paymentStatus ? eq(s.orders.paymentStatus, f.paymentStatus as s.PaymentStatus) : undefined,
-    f.channelId ? eq(s.orders.channelId, f.channelId) : undefined,
+    f.channelId === "__website__"
+      ? ilike(s.orders.idempotencyKey, "web:%")
+      : f.channelId
+        ? eq(s.orders.channelId, f.channelId)
+        : undefined,
     f.from ? gte(s.orders.businessDay, f.from) : undefined,
     f.to ? lte(s.orders.businessDay, f.to) : undefined,
     f.review ? eq(s.orders.needsReview, true) : undefined,
@@ -98,6 +102,8 @@ export async function listOrders(db: DbOrTx, businessId: string, f: OrderFilters
         totalPaise: s.orders.totalPaise,
         customerName: s.orders.customerName,
         channelName: s.salesChannels.name,
+        idempotencyKey: s.orders.idempotencyKey,
+        fulfillment: s.orders.fulfillment,
         externalOrderId: s.orders.externalOrderId,
         needsReview: s.orders.needsReview,
         isDemo: s.orders.isDemo,

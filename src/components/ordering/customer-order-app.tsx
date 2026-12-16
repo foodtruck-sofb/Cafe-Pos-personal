@@ -17,6 +17,7 @@ import { KioskWelcomeScene } from "@/components/kiosk/welcome-scene";
 import { KioskMenu } from "@/components/kiosk/kiosk-menu";
 import { KioskChef, type ChefHandle } from "@/components/kiosk/chef";
 import { useWebCart, type FulfillmentMode } from "@/components/site/cart-context";
+import { saveActiveOrder, saveCustomerSession } from "@/lib/customer-session";
 
 export type PlaceOrderResult =
   | { ok: true; data: { orderNumber: string; publicToken: string; status: string; totalPaise: number } }
@@ -577,6 +578,14 @@ export function CustomerOrderApp({
           : {}),
       });
       if (res.ok) {
+        if (embeddedInSite) {
+          saveCustomerSession({ name: name.trim(), phone: phone.trim() });
+          saveActiveOrder({
+            publicToken: res.data.publicToken,
+            orderNumber: res.data.orderNumber,
+            totalPaise: res.data.totalPaise,
+          });
+        }
         if (paymentChoice === "online" && razorpayEnabled && onRazorpayPay && res.data.totalPaise > 0) {
           await onRazorpayPay(res.data.publicToken);
         }

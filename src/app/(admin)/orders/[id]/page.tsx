@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { AlertTriangle, Printer } from "lucide-react";
+import { AlertTriangle, ExternalLink, MapPin, Printer } from "lucide-react";
 import { db } from "@/server/db/client";
 import { requirePermission } from "@/server/auth/context";
 import { can } from "@/server/actor";
@@ -7,6 +7,8 @@ import { getSettings } from "@/server/services/business";
 import { getOrderDetail } from "@/server/services/orders/queries";
 import { formatters, humanize } from "@/lib/format";
 import { formatBps } from "@/lib/money";
+import { isWebsiteOrder, parseOrderNotes } from "@/lib/order-notes";
+import { buildGoogleMapsDirectionsUrl, buildGoogleMapsEmbedUrl } from "@/lib/website-config";
 import { STATUS_LABEL } from "@/lib/order-status";
 import { Badge, Card, CardBody, CardHeader, DescriptionList, Notice, PageHeader } from "@/components/ui/layout";
 import { LinkButton } from "@/components/ui/button";
@@ -23,6 +25,10 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
   if (!d) notFound();
   const f = formatters(settings);
   const o = d.order;
+  const parsedNotes = parseOrderNotes(o.notes);
+  const displayChannel = isWebsiteOrder(o.idempotencyKey) ? "Own Website" : d.channelName;
+  const mapDirectionsUrl = buildGoogleMapsDirectionsUrl(parsedNotes.mapUrl, o.deliveryAddress);
+  const mapEmbedUrl = buildGoogleMapsEmbedUrl(parsedNotes.mapUrl, o.deliveryAddress);
   const pendingRefunds = d.refunds.filter((r) => r.refund.status === "pending_approval").reduce((a, r) => a + r.refund.amountPaise, 0);
 
   return (
@@ -34,7 +40,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
             Order {o.orderNumber} <OrderStatusBadge status={o.status} /> <PaymentStatusBadge status={o.paymentStatus} /> {o.isDemo ? <DemoBadge /> : null}
           </span>
         }
-        description={`${d.channelName} · placed ${f.dateTime(o.placedAt)}${d.createdByName ? ` by ${d.createdByName}` : ""}`}
+        description={`${displayChannel} · placed ${f.dateTime(o.placedAt)}${d.createdByName ? ` by ${d.createdByName}` : ""}`}
         actions={
           <>
             <LinkButton href={`/receipt/${o.id}?print=1`} variant="secondary" target="_blank" className="shadow-sm">
@@ -132,7 +138,30 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
           <Card className="ft-card-hover shadow-sm">
             <CardHeader title="Payments & refunds" />
             <CardBody>
-              {d.payments.length === 0 && d.refunds.length === 0 ? <p className="text-sm text-muted">No payments recorded.</p> : null}
+              {d.payments.length === 0 && d.refunds.length === 0 && !parsedNotes.paymentProofUrl ? <p className="text-sm text-muted">No payments recorded.</p> : null}
+              {parsedNotes.paymentProofUrl ? (
+                <div className="mb-3 rounded-xl border border-emerald-200 bg-emerald-50/60 p-3">
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-emerald-900">Customer UPI Payment Screenshot</span>
+                    <a
+                      href={parsedNotes.paymentProofUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 text-xs font-bold text-brand-700 hover:underline"
+                    >
+                      Open full image <ExternalLink className="size-3" />
+                    </a>
+                  </div>
+                  <a href={parsedNotes.paymentProofUrl} target="_blank" rel="noreferrer" className="block w-fit">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={parsedNotes.paymentProofUrl}
+                      alt="UPI payment proof"
+                      className="max-h-56 rounded-lg border border-line object-contain bg-white shadow-xs"
+                    />
+                  </a>
+                </div>
+              ) : null}
               <ul className="divide-y divide-line text-sm">
                 {d.payments.map(({ payment: p, recordedByName }) => (
                   <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 hover:bg-brand-50/30 transition-colors">
@@ -170,12 +199,13 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
             <CardBody>
               <DescriptionList
                 items={[
-                  { label: "Channel", value: d.channelName },
+                  { label: "Channel", value: displayChannel },
                   { label: "Platform order ID", value: o.externalOrderId },
                   { label: "Fulfilment", value: humanize(o.fulfillment) },
                   { label: "Location", value: d.locationName },
                   { label: "Customer", value: [o.customerName, o.customerPhone].filter(Boolean).join(" · ") || "Guest" },
-                  { label: "Notes", value: o.notes },
+                  { label: "Delivery Address", value: o.deliveryAddress },
+                  { label: "Notes", value: parsedNotes.kitchenNote || "—" },
                   { label: "Business day", value: f.date(o.businessDay) },
                   { label: "Stock deducted", value: o.inventoryDeductedAt ? f.dateTime(o.inventoryDeductedAt) : "Not yet" },
                   { label: "Est. cost of goods", value: <span>{f.money(o.estimatedCogsPaise)} <Badge>estimate</Badge></span> },
@@ -186,6 +216,36 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
                   { label: "Offline sync", value: o.isOfflineSync ? "Yes" : "No" },
                 ]}
               />
+              {mapDirectionsUrl || mapEmbedUrl ? (
+                <div className="mt-4 space-y-2 border-t border-line pt-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="flex items-center gap-1.5 text-xs font-bold text-ink">
+                      <MapPin className="size-3.5 text-brand-700" /> Delivery Map
+                    </span>
+                    {mapDirectionsUrl ? (
+                      <a
+                        href={mapDirectionsUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 text-xs font-bold text-brand-700 hover:underline"
+                      >
+                        Open in Google Maps <ExternalLink className="size-3" />
+                      </a>
+                    ) : null}
+                  </div>
+                  {mapEmbedUrl ? (
+                    <div className="overflow-hidden rounded-xl border border-line">
+                      <iframe
+                        title={`Map for order ${o.orderNumber}`}
+                        src={mapEmbedUrl}
+                        className="h-44 w-full"
+                        loading="lazy"
+                        referrerPolicy="no-referrer-when-downgrade"
+                      />
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
             </CardBody>
           </Card>
           <Card className="ft-card-hover shadow-sm">

@@ -31,6 +31,8 @@ import { cn } from "@/lib/cn";
 import { requestPincodeAction } from "@/app/onlineorders/order/actions";
 import { CartProvider, useWebCart } from "./cart-context";
 import { CartDrawer } from "./cart-drawer";
+import { LiveOrderTrackingCard } from "./live-order-card";
+import { readCustomerSession, SESSION_EVENT, type CustomerSession } from "@/lib/customer-session";
 
 export type SiteSearchItem = {
   id: string;
@@ -117,8 +119,20 @@ function SiteShellInner({
   const [searchFocused, setSearchFocused] = useState(false);
   const [activeIdx, setActiveIdx] = useState(-1);
   const [pendingFromPath, setPendingFromPath] = useState<string | null>(null);
+  const [customerSession, setCustomerSession] = useState<CustomerSession | null>(null);
   const navPending = pendingFromPath === pathname;
   const searchBoxRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const sync = () => setCustomerSession(readCustomerSession());
+    Promise.resolve().then(sync);
+    window.addEventListener(SESSION_EVENT, sync);
+    window.addEventListener("storage", sync);
+    return () => {
+      window.removeEventListener(SESSION_EVENT, sync);
+      window.removeEventListener("storage", sync);
+    };
+  }, []);
 
   useEffect(() => {
     const onLinkClick = (e: MouseEvent) => {
@@ -512,9 +526,20 @@ function SiteShellInner({
                 </span>
                 <span>Cart</span>
               </button>
-              <Link href="/onlineorders/rewards" className="hidden sm:flex flex-col items-center gap-0.5 text-[10px] font-semibold text-stone-600 hover:text-stone-900">
-                <UserRound className="size-4" />
-                <span>Rewards</span>
+              <Link
+                href="/onlineorders/rewards"
+                aria-label={customerSession ? `Account (${customerSession.name})` : "Account & Rewards"}
+                className="flex flex-col items-center gap-0.5 text-[10px] font-semibold text-stone-600 hover:text-stone-900"
+              >
+                <span className="relative">
+                  <UserRound className="size-4" />
+                  {customerSession ? (
+                    <span className="absolute -top-0.5 -right-1 size-2 rounded-full bg-emerald-500 ring-2 ring-white" />
+                  ) : null}
+                </span>
+                <span className="max-w-[64px] truncate">
+                  {customerSession ? customerSession.name.split(" ")[0] || "Account" : "Account"}
+                </span>
               </Link>
               <button
                 type="button"
@@ -586,7 +611,10 @@ function SiteShellInner({
             ) : null}
           </aside>
 
-          <main className="min-w-0 flex-1 ft-page-enter">{children}</main>
+          <main className="min-w-0 flex-1 ft-page-enter">
+            <LiveOrderTrackingCard primaryColor={effectivePrimary} />
+            {children}
+          </main>
         </div>
 
         {/* Mobile Bottom Navigation with Elevated Center Order Button */}
@@ -599,7 +627,7 @@ function SiteShellInner({
             { href: "/onlineorders/order", label: "Menu", icon: LayoutGrid, center: false },
             { href: "/onlineorders/order", label: "Order", icon: ShoppingBag, center: true },
             { href: "/onlineorders/offers", label: "Offers", icon: Tag, center: false },
-            { href: "/onlineorders/rewards", label: "Rewards", icon: UserRound, center: false },
+            { href: "/onlineorders/rewards", label: customerSession ? "Account" : "Account", icon: UserRound, center: false },
           ].map((item) => {
             const Icon = item.icon;
             const active = pathname === item.href;
@@ -879,6 +907,22 @@ function SiteShellInner({
               <Bell className="size-4" />
             </Link>
             <Link
+              href="/onlineorders/rewards"
+              aria-label={customerSession ? `Account (${customerSession.name})` : "Account & Rewards"}
+              className="relative inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-bold transition hover:opacity-80"
+              style={{ backgroundColor: config.brand.surfaceColor, border: `1px solid ${borderCol}` }}
+            >
+              <span className="relative">
+                <UserRound className="size-3.5" />
+                {customerSession ? (
+                  <span className="absolute -top-0.5 -right-0.5 size-2 rounded-full bg-emerald-400 ring-1 ring-black/40" />
+                ) : null}
+              </span>
+              <span className="hidden sm:inline max-w-[80px] truncate">
+                {customerSession ? customerSession.name.split(" ")[0] || "Account" : "Account"}
+              </span>
+            </Link>
+            <Link
               href="/onlineorders/order"
               className="inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-xs font-extrabold text-white shadow-md transition hover:opacity-95 whitespace-nowrap"
               style={{
@@ -930,7 +974,12 @@ function SiteShellInner({
         ) : null}
       </header>
 
-      <main className="flex-1 pb-24 md:pb-10 ft-page-enter">{children}</main>
+      <main className="flex-1 pb-24 md:pb-10 ft-page-enter">
+        <div className="mx-auto max-w-7xl px-4">
+          <LiveOrderTrackingCard primaryColor={config.brand.primaryColor} />
+        </div>
+        {children}
+      </main>
 
       <nav
         aria-label="Bottom navigation"
@@ -945,7 +994,7 @@ function SiteShellInner({
           { href: "/onlineorders/order", label: "Menu", icon: UtensilsCrossed },
           { href: "/onlineorders/offers", label: "Offers", icon: Tag },
           { href: "/onlineorders/find-us", label: "Find Us", icon: MapPin },
-          { href: "/onlineorders/rewards", label: "Rewards", icon: Award },
+          { href: "/onlineorders/rewards", label: "Account", icon: UserRound },
         ].map((item) => {
           const Icon = item.icon;
           const active = pathname === item.href;

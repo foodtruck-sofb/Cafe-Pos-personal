@@ -6,7 +6,9 @@ import { listOrders } from "@/server/services/orders/queries";
 import { rangeFromParams } from "@/server/range";
 import { formatters } from "@/lib/format";
 import { PAYMENT_LABEL, STATUS_LABEL } from "@/lib/order-status";
+import { isWebsiteOrder } from "@/lib/order-notes";
 import { Card, PageHeader, EmptyState } from "@/components/ui/layout";
+import { OrdersLiveControls } from "@/components/orders/orders-live-board";
 import { DataTable, Pagination, parseListParams } from "@/components/ui/data-table";
 import { FilterSelect, SearchBox, ActiveFilterChips } from "@/components/ui/client";
 import { DateRangeFilter } from "@/components/date-range";
@@ -53,19 +55,43 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
           <SearchBox placeholder="Order #, customer, phone, platform ID" />
           <FilterSelect param="status" label="Status" options={Object.entries(STATUS_LABEL).map(([value, label]) => ({ value, label }))} />
           <FilterSelect param="payment" label="Payment" options={Object.entries(PAYMENT_LABEL).map(([value, label]) => ({ value, label }))} />
-          <FilterSelect param="channel" label="Channel" options={channels.map((c) => ({ value: c.id, label: c.name }))} />
+          <FilterSelect
+            param="channel"
+            label="Channel"
+            options={[
+              { value: "__website__", label: "Own Website" },
+              ...channels.map((c) => ({ value: c.id, label: c.name })),
+            ]}
+          />
           <FilterSelect param="review" label="Needs review" options={[{ value: "1", label: "Needs review only" }]} />
         </div>
         <ActiveFilterChips
           labels={{
             status: Object.fromEntries(Object.entries(STATUS_LABEL)),
             payment: Object.fromEntries(Object.entries(PAYMENT_LABEL)),
-            channel: Object.fromEntries(channels.map((c) => [c.id, c.name])),
+            channel: { __website__: "Own Website", ...Object.fromEntries(channels.map((c) => [c.id, c.name])) },
             review: { "1": "Needs review" },
             demo: { "1": "Demo data" },
           }}
         />
       </div>
+      <OrdersLiveControls
+        rows={rows.map((r) => ({
+          id: r.id,
+          orderNumber: r.orderNumber,
+          placedAt: r.placedAt.toISOString(),
+          status: r.status,
+          paymentStatus: r.paymentStatus,
+          totalPaise: r.totalPaise,
+          customerName: r.customerName,
+          channelName: r.channelName,
+          idempotencyKey: r.idempotencyKey,
+          fulfillment: r.fulfillment,
+          externalOrderId: r.externalOrderId,
+        }))}
+        currency={settings.currency}
+        locale={settings.locale}
+        listView={
       <Card className="ft-card-hover shadow-sm">
         <DataTable
           rows={rows}
@@ -92,7 +118,22 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
               ),
             },
             { key: "placed", header: "Placed", sortKey: "placed", cell: (r) => f.dateTime(r.placedAt) },
-            { key: "channel", header: "Channel", cell: (r) => <span>{r.channelName}{r.externalOrderId ? <span className="text-muted"> · {r.externalOrderId}</span> : null}</span> },
+            {
+              key: "channel",
+              header: "Channel",
+              cell: (r) => (
+                <span className="inline-flex items-center gap-1.5">
+                  {isWebsiteOrder(r.idempotencyKey) ? (
+                    <span className="rounded-full bg-orange-100 px-2 py-0.5 text-[11px] font-bold text-orange-800">
+                      Own Website
+                    </span>
+                  ) : (
+                    r.channelName
+                  )}
+                  {r.externalOrderId ? <span className="text-muted"> · {r.externalOrderId}</span> : null}
+                </span>
+              ),
+            },
             { key: "customer", header: "Customer", cell: (r) => r.customerName ?? <span className="text-muted">Guest</span> },
             { key: "status", header: "Status", cell: (r) => <OrderStatusBadge status={r.status} /> },
             { key: "payment", header: "Payment", cell: (r) => <PaymentStatusBadge status={r.paymentStatus} /> },
@@ -101,6 +142,8 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
         />
         <Pagination basePath="/orders" params={lp.params} page={lp.page} pageSize={lp.pageSize} total={total} />
       </Card>
+        }
+      />
     </div>
   );
 }

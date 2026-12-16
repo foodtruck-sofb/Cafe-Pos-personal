@@ -120,7 +120,11 @@ export function OrderTracker({ token, initial }: { token: string; initial: Publi
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className={cn("text-base", current ? "font-bold text-ink" : done ? "font-semibold text-ink" : "text-muted")}>
-                      {step.label}
+                      {step.key === "pending_payment" && s.fulfillment === "delivery"
+                        ? "Order Placed"
+                        : step.key === "ready" && s.fulfillment === "delivery"
+                          ? "Ready for Delivery"
+                          : step.label}
                     </p>
                     {current && (
                       <p className="text-xs text-accent-600 font-medium">Currently in progress…</p>
@@ -140,7 +144,11 @@ export function OrderTracker({ token, initial }: { token: string; initial: Publi
           </div>
           <div>
             <p className="font-bold text-base">Your order is ready!</p>
-            <p className="text-xs text-emerald-800">Please collect it at the food truck service window.</p>
+            <p className="text-xs text-emerald-800">
+              {s.fulfillment === "delivery"
+                ? "Your order is packed and ready for delivery!"
+                : "Please collect it at the food truck service window."}
+            </p>
           </div>
         </div>
       ) : null}
@@ -157,7 +165,8 @@ export function OrderTracker({ token, initial }: { token: string; initial: Publi
             />
           ) : (
             <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-center text-sm font-semibold text-amber-900 shadow-xs">
-              Amount to pay at the counter: <strong className="text-base">{fmt(s.totalPaise - s.paidPaise)}</strong>
+              {s.fulfillment === "delivery" ? "Amount to pay on delivery:" : "Amount to pay at the counter:"}{" "}
+              <strong className="text-base">{fmt(s.totalPaise - s.paidPaise)}</strong>
             </div>
           )}
         </div>

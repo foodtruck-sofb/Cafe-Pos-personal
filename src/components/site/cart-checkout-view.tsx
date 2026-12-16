@@ -24,6 +24,7 @@ import {
 import QRCode from "qrcode";
 import { buildUpiUri } from "@/lib/upi";
 import { formatMoney } from "@/lib/money";
+import { readCustomerSession, saveActiveOrder, saveCustomerSession } from "@/lib/customer-session";
 import { resolveCartDrawerTheme, resolveDeliveryArea, type WebsiteConfig } from "@/lib/website-config";
 import {
   checkYoupiPaymentStatusAction,
@@ -132,6 +133,16 @@ export function CartCheckoutView({
 
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+
+  useEffect(() => {
+    Promise.resolve().then(() => {
+      const sess = readCustomerSession();
+      if (sess) {
+        setName((prev) => prev || sess.name);
+        setPhone((prev) => prev || sess.phone);
+      }
+    });
+  }, []);
   const [address, setAddress] = useState("");
   const [pincode, setPincode] = useState(cart.deliveryPincode || "");
   const [mapsUrl, setMapsUrl] = useState("");
@@ -437,6 +448,13 @@ export function CartCheckoutView({
         setError(res.error);
         return;
       }
+
+      saveCustomerSession({ name: name.trim(), phone: phone.trim() });
+      saveActiveOrder({
+        publicToken: res.data.publicToken,
+        orderNumber: res.data.orderNumber,
+        totalPaise: res.data.totalPaise,
+      });
 
       if (paymentOption === "youpi" && youpiEnabled) {
         const yp = await createYoupiCheckoutAction(res.data.publicToken);

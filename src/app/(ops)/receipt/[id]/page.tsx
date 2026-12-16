@@ -5,6 +5,7 @@ import { getSettings } from "@/server/services/business";
 import { getOrderDetail } from "@/server/services/orders/queries";
 import { can } from "@/server/actor";
 import { formatMoney, formatBps } from "@/lib/money";
+import { isWebsiteOrder, parseOrderNotes } from "@/lib/order-notes";
 import { PrintOnLoad } from "./print-on-load";
 
 export const metadata = { title: "Receipt" };
@@ -22,6 +23,8 @@ export default async function ReceiptPage({ params, searchParams }: { params: Pr
   const fmt = (p: number) => formatMoney(p, settings.currency, settings.locale);
   const placed = new Intl.DateTimeFormat(settings.locale, { dateStyle: "medium", timeStyle: "short", timeZone: settings.timezone }).format(o.placedAt);
   const kitchen = sp.type === "kitchen";
+  const parsedNotes = parseOrderNotes(o.notes);
+  const displayChannel = isWebsiteOrder(o.idempotencyKey) ? "Own Website" : detail.channelName;
 
   return (
     <div className="mx-auto max-w-[80mm] bg-white p-3 font-mono text-[12px] leading-snug text-black">
@@ -35,7 +38,7 @@ export default async function ReceiptPage({ params, searchParams }: { params: Pr
         <>
           <p className="text-center text-lg font-bold">KITCHEN · {o.orderNumber}</p>
           <p className="text-center">
-            {detail.channelName} · {o.fulfillment.replace("_", " ")} · {placed}
+            {displayChannel} · {o.fulfillment.replace("_", " ")} · {placed}
           </p>
           <hr className="my-2 border-dashed border-black" />
           {detail.items.map((i) => (
@@ -52,7 +55,7 @@ export default async function ReceiptPage({ params, searchParams }: { params: Pr
               {i.notes ? <p className="pl-4 font-bold">!! {i.notes}</p> : null}
             </div>
           ))}
-          {o.notes ? <p className="mt-2 font-bold">NOTE: {o.notes}</p> : null}
+          {parsedNotes.kitchenNote ? <p className="mt-2 font-bold">NOTE: {parsedNotes.kitchenNote}</p> : null}
         </>
       ) : (
         <>
