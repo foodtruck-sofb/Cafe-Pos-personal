@@ -10,7 +10,7 @@ import { ConfirmButton, useAction, useToast } from "@/components/ui/client";
 import { AssetPickerField } from "@/components/admin/asset-manager";
 import { parseMoney } from "@/lib/money";
 import { cn } from "@/lib/cn";
-import { duplicateProductAction, removeProductAction, restoreProductAction, saveProductAction } from "../../actions";
+import { duplicateProductAction, removeProductAction, restoreProductAction, saveProductAction, saveProductRewardPointsAction } from "../../actions";
 import type { ProductFormData } from "./product-form-data";
 
 const ALLERGENS = ["egg", "dairy", "wheat", "gluten", "nuts", "peanut", "soy", "sesame", "fish", "shellfish", "mustard", "celery"];
@@ -49,6 +49,8 @@ export function ProductForm({
   const { run, pending, fieldErrors } = useAction(saveProductAction, {
     success: "Product saved successfully.",
     onSuccess: (d) => {
+      const pts = Math.max(0, Number.parseInt(f.rewardPoints || "0", 10) || 0);
+      void saveProductRewardPointsAction({ productId: d.id, rewardPoints: pts });
       if (!initial.id) router.replace(`/menu/products/${d.id}`);
     },
   });
@@ -264,6 +266,17 @@ export function ProductForm({
                       value={f.sortOrder}
                       onChange={(e) => set("sortOrder", e.target.value)}
                       placeholder="0"
+                    />
+                  )}
+                </Field>
+                <Field label="Loyalty Reward Points (Smiles Style)" hint="Points earned per qty of this item (0 = use store default).">
+                  {(p) => (
+                    <Input
+                      {...p}
+                      inputMode="numeric"
+                      value={f.rewardPoints}
+                      onChange={(e) => set("rewardPoints", e.target.value)}
+                      placeholder="e.g. 20"
                     />
                   )}
                 </Field>

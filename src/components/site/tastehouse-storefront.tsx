@@ -374,6 +374,13 @@ export function TasteHouseStorefront({
                     <p className="mt-0.5 text-center text-[11px] text-stone-500 line-clamp-1">
                       {p.calories ? `${p.calories} kcal` : p.categoryName}
                     </p>
+                    {(config.pages.rewards.loyaltyItemPoints?.[p.id] ?? 0) > 0 ? (
+                      <p className="mt-1 text-center">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800 border border-amber-200">
+                          Earn +{config.pages.rewards.loyaltyItemPoints[p.id]} pts
+                        </span>
+                      </p>
+                    ) : null}
                   </div>
 
                   <div className="mt-3 flex items-center justify-between border-t border-stone-100 pt-2.5">

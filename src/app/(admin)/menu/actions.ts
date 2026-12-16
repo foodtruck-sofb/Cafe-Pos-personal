@@ -19,8 +19,37 @@ import {
   setProductAvailability,
 } from "@/server/services/catalog";
 import { uploadMediaAsset } from "@/server/services/media-assets";
+import { getWebsiteConfig, saveWebsiteConfig } from "@/server/services/website";
 
 export const saveProductAction = action({ schema: ProductInput, permission: "menu.manage", revalidate: ["/menu"] }, async (input, actor) => saveProduct(db, actor, input));
+
+export const saveProductRewardPointsAction = action(
+  {
+    schema: z.object({ productId: z.uuid(), rewardPoints: z.number().int().min(0).max(100_000) }),
+    permission: "menu.manage",
+    revalidate: ["/menu", "/onlineorders", "/onlineorders/order"],
+  },
+  async (input, actor) => {
+    const cfg = await getWebsiteConfig(db, actor.businessId);
+    const nextMap = { ...(cfg.pages.rewards.loyaltyItemPoints ?? {}) };
+    if (input.rewardPoints > 0) {
+      nextMap[input.productId] = input.rewardPoints;
+    } else {
+      delete nextMap[input.productId];
+    }
+    await saveWebsiteConfig(db, actor, {
+      ...cfg,
+      pages: {
+        ...cfg.pages,
+        rewards: {
+          ...cfg.pages.rewards,
+          loyaltyItemPoints: nextMap,
+        },
+      },
+    });
+    return { ok: true };
+  },
+);
 
 export const availabilityAction = action(
   { schema: z.object({ productId: z.uuid(), isAvailable: z.boolean(), reason: z.string().trim().max(100).optional() }), permission: "menu.manage" },

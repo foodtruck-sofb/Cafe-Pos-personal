@@ -7,6 +7,7 @@ import { can } from "@/server/actor";
 import { getProductDetail } from "@/server/services/catalog";
 import { recipeCostBreakdown } from "@/server/services/recipes";
 import { getSettings } from "@/server/services/business";
+import { getWebsiteConfig } from "@/server/services/website";
 import { formatters } from "@/lib/format";
 import { Card, CardBody, CardHeader, PageHeader } from "@/components/ui/layout";
 import { LinkButton } from "@/components/ui/button";
@@ -38,6 +39,7 @@ const EMPTY: ProductFormData = {
   seoTitle: "",
   seoDescription: "",
   sortOrder: "0",
+  rewardPoints: "0",
   variants: [{ name: "Regular", sku: "", price: "", compareAtPrice: "", isDefault: true, isActive: true }],
   modifierGroupIds: [],
   comboComponents: [],
@@ -52,7 +54,7 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
   const detail = isNew ? null : await getProductDetail(db, actor.businessId, id);
   if (!isNew && !detail) notFound();
 
-  const [cats, taxCats, groups, options, candidates, settings] = await Promise.all([
+  const [cats, taxCats, groups, options, candidates, settings, websiteCfg] = await Promise.all([
     db.select({ id: s.categories.id, name: s.categories.name }).from(s.categories).where(eq(s.categories.businessId, actor.businessId)).orderBy(s.categories.sortOrder),
     db.select({ id: s.taxCategories.id, name: s.taxCategories.name }).from(s.taxCategories).where(eq(s.taxCategories.businessId, actor.businessId)),
     db.select().from(s.modifierGroups).where(and(eq(s.modifierGroups.businessId, actor.businessId), eq(s.modifierGroups.isActive, true))),
@@ -63,6 +65,7 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
       .innerJoin(s.products, eq(s.products.id, s.productVariants.productId))
       .where(and(eq(s.products.businessId, actor.businessId), eq(s.products.kind, "standard"), eq(s.productVariants.isActive, true), ne(s.products.status, "archived"))),
     getSettings(db, actor.businessId),
+    getWebsiteConfig(db, actor.businessId),
   ]);
   const f = formatters(settings);
   const costs = detail ? await Promise.all(detail.variants.filter((v) => v.isActive).map(async (v) => ({ v, cost: await recipeCostBreakdown(db, actor.businessId, v.id) }))) : [];
@@ -77,7 +80,14 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
       />
       <div className="grid gap-6 xl:grid-cols-[1fr_320px] ft-reveal">
         <ProductForm
-          initial={detail ? toFormData(detail.product, detail.variants, detail.modifierGroupIds, detail.comboComponents) : EMPTY}
+          initial={
+            detail
+              ? {
+                  ...toFormData(detail.product, detail.variants, detail.modifierGroupIds, detail.comboComponents),
+                  rewardPoints: String(websiteCfg.pages.rewards.loyaltyItemPoints?.[id] ?? 0),
+                }
+              : EMPTY
+          }
           categories={cats}
           taxCategories={taxCats}
           modifierGroups={groups.map((g) => ({

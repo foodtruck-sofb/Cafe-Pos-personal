@@ -396,6 +396,20 @@ export function BuiltInPagesPanel({
               className="mt-1 h-9 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
             />
           </label>
+          <label className="block text-xs font-bold text-ink">
+            Loyalty Short Info (shown on menu, cart &amp; rewards page)
+            <input
+              value={config.pages.rewards.loyaltyShortInfo}
+              onChange={(e) =>
+                setConfig({
+                  ...config,
+                  pages: { ...config.pages, rewards: { ...config.pages.rewards, loyaltyShortInfo: e.target.value } },
+                })
+              }
+              placeholder="Earn reward points on every item you order! Redeem at checkout."
+              className="mt-1 h-9 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
+            />
+          </label>
         </CardBody>
       </Card>
     </div>

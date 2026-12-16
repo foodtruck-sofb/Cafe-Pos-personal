@@ -34,6 +34,7 @@ export type ProductFormData = {
   seoTitle: string;
   seoDescription: string;
   sortOrder: string;
+  rewardPoints: string;
   variants: Variant[];
   modifierGroupIds: string[];
   comboComponents: { variantId: string; quantity: number }[];
@@ -103,6 +104,7 @@ export function toFormData(
     seoTitle: p.seoTitle ?? "",
     seoDescription: p.seoDescription ?? "",
     sortOrder: String(p.sortOrder),
+    rewardPoints: "0",
     status: p.status,
     variants: variants
       .filter((v) => v.isActive)

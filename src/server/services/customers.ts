@@ -7,6 +7,7 @@ import { audit } from "../audit";
 import { randomSlug } from "../crypto";
 import { invalid, notFound } from "../errors";
 import { getSettings } from "./business";
+import { computeOrderRewardPoints, mergeWebsiteConfig } from "@/lib/website-config";
 
 export function normalizePhone(phone: string): string {
   return phone.replace(/[^\d+]/g, "");
@@ -63,7 +64,31 @@ export async function awardLoyaltyForOrder(tx: DbOrTx, businessId: string, order
   if (!settings.loyaltyEnabled) return 0;
   const [o] = await tx.select({ customerId: s.orders.customerId, totalPaise: s.orders.totalPaise }).from(s.orders).where(eq(s.orders.id, orderId));
   if (!o?.customerId) return 0;
-  const points = Math.floor(o.totalPaise / 10_000) * settings.loyaltyPointsPer100Paise;
+
+  let loyaltyItemPoints: Record<string, number> = {};
+  try {
+    const [wc] = await tx
+      .select({ config: s.websiteConfig.config })
+      .from(s.websiteConfig)
+      .where(eq(s.websiteConfig.businessId, businessId))
+      .limit(1);
+    if (wc?.config) {
+      loyaltyItemPoints = mergeWebsiteConfig(wc.config, settings.displayName).pages.rewards.loyaltyItemPoints ?? {};
+    }
+  } catch {
+    // ignore if website_config is unavailable
+  }
+
+  const orderItems = await tx
+    .select({
+      productId: s.orderItems.productId,
+      quantity: s.orderItems.quantity,
+      lineSubtotalPaise: s.orderItems.lineSubtotalPaise,
+    })
+    .from(s.orderItems)
+    .where(eq(s.orderItems.orderId, orderId));
+
+  const points = computeOrderRewardPoints(orderItems, loyaltyItemPoints, settings.loyaltyPointsPer100Paise, o.totalPaise);
   if (points <= 0) return 0;
   const inserted = await tx
     .insert(s.loyaltyLedger)

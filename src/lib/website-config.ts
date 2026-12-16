@@ -283,6 +283,8 @@ export const WebsiteConfigSchema = z.object({
       subtitle: z.string().trim().max(220).default("Enter your phone number to check your points, meal passes, punch card stamps, and 1-tap reorder."),
       punchCardTarget: z.number().int().min(2).max(20).default(5),
       punchCardRewardText: z.string().trim().max(140).default("Every 5th order unlocks a FREE drink or bonus reward at the counter!"),
+      loyaltyShortInfo: z.string().trim().max(240).default("Earn reward points on every item you order! Points are credited on payment and can be redeemed for discounts at checkout."),
+      loyaltyItemPoints: z.record(z.string(), z.number().int().min(0).max(100_000)).default({}),
       howItWorksSteps: z
         .array(
           z.object({
@@ -668,6 +670,8 @@ export function defaultWebsiteConfig(businessName = "ASH & FLAMES"): WebsiteConf
         subtitle: "Enter your phone number to view your points, punch card stamps, meal passes, and 1-tap reorder.",
         punchCardTarget: 5,
         punchCardRewardText: "Complete 5 orders to unlock a FREE drink or bonus reward!",
+        loyaltyShortInfo: "Earn reward points on every item you order! Points are credited on payment and can be redeemed for discounts at checkout.",
+        loyaltyItemPoints: {},
         howItWorksSteps: [
           { id: "step-1", title: "Order with Your Phone", description: "Enter your mobile number whenever you order at the counter, kiosk, QR, or website." },
           { id: "step-2", title: "Collect Points & Stamps", description: "Every order adds loyalty points and moves your punch card one step closer to a freebie." },
@@ -987,6 +991,38 @@ export function evaluateMilestones(
     freeGifts,
     freeGiftProductIds,
   };
+}
+
+/**
+ * Computes Smiles.ae-style per-item loyalty points plus fallback store-wide spend points
+ * for items without an explicit per-item point override.
+ */
+export function computeOrderRewardPoints(
+  items: { productId: string | null; quantity: number; lineSubtotalPaise: number }[],
+  loyaltyItemPoints: Record<string, number> | undefined,
+  loyaltyPointsPer100Paise: number,
+  orderTotalPaise: number,
+): number {
+  const map = loyaltyItemPoints ?? {};
+  let itemPoints = 0;
+  let hasExplicitItemPoints = false;
+  let fallbackSubtotalPaise = 0;
+
+  for (const item of items) {
+    const ptsPerUnit = item.productId ? (map[item.productId] ?? 0) : 0;
+    if (ptsPerUnit > 0) {
+      hasExplicitItemPoints = true;
+      itemPoints += item.quantity * ptsPerUnit;
+    } else {
+      fallbackSubtotalPaise += item.lineSubtotalPaise;
+    }
+  }
+
+  const spendBasisPaise = hasExplicitItemPoints ? fallbackSubtotalPaise : orderTotalPaise;
+  const fallbackPoints =
+    loyaltyPointsPer100Paise > 0 ? Math.floor(spendBasisPaise / 10_000) * loyaltyPointsPer100Paise : 0;
+
+  return Math.max(0, itemPoints + fallbackPoints);
 }
 
 /** Returns true when a 6-digit hex color is dark (used for adaptive contrast on customer site). */

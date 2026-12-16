@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import {
   computeMilestoneProgressPct,
+  computeOrderRewardPoints,
   evaluateMilestones,
   resolveCartDrawerTheme,
   resolveDeliveryArea,
@@ -147,6 +148,17 @@ function CartDrawerInner({
   const payableEstimate = Math.max(
     0,
     cart.subtotalPaise - couponDiscountPaise - msEval.discountPaise + deliveryFeePaise + (ck.enableTipping ? cart.tipPaise : 0),
+  );
+
+  const earnedPointsEstimate = computeOrderRewardPoints(
+    cart.items.map((i) => ({
+      productId: i.productId,
+      quantity: i.quantity,
+      lineSubtotalPaise: i.unitPricePaise * i.quantity,
+    })),
+    config.pages.rewards.loyaltyItemPoints,
+    0,
+    cart.subtotalPaise,
   );
 
   // Quick-add upsells from available catalog items not yet in cart
@@ -741,6 +753,18 @@ function CartDrawerInner({
                     <span>Estimated Total</span>
                     <span>{fmt(payableEstimate)}</span>
                   </div>
+                  {(earnedPointsEstimate > 0 || config.pages.rewards.loyaltyShortInfo) ? (
+                    <div className={`rounded-xl px-3 py-2 text-[11px] ${isLight ? "bg-amber-50 text-amber-900 border border-amber-200" : "bg-amber-500/10 text-amber-200 border border-amber-500/20"}`}>
+                      {earnedPointsEstimate > 0 ? (
+                        <p className="font-extrabold">
+                          You&apos;ll earn +{earnedPointsEstimate} reward pts on this order!
+                        </p>
+                      ) : null}
+                      {config.pages.rewards.loyaltyShortInfo ? (
+                        <p className="opacity-85">{config.pages.rewards.loyaltyShortInfo}</p>
+                      ) : null}
+                    </div>
+                  ) : null}
                 </div>
 
                 {cart.fulfillment === "delivery" && ck.minDeliveryOrderPaise > 0 && cart.subtotalPaise < ck.minDeliveryOrderPaise ? (

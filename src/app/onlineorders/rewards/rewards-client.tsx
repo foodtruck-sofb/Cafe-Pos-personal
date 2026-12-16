@@ -457,6 +457,11 @@ export function RewardsClient({
               </div>
               <p className="mt-3 font-display text-4xl font-extrabold">{data.pointsBalance} pts</p>
               <p className="mt-1 text-sm text-brand-100">Worth {fmt(data.pointsValuePaise)} in order discounts</p>
+              {rewardsConfig.loyaltyShortInfo ? (
+                <p className="mt-2 rounded-xl bg-white/10 px-3 py-2 text-[11px] text-brand-50">
+                  {rewardsConfig.loyaltyShortInfo}
+                </p>
+              ) : null}
               <Link href="/onlineorders/order" className="mt-5 inline-flex items-center gap-1.5 rounded-xl bg-white px-4 py-2 text-xs font-extrabold text-brand-950">
                 Redeem at Checkout →
               </Link>
