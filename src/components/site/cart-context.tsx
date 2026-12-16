@@ -91,6 +91,10 @@ export function CartProvider({
     Promise.resolve().then(() => {
       if (cancelled) return;
       try {
+        const refParam = new URLSearchParams(window.location.search).get("ref");
+        if (refParam && refParam.trim().length >= 3) {
+          window.localStorage.setItem("af_referral_code_v1", refParam.trim().toUpperCase());
+        }
         const raw = window.localStorage.getItem(STORAGE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw) as Partial<StoredCartState>;

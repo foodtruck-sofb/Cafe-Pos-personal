@@ -41,6 +41,7 @@ import {
   previewCouponAction,
   requestPincodeAction,
   uploadPaymentProofAction,
+  validateReferralCodeAction,
   verifyRazorpayCheckoutAction,
 } from "@/app/onlineorders/order/actions";
 import type { WebCartItem } from "./cart-context";
@@ -151,9 +152,23 @@ export function CartCheckoutView({
   const [accountBirthday, setAccountBirthday] = useState("");
   const [loyaltyInfo, setLoyaltyInfo] = useState<{ enabled: boolean; pointsBalance: number; pointsValuePaise: number } | null>(null);
   const [redeemPoints, setRedeemPoints] = useState(false);
+  const [referralInput, setReferralInput] = useState("");
+  const [referralStatus, setReferralStatus] = useState<{
+    valid: boolean;
+    bonusPoints?: number;
+    referrerName?: string;
+    error?: string;
+  } | null>(null);
+  const [checkingReferral, setCheckingReferral] = useState(false);
 
   useEffect(() => {
     Promise.resolve().then(async () => {
+      try {
+        const storedRef = window.localStorage.getItem("af_referral_code_v1");
+        if (storedRef) setReferralInput(storedRef);
+      } catch {
+        // ignore
+      }
       try {
         const res = await getAuthenticatedPortalAction();
         if (res.authenticated) {
@@ -490,6 +505,7 @@ export function CartCheckoutView({
         notes: cart.cookingNote.trim() || undefined,
         couponCode: appliedCoupon?.code,
         loyaltyPointsToRedeem: pointsToRedeem > 0 ? pointsToRedeem : undefined,
+        referralCode: ck.allowReferralCode && referralInput.trim() ? referralInput.trim().toUpperCase() : undefined,
         fulfillment: cart.fulfillment,
         deliveryAddress: cart.fulfillment === "delivery" ? address.trim() : undefined,
         deliveryPincode: cart.fulfillment === "delivery" ? (pincode.trim() || cart.deliveryPincode || undefined) : undefined,
@@ -511,6 +527,11 @@ export function CartCheckoutView({
       }
 
       saveCustomerSession({ name: name.trim(), phone: phone.trim() });
+      try {
+        window.localStorage.removeItem("af_referral_code_v1");
+      } catch {
+        // ignore
+      }
       saveActiveOrder({
         publicToken: res.data.publicToken,
         orderNumber: res.data.orderNumber,
@@ -1383,6 +1404,50 @@ export function CartCheckoutView({
               </div>
             )}
             {couponError ? <p className="mt-1.5 text-[11px] text-red-500">{couponError}</p> : null}
+          </div>
+        ) : null}
+
+        {/* Friend's Referral Code */}
+        {ck.allowReferralCode ? (
+          <div className={cardCls}>
+            <p className={`flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider ${labelText}`}>
+              <Gift className="size-3.5" style={{ color: theme.primary }} /> Friend&apos;s Referral Code (Optional)
+            </p>
+            <div className="mt-2 flex gap-2">
+              <input
+                value={referralInput}
+                onChange={(e) => {
+                  setReferralInput(e.target.value.toUpperCase());
+                  setReferralStatus(null);
+                }}
+                placeholder="E.G. AT9S8EP"
+                className={`h-9 flex-1 rounded-xl border px-3 font-mono text-xs uppercase ${inputCls}`}
+              />
+              <button
+                type="button"
+                disabled={!referralInput.trim() || checkingReferral}
+                onClick={async () => {
+                  setCheckingReferral(true);
+                  try {
+                    const res = await validateReferralCodeAction(referralInput.trim(), phone.trim() || undefined);
+                    setReferralStatus(res);
+                  } finally {
+                    setCheckingReferral(false);
+                  }
+                }}
+                className="rounded-xl px-3.5 text-xs font-extrabold disabled:opacity-40"
+                style={{ backgroundColor: theme.primary, color: theme.primaryText }}
+              >
+                {checkingReferral ? "…" : "Check"}
+              </button>
+            </div>
+            {referralStatus ? (
+              <p className={`mt-1.5 text-[11px] font-semibold ${referralStatus.valid ? "text-emerald-500" : "text-red-500"}`}>
+                {referralStatus.valid
+                  ? `Valid code from ${referralStatus.referrerName || "your friend"}! You both earn +${referralStatus.bonusPoints ?? 0} bonus pts.`
+                  : referralStatus.error || "Invalid referral code."}
+              </p>
+            ) : null}
           </div>
         ) : null}
 

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { db } from "@/server/db/client";
 import { getPublicWebsiteBundle } from "@/server/services/website";
+import { resolveCartDrawerTheme } from "@/lib/website-config";
 import { RewardsClient } from "./rewards-client";
 
 export const dynamic = "force-dynamic";
@@ -11,6 +12,7 @@ export default async function RewardsPage() {
   if (!bundle) redirect("/setup");
 
   const cfg = bundle.config.pages.rewards;
+  const drawerTheme = resolveCartDrawerTheme(bundle.config);
   if (!cfg.enabled) {
     return (
       <div className="mx-auto max-w-2xl px-4 py-16 text-center">
@@ -41,6 +43,8 @@ export default async function RewardsPage() {
         currency={bundle.settings.currency}
         locale={bundle.settings.locale}
         referralBonusPoints={bundle.config.pages.offers.referralBonusPoints}
+        themePrimary={drawerTheme.primary}
+        themeIsLight={drawerTheme.isLight}
       />
     </>
   );

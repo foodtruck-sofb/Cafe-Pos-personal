@@ -757,7 +757,7 @@ function SiteShellInner({
             {config.brand.copyrightText}
           </div>
         </footer>
-        <HelpTicketModal open={helpOpen} onClose={() => setHelpOpen(false)} primaryColor={effectivePrimary} />
+        <HelpTicketModal open={helpOpen} onClose={() => setHelpOpen(false)} primaryColor={effectivePrimary} isLight={true} />
       </div>
     );
   }
@@ -1293,7 +1293,7 @@ function SiteShellInner({
           </div>
         </div>
       ) : null}
-      <HelpTicketModal open={helpOpen} onClose={() => setHelpOpen(false)} primaryColor={config.brand.primaryColor} />
+      <HelpTicketModal open={helpOpen} onClose={() => setHelpOpen(false)} primaryColor={config.brand.primaryColor} isLight={!isDark} />
     </div>
   );
 }

@@ -63,12 +63,16 @@ export function RewardsClient({
   currency,
   locale,
   referralBonusPoints,
+  themePrimary = "#F36A18",
+  themeIsLight = true,
 }: {
   rewardsConfig: WebsiteConfig["pages"]["rewards"];
   businessName: string;
   currency: string;
   locale: string;
   referralBonusPoints: number;
+  themePrimary?: string;
+  themeIsLight?: boolean;
 }) {
   const cart = useWebCart();
   const fmt = (p: number) => formatMoney(p, currency, locale);
@@ -997,6 +1001,8 @@ export function RewardsClient({
         open={helpOrderNum !== null}
         onClose={() => setHelpOrderNum(null)}
         prefillOrderNumber={helpOrderNum ?? ""}
+        primaryColor={themePrimary}
+        isLight={themeIsLight}
       />
     </div>
   );

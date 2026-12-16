@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { CheckCircle2, LifeBuoy, Loader2, MessageSquare, Send, X } from "lucide-react";
 import { readCustomerSession } from "@/lib/customer-session";
 import { listMySupportTicketsAction, submitSupportTicketAction } from "@/app/onlineorders/help/actions";
@@ -21,11 +22,13 @@ export function HelpTicketModal({
   onClose,
   prefillOrderNumber = "",
   primaryColor = "#F36A18",
+  isLight = true,
 }: {
   open: boolean;
   onClose: () => void;
   prefillOrderNumber?: string;
   primaryColor?: string;
+  isLight?: boolean;
 }) {
   const [tab, setTab] = useState<"raise" | "history">("raise");
   const [name, setName] = useState("");
@@ -71,7 +74,18 @@ export function HelpTicketModal({
     }
   };
 
-  if (!open) return null;
+  if (!open || typeof document === "undefined") return null;
+
+  const panelCls = isLight
+    ? "border-stone-200 bg-white text-stone-900"
+    : "border-white/10 bg-[#1B1917] text-[#F2E8D8]";
+  const subTextCls = isLight ? "text-stone-500" : "text-[#F2E8D8]/65";
+  const labelCls = isLight ? "text-stone-700" : "text-[#F2E8D8]/85";
+  const inputCls = isLight
+    ? "border-stone-200 bg-stone-50 text-stone-900 placeholder:text-stone-400"
+    : "border-white/15 bg-[#121110] text-[#F2E8D8] placeholder:text-[#F2E8D8]/40";
+  const tabWrapCls = isLight ? "border-stone-200 bg-stone-50" : "border-white/10 bg-[#121110]";
+  const cardSurfaceCls = isLight ? "border-stone-200 bg-stone-50" : "border-white/10 bg-[#121110]";
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -99,9 +113,9 @@ export function HelpTicketModal({
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-xs">
-      <div className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-3xl border border-stone-200 bg-white p-5 sm:p-6 shadow-2xl space-y-4">
+  return createPortal(
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
+      <div className={`max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-3xl border p-5 sm:p-6 shadow-2xl space-y-4 ${panelCls}`}>
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <span
@@ -111,27 +125,28 @@ export function HelpTicketModal({
               <LifeBuoy className="size-5" />
             </span>
             <div>
-              <h3 className="font-display text-lg font-extrabold text-stone-900">Need Help? Support Desk</h3>
-              <p className="text-xs text-stone-500">Raise a support ticket and our team will respond right away.</p>
+              <h3 className="font-display text-lg font-extrabold">Need Help? Support Desk</h3>
+              <p className={`text-xs ${subTextCls}`}>Raise a support ticket and our team will respond right away.</p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close help modal"
-            className="rounded-xl p-1.5 text-stone-400 hover:bg-stone-100 hover:text-stone-700"
+            className={`rounded-xl p-1.5 ${subTextCls} hover:opacity-80`}
           >
             <X className="size-4" />
           </button>
         </div>
 
-        <div className="inline-flex rounded-xl border border-stone-200 bg-stone-50 p-1">
+        <div className={`inline-flex rounded-xl border p-1 ${tabWrapCls}`}>
           <button
             type="button"
             onClick={() => setTab("raise")}
             className={`rounded-lg px-3.5 py-1.5 text-xs font-bold transition ${
-              tab === "raise" ? "bg-stone-900 text-white" : "text-stone-600 hover:text-stone-900"
+              tab === "raise" ? "text-white" : subTextCls
             }`}
+            style={tab === "raise" ? { backgroundColor: primaryColor } : undefined}
           >
             Raise a Ticket
           </button>
@@ -142,8 +157,9 @@ export function HelpTicketModal({
               void loadHistory();
             }}
             className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-bold transition ${
-              tab === "history" ? "bg-stone-900 text-white" : "text-stone-600 hover:text-stone-900"
+              tab === "history" ? "text-white" : subTextCls
             }`}
+            style={tab === "history" ? { backgroundColor: primaryColor } : undefined}
           >
             <MessageSquare className="size-3.5" /> My Tickets
           </button>
@@ -151,10 +167,10 @@ export function HelpTicketModal({
 
         {tab === "raise" ? (
           submittedTicket ? (
-            <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-center space-y-3">
+            <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-center space-y-3 text-emerald-950">
               <CheckCircle2 className="mx-auto size-10 text-emerald-600" />
               <div>
-                <p className="text-sm font-extrabold text-emerald-950">Ticket Raised: {submittedTicket}</p>
+                <p className="text-sm font-extrabold">Ticket Raised: {submittedTicket}</p>
                 <p className="mt-1 text-xs text-emerald-800">
                   Our team has received a live notification and will get back to you shortly.
                 </p>
@@ -184,36 +200,36 @@ export function HelpTicketModal({
             <form onSubmit={handleSubmit} className="space-y-3">
               <div className="grid gap-2.5 sm:grid-cols-2">
                 <div>
-                  <label className="block text-xs font-bold text-stone-700">Your Name *</label>
+                  <label className={`block text-xs font-bold ${labelCls}`}>Your Name *</label>
                   <input
                     type="text"
                     required
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="e.g. Syed Omer"
-                    className="mt-1 h-9 w-full rounded-xl border border-stone-200 bg-stone-50 px-3 text-xs text-stone-900"
+                    className={`mt-1 h-9 w-full rounded-xl border px-3 text-xs ${inputCls}`}
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-stone-700">Mobile Number *</label>
+                  <label className={`block text-xs font-bold ${labelCls}`}>Mobile Number *</label>
                   <input
                     type="tel"
                     required
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     placeholder="10-digit number"
-                    className="mt-1 h-9 w-full rounded-xl border border-stone-200 bg-stone-50 px-3 text-xs text-stone-900"
+                    className={`mt-1 h-9 w-full rounded-xl border px-3 text-xs ${inputCls}`}
                   />
                 </div>
               </div>
 
               <div className="grid gap-2.5 sm:grid-cols-3">
                 <div className="sm:col-span-2">
-                  <label className="block text-xs font-bold text-stone-700">Issue Category</label>
+                  <label className={`block text-xs font-bold ${labelCls}`}>Issue Category</label>
                   <select
                     value={category}
                     onChange={(e) => setCategory(e.target.value)}
-                    className="mt-1 h-9 w-full rounded-xl border border-stone-200 bg-stone-50 px-2.5 text-xs text-stone-900"
+                    className={`mt-1 h-9 w-full rounded-xl border px-2.5 text-xs ${inputCls}`}
                   >
                     {CATEGORIES.map((c) => (
                       <option key={c.value} value={c.value}>
@@ -223,43 +239,43 @@ export function HelpTicketModal({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-stone-700">Order # (optional)</label>
+                  <label className={`block text-xs font-bold ${labelCls}`}>Order # (optional)</label>
                   <input
                     type="text"
                     value={orderNumber}
                     onChange={(e) => setOrderNumber(e.target.value)}
                     placeholder="e.g. AF001"
-                    className="mt-1 h-9 w-full rounded-xl border border-stone-200 bg-stone-50 px-3 text-xs font-mono text-stone-900"
+                    className={`mt-1 h-9 w-full rounded-xl border px-3 font-mono text-xs ${inputCls}`}
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-stone-700">Subject *</label>
+                <label className={`block text-xs font-bold ${labelCls}`}>Subject *</label>
                 <input
                   type="text"
                   required
                   value={subject}
                   onChange={(e) => setSubject(e.target.value)}
                   placeholder="Brief summary of the issue"
-                  className="mt-1 h-9 w-full rounded-xl border border-stone-200 bg-stone-50 px-3 text-xs text-stone-900"
+                  className={`mt-1 h-9 w-full rounded-xl border px-3 text-xs ${inputCls}`}
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-stone-700">Details *</label>
+                <label className={`block text-xs font-bold ${labelCls}`}>Details *</label>
                 <textarea
                   rows={3}
                   required
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="Tell us what happened so we can resolve it quickly..."
-                  className="mt-1 w-full rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-xs text-stone-900"
+                  className={`mt-1 w-full rounded-xl border px-3 py-2 text-xs ${inputCls}`}
                 />
               </div>
 
               <div className="flex items-center justify-between gap-2">
-                <label className="flex items-center gap-2 text-xs font-semibold text-stone-700">
+                <label className={`flex items-center gap-2 text-xs font-semibold ${labelCls}`}>
                   <input
                     type="checkbox"
                     checked={priority === "urgent"}
@@ -270,7 +286,7 @@ export function HelpTicketModal({
                 </label>
               </div>
 
-              {error ? <p className="text-xs font-semibold text-red-600">{error}</p> : null}
+              {error ? <p className="text-xs font-semibold text-red-500">{error}</p> : null}
 
               <button
                 type="submit"
@@ -284,23 +300,23 @@ export function HelpTicketModal({
             </form>
           )
         ) : loadingHistory ? (
-          <div className="flex items-center justify-center gap-2 py-8 text-xs text-stone-500">
+          <div className={`flex items-center justify-center gap-2 py-8 text-xs ${subTextCls}`}>
             <Loader2 className="size-4 animate-spin" /> Loading your tickets…
           </div>
         ) : !authenticated ? (
-          <div className="rounded-2xl border border-stone-200 bg-stone-50 p-5 text-center text-xs text-stone-600">
+          <div className={`rounded-2xl border p-5 text-center text-xs ${cardSurfaceCls} ${subTextCls}`}>
             Sign in on the <strong>Account / Rewards</strong> page to view your private support ticket history and admin replies.
           </div>
         ) : tickets.length === 0 ? (
-          <div className="rounded-2xl border border-stone-200 bg-stone-50 p-5 text-center text-xs text-stone-500">
+          <div className={`rounded-2xl border p-5 text-center text-xs ${cardSurfaceCls} ${subTextCls}`}>
             You haven&apos;t raised any support tickets yet.
           </div>
         ) : (
           <div className="space-y-2.5 max-h-80 overflow-y-auto">
             {tickets.map((t) => (
-              <div key={t.id} className="rounded-2xl border border-stone-200 bg-stone-50 p-3.5 space-y-1.5 text-xs">
+              <div key={t.id} className={`rounded-2xl border p-3.5 space-y-1.5 text-xs ${cardSurfaceCls}`}>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono font-extrabold text-stone-900">
+                  <span className="font-mono font-extrabold">
                     {t.ticketNumber} {t.orderNumber ? `· #${t.orderNumber}` : ""}
                   </span>
                   <span
@@ -315,8 +331,8 @@ export function HelpTicketModal({
                     {t.status.replace("_", " ")}
                   </span>
                 </div>
-                <p className="font-bold text-stone-900">{t.subject}</p>
-                <p className="text-stone-600">{t.description}</p>
+                <p className="font-bold">{t.subject}</p>
+                <p className={subTextCls}>{t.description}</p>
                 {t.adminReply ? (
                   <div className="mt-2 rounded-xl border border-emerald-200 bg-emerald-50 p-2.5 text-emerald-950">
                     <span className="font-bold">Team Reply:</span> {t.adminReply}
@@ -327,6 +343,7 @@ export function HelpTicketModal({
           </div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
