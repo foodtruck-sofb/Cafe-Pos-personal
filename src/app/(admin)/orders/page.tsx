@@ -134,6 +134,21 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                 </span>
               ),
             },
+            {
+              key: "fulfillment",
+              header: "Type",
+              cell: (r) => (
+                <span
+                  className={
+                    r.fulfillment === "delivery"
+                      ? "inline-flex items-center rounded-full bg-sky-100 px-2.5 py-0.5 text-[11px] font-bold text-sky-800"
+                      : "inline-flex items-center rounded-full bg-stone-100 px-2.5 py-0.5 text-[11px] font-bold text-stone-700"
+                  }
+                >
+                  {r.fulfillment === "delivery" ? "Delivery" : r.fulfillment === "dine_in" ? "Dine-In" : "Pickup"}
+                </span>
+              ),
+            },
             { key: "customer", header: "Customer", cell: (r) => r.customerName ?? <span className="text-muted">Guest</span> },
             { key: "status", header: "Status", cell: (r) => <OrderStatusBadge status={r.status} /> },
             { key: "payment", header: "Payment", cell: (r) => <PaymentStatusBadge status={r.paymentStatus} /> },

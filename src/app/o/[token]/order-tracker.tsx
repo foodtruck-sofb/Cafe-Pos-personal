@@ -59,9 +59,19 @@ export function OrderTracker({ token, initial }: { token: string; initial: Publi
           <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
           {s.businessName}
         </span>
-        <h1 className="mt-4 text-xs font-bold uppercase tracking-widest text-muted">Your Pickup Ticket</h1>
+        <h1 className="mt-4 text-xs font-bold uppercase tracking-widest text-muted">
+          {s.fulfillment === "delivery"
+            ? "Your Delivery Order"
+            : s.fulfillment === "dine_in"
+              ? "Your Dine-In Order"
+              : "Your Pickup Ticket"}
+        </h1>
         <p className="mt-1 font-display text-7xl font-extrabold tracking-tight text-brand-950 sm:text-8xl">{s.orderNumber}</p>
-        <p className="mt-2 text-xs text-muted">Keep this screen open to track your meal in real-time</p>
+        <p className="mt-2 text-xs text-muted">
+          {s.fulfillment === "delivery"
+            ? "Keep this screen open to track your delivery in real-time"
+            : "Keep this screen open to track your meal in real-time"}
+        </p>
       </div>
 
       {s.status === "cancelled" ? (
@@ -127,7 +137,13 @@ export function OrderTracker({ token, initial }: { token: string; initial: Publi
                           : step.label}
                     </p>
                     {current && (
-                      <p className="text-xs text-accent-600 font-medium">Currently in progress…</p>
+                      <p className="text-xs text-accent-600 font-medium">
+                        {s.status === "ready"
+                          ? s.fulfillment === "delivery"
+                            ? "Packed & ready for delivery!"
+                            : "Ready at counter for pickup!"
+                          : "Currently in progress…"}
+                      </p>
                     )}
                   </div>
                 </li>

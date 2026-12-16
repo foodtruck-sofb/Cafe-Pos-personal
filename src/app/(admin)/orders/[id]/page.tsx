@@ -37,7 +37,11 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
         crumbs={[{ label: "Orders", href: "/orders" }, { label: o.orderNumber }]}
         title={
           <span className="flex flex-wrap items-center gap-2">
-            Order {o.orderNumber} <OrderStatusBadge status={o.status} /> <PaymentStatusBadge status={o.paymentStatus} /> {o.isDemo ? <DemoBadge /> : null}
+            Order {o.orderNumber} <OrderStatusBadge status={o.status} /> <PaymentStatusBadge status={o.paymentStatus} />{" "}
+            <Badge tone={o.fulfillment === "delivery" ? "amber" : "green"}>
+              {o.fulfillment === "delivery" ? "Home Delivery" : o.fulfillment === "dine_in" ? "Dine-In" : "Pickup"}
+            </Badge>{" "}
+            {o.isDemo ? <DemoBadge /> : null}
           </span>
         }
         description={`${displayChannel} · placed ${f.dateTime(o.placedAt)}${d.createdByName ? ` by ${d.createdByName}` : ""}`}
