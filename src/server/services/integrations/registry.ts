@@ -2,6 +2,7 @@ import type { Db } from "../../db/create";
 import type { PublicationStatus } from "../../db/schema";
 import { swiggyAdapter, zomatoAdapter } from "./marketplace";
 import { razorpayAdapter } from "./razorpay";
+import { youpiAdapter } from "./youpi";
 import { directUpiAdapter } from "./direct-upi";
 import { googleSheetsAdapter } from "./google-sheets";
 
@@ -35,6 +36,7 @@ const ADAPTERS: Record<string, ProviderAdapter> = {
   swiggy: swiggyAdapter,
   zomato: zomatoAdapter,
   razorpay: razorpayAdapter,
+  youpi: youpiAdapter,
   direct_upi: directUpiAdapter,
   google_sheets: googleSheetsAdapter,
 };

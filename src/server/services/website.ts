@@ -14,8 +14,9 @@ import { cached, invalidateCachePrefix } from "../cache";
 import { mergeWebsiteConfig, resolveDeliveryArea, WebsiteConfigSchema, type WebsiteConfig } from "@/lib/website-config";
 import { getChannelByCode, getSettings } from "./business";
 import { loadChannelMenu } from "./menu";
-import { getDirectUpiConfig, getRazorpayConfig } from "./integrations/service";
+import { getDirectUpiConfig, getRazorpayConfig, getYoupiConfig } from "./integrations/service";
 import { razorpayCreateOrder, verifyCheckoutSignature } from "./integrations/razorpay";
+import { youpiCreatePaymentSession, youpiFetchPaymentStatus } from "./integrations/youpi";
 import { refreshPaymentStatus } from "./payments";
 import { transitionOrder } from "./orders/lifecycle";
 import { evaluateCoupon } from "./promotions";
@@ -285,10 +286,11 @@ async function loadPublicWebsiteBundleUncached(db: Db) {
     qrChannel = fallback ?? null;
   }
 
-  const [menu, directUpi, razorpayCfg, activeLocations, upcomingEvents, activeCoupons, plans, recentFeedback] = await Promise.all([
+  const [menu, directUpi, razorpayCfg, youpiCfg, activeLocations, upcomingEvents, activeCoupons, plans, recentFeedback] = await Promise.all([
     qrChannel ? loadChannelMenu(db, businessId, qrChannel.id, { includeUnavailable: true }) : Promise.resolve(null),
     getDirectUpiConfig(db, businessId),
     getRazorpayConfig(db, businessId),
+    getYoupiConfig(db, businessId),
     db.select().from(s.locations).where(and(eq(s.locations.businessId, businessId), eq(s.locations.isActive, true))).orderBy(asc(s.locations.name)),
     db
       .select({
@@ -376,6 +378,7 @@ async function loadPublicWebsiteBundleUncached(db: Db) {
     menu: filteredMenu,
     directUpi: config.checkout.allowDirectUpi ? directUpi : null,
     razorpayEnabled: config.checkout.allowRazorpay && Boolean(razorpayCfg),
+    youpiEnabled: config.checkout.allowYoupi && Boolean(youpiCfg),
     locations: activeLocations,
     events: upcomingEvents,
     coupons: activeCoupons,
@@ -836,6 +839,117 @@ export async function createWebsiteRazorpayPaymentOrder(
     customerName: order.customerName ?? "Guest",
     customerPhone: order.customerPhone ?? "",
   };
+}
+
+export async function createWebsiteYoupiPaymentSession(
+  db: Db,
+  businessId: string,
+  publicToken: string,
+) {
+  const creds = await getYoupiConfig(db, businessId);
+  if (!creds) throw invalid("YouPI-PG verified UPI checkout is not configured.");
+  const [order] = await db
+    .select()
+    .from(s.orders)
+    .where(and(eq(s.orders.businessId, businessId), eq(s.orders.publicToken, publicToken)))
+    .limit(1);
+  if (!order) throw notFound("Order");
+  const duePaise = order.totalPaise - order.paidPaise;
+  if (duePaise <= 0) throw invalid("This order is already paid.");
+
+  const settings = await getSettings(db, businessId);
+  const session = await youpiCreatePaymentSession(creds, {
+    orderId: order.id,
+    orderNumber: order.orderNumber,
+    publicToken,
+    amountPaise: duePaise,
+    currency: settings.currency,
+    customerName: order.customerName,
+    idempotencyKey: `youpi-session:${order.id}:${duePaise}`,
+  });
+
+  await db
+    .insert(s.payments)
+    .values({
+      businessId,
+      orderId: order.id,
+      method: "upi",
+      provider: "youpi",
+      providerPaymentId: session.paymentId,
+      amountPaise: duePaise,
+      currency: settings.currency,
+      status: "pending",
+      verification: "provider_api",
+      idempotencyKey: `youpi-session:${session.paymentId}`,
+    })
+    .onConflictDoNothing();
+
+  return {
+    paymentId: session.paymentId,
+    checkoutUrl: session.checkoutUrl,
+    upiUri: session.upiUri,
+    qrDataUrl: session.qrDataUrl,
+    amountPaise: duePaise,
+    currency: settings.currency,
+    orderNumber: order.orderNumber,
+  };
+}
+
+export async function checkWebsiteYoupiPaymentStatus(
+  db: Db,
+  businessId: string,
+  publicToken: string,
+) {
+  const creds = await getYoupiConfig(db, businessId);
+  if (!creds) throw invalid("YouPI-PG is not configured.");
+  const [order] = await db
+    .select()
+    .from(s.orders)
+    .where(and(eq(s.orders.businessId, businessId), eq(s.orders.publicToken, publicToken)))
+    .limit(1);
+  if (!order) throw notFound("Order");
+  if (order.paidPaise >= order.totalPaise && order.totalPaise > 0) {
+    return { paid: true, status: order.status };
+  }
+
+  const [pending] = await db
+    .select()
+    .from(s.payments)
+    .where(and(eq(s.payments.orderId, order.id), eq(s.payments.provider, "youpi"), eq(s.payments.status, "pending")))
+    .limit(1);
+  if (!pending?.providerPaymentId) {
+    return { paid: false, status: order.status };
+  }
+
+  const remote = await youpiFetchPaymentStatus(creds, pending.providerPaymentId);
+  const verifiedPaid =
+    ["OBSERVED_SUCCESS", "RECONCILED", "SUCCESS", "PAID", "COMPLETED"].includes(remote.status) &&
+    remote.method !== "COD" &&
+    remote.method !== "CASH" &&
+    (remote.amountPaise === undefined || remote.amountPaise === pending.amountPaise);
+
+  if (!verifiedPaid) {
+    return { paid: false, status: order.status, remoteStatus: remote.status };
+  }
+
+  return db.transaction(async (tx) => {
+    await tx
+      .update(s.payments)
+      .set({
+        status: "succeeded",
+        reference: remote.utr || pending.providerPaymentId,
+        verification: "provider_api",
+        succeededAt: new Date(),
+      })
+      .where(eq(s.payments.id, pending.id));
+    const st = await refreshPaymentStatus(tx, order.id);
+    if (order.status === "pending_payment" && st.status === "paid") {
+      await transitionOrder(tx, { kind: "provider", businessId, provider: "youpi" }, order.id, "confirmed", {
+        reason: remote.utr ? `Verified UPI payment via YouPI-PG (UTR ${remote.utr})` : "Verified UPI payment via YouPI-PG API",
+      });
+    }
+    return { paid: st.status === "paid", status: "confirmed" };
+  });
 }
 
 export async function verifyWebsiteRazorpayPayment(

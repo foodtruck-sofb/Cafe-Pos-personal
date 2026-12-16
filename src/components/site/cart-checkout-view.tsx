@@ -26,7 +26,9 @@ import { buildUpiUri } from "@/lib/upi";
 import { formatMoney } from "@/lib/money";
 import { resolveCartDrawerTheme, resolveDeliveryArea, type WebsiteConfig } from "@/lib/website-config";
 import {
+  checkYoupiPaymentStatusAction,
   createRazorpayCheckoutAction,
+  createYoupiCheckoutAction,
   placeWebsiteOrderAction,
   previewCouponAction,
   requestPincodeAction,
@@ -43,7 +45,7 @@ type FreeGiftPreview = {
   imageUrl?: string | null;
 };
 
-type PaymentOption = "cod" | "direct_upi" | "razorpay";
+type PaymentOption = "cod" | "direct_upi" | "razorpay" | "youpi";
 
 function buildTimeSlots(): { value: string; label: string }[] {
   const slots: { value: string; label: string }[] = [{ value: "express", label: "Express (30–45 mins)" }];
@@ -97,6 +99,7 @@ export function CartCheckoutView({
   businessName,
   directUpi,
   razorpayEnabled,
+  youpiEnabled = false,
   msEval,
   freeGiftItems,
   freeGiftSavingsPaise,
@@ -112,6 +115,7 @@ export function CartCheckoutView({
   businessName: string;
   directUpi: { upiId: string; payeeName: string; merchantCode?: string } | null;
   razorpayEnabled: boolean;
+  youpiEnabled?: boolean;
   msEval: { freeDelivery: boolean; discountPaise: number };
   freeGiftItems: FreeGiftPreview[];
   freeGiftSavingsPaise: number;
@@ -142,9 +146,11 @@ export function CartCheckoutView({
     (cart.fulfillment !== "delivery" && ck.allowPayAtCounter);
   const canDirectUpi = ck.allowDirectUpi && Boolean(directUpi);
   const canRazorpay = ck.allowRazorpay && razorpayEnabled;
+  const canYoupi = ck.allowYoupi && youpiEnabled;
 
   const pickDefaultPayment = (): PaymentOption => {
     if (ck.defaultPaymentMethod === "counter" && canCod) return "cod";
+    if (canYoupi) return "youpi";
     if (canDirectUpi) return "direct_upi";
     if (canRazorpay) return "razorpay";
     if (canCod) return "cod";
@@ -152,6 +158,14 @@ export function CartCheckoutView({
   };
 
   const [paymentOption, setPaymentOption] = useState<PaymentOption>(pickDefaultPayment);
+  const [youpiSession, setYoupiSession] = useState<{
+    order: { orderNumber: string; publicToken: string; totalPaise: number; status: string };
+    paymentId: string;
+    checkoutUrl: string;
+    upiUri?: string;
+    qrDataUrl?: string;
+  } | null>(null);
+  const [checkingYoupi, setCheckingYoupi] = useState(false);
   const [upiQrDataUrl, setUpiQrDataUrl] = useState<string>("");
   const [copiedUpi, setCopiedUpi] = useState(false);
   const [proofUrl, setProofUrl] = useState("");
@@ -207,15 +221,17 @@ export function CartCheckoutView({
     const valid =
       (paymentOption === "cod" && canCod) ||
       (paymentOption === "direct_upi" && canDirectUpi) ||
-      (paymentOption === "razorpay" && canRazorpay);
+      (paymentOption === "razorpay" && canRazorpay) ||
+      (paymentOption === "youpi" && canYoupi);
     if (!valid) {
       Promise.resolve().then(() => {
-        if (canDirectUpi) setPaymentOption("direct_upi");
+        if (canYoupi) setPaymentOption("youpi");
+        else if (canDirectUpi) setPaymentOption("direct_upi");
         else if (canRazorpay) setPaymentOption("razorpay");
         else if (canCod) setPaymentOption("cod");
       });
     }
-  }, [paymentOption, canCod, canDirectUpi, canRazorpay]);
+  }, [paymentOption, canCod, canDirectUpi, canRazorpay, canYoupi]);
 
   const areaResolved = resolveDeliveryArea(ck, {
     areaId: cart.deliveryAreaId,
@@ -422,6 +438,22 @@ export function CartCheckoutView({
         return;
       }
 
+      if (paymentOption === "youpi" && youpiEnabled) {
+        const yp = await createYoupiCheckoutAction(res.data.publicToken);
+        if (!yp.ok) {
+          raiseError(yp.error);
+          return;
+        }
+        setYoupiSession({
+          order: res.data,
+          paymentId: yp.data.paymentId,
+          checkoutUrl: yp.data.checkoutUrl,
+          upiUri: yp.data.upiUri,
+          qrDataUrl: yp.data.qrDataUrl,
+        });
+        return;
+      }
+
       if (paymentOption === "razorpay" && razorpayEnabled) {
         const sdkLoaded = await loadRazorpaySdk();
         const rz = await createRazorpayCheckoutAction(res.data.publicToken);
@@ -473,6 +505,100 @@ export function CartCheckoutView({
   const pillActive = isLight
     ? "border-orange-500 bg-orange-50 text-orange-700"
     : "border-[#F36A18] bg-[#F36A18]/20 text-[#FF8A24]";
+
+  if (youpiSession) {
+    return (
+      <div className="flex flex-1 flex-col justify-between px-5 py-6">
+        <div className="space-y-4">
+          {error ? (
+            <div
+              role="alert"
+              className={`flex items-start justify-between gap-2.5 rounded-xl border px-3.5 py-2.5 text-xs font-semibold ${
+                isLight ? "border-red-300 bg-red-50 text-red-800" : "border-red-500/50 bg-red-950 text-red-200"
+              }`}
+            >
+              <div className="flex items-start gap-2">
+                <AlertCircle className="mt-0.5 size-4 shrink-0 text-red-500" />
+                <span>{error}</span>
+              </div>
+            </div>
+          ) : null}
+
+          <div className={`${cardCls} space-y-3 text-center`}>
+            <div className="mx-auto grid size-12 place-items-center rounded-full bg-emerald-500/15 text-emerald-500">
+              <ShieldCheck className="size-6" />
+            </div>
+            <div>
+              <p className="text-sm font-extrabold">Complete YouPI-PG Verified Payment</p>
+              <p className={`mt-1 text-xs ${labelText}`}>
+                Order #{youpiSession.order.orderNumber} · {fmt(youpiSession.order.totalPaise)}
+              </p>
+            </div>
+
+            {youpiSession.qrDataUrl ? (
+              <div className="mx-auto w-fit rounded-xl bg-white p-2.5">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={youpiSession.qrDataUrl} alt="YouPI-PG QR" className="size-40" />
+              </div>
+            ) : null}
+
+            <div className="flex flex-col gap-2 pt-1">
+              {youpiSession.upiUri ? (
+                <a
+                  href={youpiSession.upiUri}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-extrabold shadow-sm"
+                  style={{ backgroundColor: theme.primary, color: theme.primaryText }}
+                >
+                  <Smartphone className="size-4" /> Pay in UPI App ({fmt(youpiSession.order.totalPaise)})
+                </a>
+              ) : null}
+              <a
+                href={youpiSession.checkoutUrl}
+                target="_blank"
+                rel="noreferrer"
+                className={`inline-flex w-full items-center justify-center gap-2 rounded-xl border py-2.5 text-xs font-bold ${pillIdle}`}
+              >
+                <ExternalLink className="size-3.5" /> Open YouPI-PG Checkout
+              </a>
+            </div>
+            <p className={`text-[11px] ${labelText}`}>
+              Your order confirms automatically once YouPI-PG verifies the bank credit alert.
+            </p>
+          </div>
+        </div>
+
+        <div className="space-y-2 pt-4">
+          <button
+            type="button"
+            disabled={checkingYoupi}
+            onClick={async () => {
+              setCheckingYoupi(true);
+              setError(null);
+              try {
+                const st = await checkYoupiPaymentStatusAction(youpiSession.order.publicToken);
+                if (!st.ok) {
+                  setError(st.error);
+                  return;
+                }
+                if (st.data.paid) {
+                  onOrderSuccess({ ...youpiSession.order, status: st.data.status });
+                } else {
+                  setError("Payment not confirmed by YouPI-PG yet. Complete UPI payment and tap Verify again.");
+                }
+              } finally {
+                setCheckingYoupi(false);
+              }
+            }}
+            className="flex w-full items-center justify-center gap-2 rounded-xl py-3 text-sm font-extrabold shadow-md disabled:opacity-50"
+            style={{ backgroundColor: theme.primary, color: theme.primaryText }}
+          >
+            {checkingYoupi ? <Loader2 className="size-4 animate-spin" /> : <CheckCircle2 className="size-4" />}
+            {checkingYoupi ? "Checking Verification…" : "I've Paid — Verify Payment"}
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <>
@@ -831,6 +957,18 @@ export function CartCheckoutView({
                   }`}
                 >
                   UPI now (QR / App)
+                </button>
+              ) : null}
+
+              {canYoupi ? (
+                <button
+                  type="button"
+                  onClick={() => setPaymentOption("youpi")}
+                  className={`col-span-2 rounded-xl border px-2.5 py-2.5 text-[11px] font-bold transition ${
+                    paymentOption === "youpi" ? pillActive : pillIdle
+                  }`}
+                >
+                  <ShieldCheck className="mr-1 inline size-3.5 text-emerald-500" /> YouPI-PG (Auto-Verified UPI)
                 </button>
               ) : null}
 

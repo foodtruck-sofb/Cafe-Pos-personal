@@ -42,6 +42,7 @@ export function CartDrawer({
   businessName = "ASH & FLAMES",
   directUpi = null,
   razorpayEnabled = false,
+  youpiEnabled = false,
 }: {
   config: WebsiteConfig;
   searchCatalog?: SiteSearchCatalog;
@@ -49,6 +50,7 @@ export function CartDrawer({
   businessName?: string;
   directUpi?: { upiId: string; payeeName: string; merchantCode?: string } | null;
   razorpayEnabled?: boolean;
+  youpiEnabled?: boolean;
 }) {
   const cart = useWebCart();
   if (!cart || !cart.isOpen) return null;
@@ -61,6 +63,7 @@ export function CartDrawer({
       businessName={businessName}
       directUpi={directUpi}
       razorpayEnabled={razorpayEnabled}
+      youpiEnabled={youpiEnabled}
     />
   );
 }
@@ -72,6 +75,7 @@ function CartDrawerInner({
   businessName,
   directUpi,
   razorpayEnabled,
+  youpiEnabled,
 }: {
   config: WebsiteConfig;
   searchCatalog?: SiteSearchCatalog;
@@ -79,6 +83,7 @@ function CartDrawerInner({
   businessName: string;
   directUpi: { upiId: string; payeeName: string; merchantCode?: string } | null;
   razorpayEnabled: boolean;
+  youpiEnabled: boolean;
 }) {
   const cart = useWebCart()!;
   const router = useRouter();
@@ -291,6 +296,7 @@ function CartDrawerInner({
             businessName={businessName}
             directUpi={directUpi}
             razorpayEnabled={razorpayEnabled}
+            youpiEnabled={youpiEnabled}
             msEval={{ freeDelivery: msEval.freeDelivery, discountPaise: msEval.discountPaise }}
             freeGiftItems={freeGiftItems.map((g) => ({
               id: g.id,

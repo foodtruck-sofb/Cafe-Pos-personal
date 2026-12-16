@@ -20,7 +20,7 @@ import { syncAshAndFlamesCatalog } from "@/server/services/ash-flames-sync";
 export const saveWebsiteGatewayAction = action(
   {
     schema: z.object({
-      provider: z.enum(["direct_upi", "razorpay"]),
+      provider: z.enum(["direct_upi", "razorpay", "youpi"]),
       credentials: z.record(z.string(), z.string()),
     }),
     permission: "integrations.manage",

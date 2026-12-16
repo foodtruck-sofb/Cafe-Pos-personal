@@ -3,7 +3,7 @@ import { db } from "@/server/db/client";
 import * as s from "@/server/db/schema";
 import { requirePermission } from "@/server/auth/context";
 import { getChannelByCode, getSettings } from "@/server/services/business";
-import { getDirectUpiConfig, getRazorpayConfig } from "@/server/services/integrations/service";
+import { getDirectUpiConfig, getRazorpayConfig, getYoupiConfig } from "@/server/services/integrations/service";
 import { loadChannelMenu } from "@/server/services/menu";
 import { getWebsiteConfig, listCustomerMealPasses, listMealPassPlans } from "@/server/services/website";
 import { WebsiteStudioClient } from "./website-studio-client";
@@ -12,13 +12,14 @@ export const dynamic = "force-dynamic";
 
 export default async function WebsiteStudioPage() {
   const actor = await requirePermission("website.manage");
-  const [settings, config, plans, customerPasses, directUpi, razorpay] = await Promise.all([
+  const [settings, config, plans, customerPasses, directUpi, razorpay, youpi] = await Promise.all([
     getSettings(db, actor.businessId),
     getWebsiteConfig(db, actor.businessId),
     listMealPassPlans(db, actor.businessId),
     listCustomerMealPasses(db, actor.businessId),
     getDirectUpiConfig(db, actor.businessId),
     getRazorpayConfig(db, actor.businessId),
+    getYoupiConfig(db, actor.businessId),
   ]);
 
   let menuCategories: {
@@ -78,6 +79,9 @@ export default async function WebsiteStudioPage() {
         upiConnected: Boolean(directUpi),
         razorpayKeyId: razorpay?.keyId ?? "",
         razorpayConnected: Boolean(razorpay),
+        youpiBaseUrl: youpi?.baseUrl ?? "",
+        youpiMerchantId: youpi?.merchantId ?? "",
+        youpiConnected: Boolean(youpi),
       }}
     />
   );

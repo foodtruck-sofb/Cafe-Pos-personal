@@ -4,6 +4,7 @@ import * as s from "../../db/schema";
 import { decryptSecret, sha256 } from "../../crypto";
 import { logError } from "../../errors";
 import { razorpayAdapter } from "./razorpay";
+import { youpiAdapter } from "./youpi";
 import { refreshPaymentStatus } from "../payments";
 import { transitionOrder } from "../orders/lifecycle";
 import { raiseNotification } from "../notifications";
@@ -195,5 +196,201 @@ async function applyCapture(tx: Tx, businessId: string, orderId: string, payment
     });
   } else if (order.status === "pending_payment" && st.status === "paid") {
     await transitionOrder(tx, { kind: "provider", businessId, provider: "razorpay" }, order.id, "confirmed", { reason: "Online payment confirmed by Razorpay webhook" });
+  }
+}
+
+const YOUPI_SUCCESS_EVENTS = new Set([
+  "OBSERVED_SUCCESS",
+  "PAYMENT_OBSERVED_SUCCESS",
+  "RECONCILED",
+  "PAYMENT_RECONCILED",
+  "SUCCESS",
+]);
+
+/**
+ * Processes a YouPI-PG webhook: verifies HMAC-SHA256 signature over raw bytes + timestamp freshness,
+ * deduplicates by X-Gateway-Delivery-Id, verifies amount/currency/method, and confirms the order.
+ */
+export async function handleYoupiWebhook(db: Db, rawBody: string, headers: Headers): Promise<RazorpayResult> {
+  const connections = await db.select().from(s.providerConnections).where(eq(s.providerConnections.provider, "youpi"));
+  let businessId: string | null = null;
+  for (const conn of connections) {
+    if (!conn.encryptedCredentials || conn.status === "disconnected") continue;
+    try {
+      const creds = JSON.parse(decryptSecret(conn.encryptedCredentials)) as Record<string, string>;
+      if (youpiAdapter.verifyWebhook?.(rawBody, headers, creds)) {
+        businessId = conn.businessId;
+        break;
+      }
+    } catch {
+      // Ignore unreadable credentials for unrelated connections
+    }
+  }
+  if (!businessId) {
+    if (connections.length) {
+      await db.insert(s.integrationLogs).values({
+        businessId: connections[0].businessId,
+        provider: "youpi",
+        operation: "webhook",
+        outcome: "failure",
+        detail: "Rejected: YouPI-PG signature or timestamp did not verify",
+      });
+    }
+    return { status: 401, body: { error: "Invalid YouPI-PG signature" } };
+  }
+  const bizId = businessId;
+
+  let payload: Record<string, unknown>;
+  try {
+    payload = JSON.parse(rawBody) as Record<string, unknown>;
+  } catch {
+    return { status: 400, body: { error: "Malformed JSON" } };
+  }
+
+  const eventType = String(headers.get("x-gateway-event") ?? payload.event ?? "unknown").toUpperCase();
+  const eventId = webhookEventId(
+    "youpi",
+    headers.get("x-gateway-delivery-id") ?? payload.delivery_id ?? payload.event_id,
+    rawBody,
+  );
+  await recordWebhookEvent(db, { provider: "youpi", eventId, eventType, businessId: bizId, signatureValid: true, payload });
+  await db
+    .update(s.providerConnections)
+    .set({ lastWebhookAt: new Date() })
+    .where(and(eq(s.providerConnections.provider, "youpi"), eq(s.providerConnections.businessId, bizId)));
+
+  let recordId: string | null = null;
+  try {
+    return await db.transaction(async (tx): Promise<RazorpayResult> => {
+      const [evt] = await tx
+        .select({ id: s.webhookEvents.id, status: s.webhookEvents.status })
+        .from(s.webhookEvents)
+        .where(and(eq(s.webhookEvents.provider, "youpi"), eq(s.webhookEvents.eventId, eventId)))
+        .for("update");
+      if (!evt) throw new Error("Webhook event row missing");
+      if (evt.status !== "received" && evt.status !== "failed") return { status: 200, body: { received: true, duplicate: true } };
+      recordId = evt.id;
+
+      const method = String(payload.method ?? payload.payment_method ?? "").toUpperCase();
+      if (!YOUPI_SUCCESS_EVENTS.has(eventType) || method === "COD" || method === "CASH") {
+        await markEvent(tx, evt.id, "ignored", method === "COD" ? "COD event ignored for digital settlement" : undefined);
+        return { status: 200, body: { received: true, ignored: eventType } };
+      }
+
+      const dataObj = (payload.data && typeof payload.data === "object" ? payload.data : payload) as Record<string, unknown>;
+      const metadata = (dataObj.metadata && typeof dataObj.metadata === "object" ? dataObj.metadata : {}) as Record<string, unknown>;
+      const orderId = typeof metadata.orderId === "string" ? metadata.orderId : null;
+      const providerPaymentId = String(dataObj.payment_id ?? dataObj.session_id ?? dataObj.id ?? "");
+      const amountPaise = typeof dataObj.amount === "number" ? dataObj.amount : null;
+      const currency = typeof dataObj.currency === "string" ? dataObj.currency.toUpperCase() : "INR";
+      const utr = typeof dataObj.utr === "string" ? dataObj.utr : null;
+
+      if (!orderId || !providerPaymentId || amountPaise === null) {
+        await markEvent(tx, evt.id, "ignored", "Missing orderId, payment_id, or amount");
+        return { status: 200, body: { received: true, ignored: "unlinked payment" } };
+      }
+
+      try {
+        await applyYoupiCapture(tx, bizId, orderId, providerPaymentId, amountPaise, currency, utr);
+      } catch (err) {
+        if (!(err instanceof PaymentMismatch)) throw err;
+        await markEvent(tx, evt.id, "rejected", err.message);
+        await raiseNotification(tx, bizId, {
+          type: "payment_failed",
+          severity: "critical",
+          title: "A YouPI-PG payment did not match its order",
+          body: `${err.message}. Not applied — Event ${eventId}.`,
+          link: `/orders/${orderId}`,
+          dedupeKey: `webhook_rejected:${eventId}`,
+        });
+        return { status: 200, body: { received: true, rejected: err.message } };
+      }
+
+      await markEvent(tx, evt.id, "processed");
+      return { status: 200, body: { received: true } };
+    });
+  } catch (err) {
+    logError("webhook.youpi", err, { eventId });
+    if (recordId) await markEvent(db, recordId, "failed", err instanceof Error ? err.message : "Processing failed");
+    await raiseNotification(db, bizId, {
+      type: "payment_failed",
+      severity: "critical",
+      title: "A YouPI-PG payment could not be applied",
+      body: `Event ${eventId}. Check System Health → webhooks.`,
+      link: "/system",
+      dedupeKey: `webhook_failed:${eventId}`,
+    });
+    return { status: 500, body: { error: "Processing failed; will be retried by YouPI-PG" } };
+  }
+}
+
+async function applyYoupiCapture(
+  tx: Tx,
+  businessId: string,
+  orderId: string,
+  providerPaymentId: string,
+  amountPaise: number,
+  currency: string,
+  utr: string | null,
+) {
+  const [order] = await tx
+    .select()
+    .from(s.orders)
+    .where(and(eq(s.orders.id, orderId), eq(s.orders.businessId, businessId)))
+    .for("update");
+  if (!order) throw new Error("Order not found for YouPI-PG payment");
+
+  const [already] = await tx
+    .select({ id: s.payments.id })
+    .from(s.payments)
+    .where(and(eq(s.payments.provider, "youpi"), eq(s.payments.providerPaymentId, providerPaymentId), eq(s.payments.status, "succeeded")));
+  if (already) return;
+
+  const [settings] = await tx.select({ currency: s.businessSettings.currency }).from(s.businessSettings).where(eq(s.businessSettings.businessId, businessId));
+  const bizCurrency = (settings?.currency ?? "INR").toUpperCase();
+  if (currency !== bizCurrency) throw new PaymentMismatch(`Currency ${currency} does not match ${bizCurrency}`);
+
+  const pending = await tx
+    .select()
+    .from(s.payments)
+    .where(and(eq(s.payments.orderId, order.id), eq(s.payments.provider, "youpi"), eq(s.payments.status, "pending")));
+  const local = pending.find((p) => p.providerPaymentId === providerPaymentId) ?? pending[0];
+  const due = local ? local.amountPaise : order.totalPaise - order.paidPaise;
+  if (amountPaise !== due) throw new PaymentMismatch(`YouPI-PG amount ${amountPaise} paise does not match ${due} paise due`);
+
+  const captured = {
+    status: "succeeded" as const,
+    amountPaise,
+    currency: bizCurrency,
+    reference: utr || providerPaymentId,
+    providerPaymentId,
+    feePaise: 0,
+    verification: "provider_webhook" as const,
+    succeededAt: new Date(),
+  };
+
+  if (local) {
+    await tx.update(s.payments).set(captured).where(eq(s.payments.id, local.id));
+  } else {
+    await tx
+      .insert(s.payments)
+      .values({ ...captured, businessId, orderId: order.id, method: "upi", provider: "youpi", idempotencyKey: `youpi:${providerPaymentId}` })
+      .onConflictDoNothing();
+  }
+
+  const st = await refreshPaymentStatus(tx, order.id);
+  if (order.status === "cancelled") {
+    await raiseNotification(tx, businessId, {
+      type: "payment_failed",
+      severity: "warning",
+      title: `YouPI-PG payment received for cancelled order ${order.orderNumber}`,
+      body: "Refund the customer from the order page.",
+      link: `/orders/${order.id}`,
+      dedupeKey: `paid_cancelled:${order.id}`,
+    });
+  } else if (order.status === "pending_payment" && st.status === "paid") {
+    await transitionOrder(tx, { kind: "provider", businessId, provider: "youpi" }, order.id, "confirmed", {
+      reason: utr ? `Verified UPI payment via YouPI-PG (UTR ${utr})` : "Verified UPI payment via YouPI-PG webhook",
+    });
   }
 }

@@ -11,7 +11,7 @@ export const WEBHOOK_RATE_WINDOW_SECONDS = 60;
  */
 export async function enforceWebhookRateLimit(
   db: DbOrTx,
-  provider: "razorpay" | "swiggy" | "zomato",
+  provider: "razorpay" | "swiggy" | "zomato" | "youpi",
   headers: Headers,
   limit = WEBHOOK_RATE_LIMIT,
   windowSeconds = WEBHOOK_RATE_WINDOW_SECONDS,

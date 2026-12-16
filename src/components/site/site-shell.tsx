@@ -60,6 +60,7 @@ export function SiteShell({
   businessName,
   directUpi,
   razorpayEnabled,
+  youpiEnabled,
   children,
 }: {
   config: WebsiteConfig;
@@ -68,6 +69,7 @@ export function SiteShell({
   businessName?: string;
   directUpi?: { upiId: string; payeeName: string; merchantCode?: string } | null;
   razorpayEnabled?: boolean;
+  youpiEnabled?: boolean;
   children: React.ReactNode;
 }) {
   return (
@@ -82,6 +84,7 @@ export function SiteShell({
         businessName={businessName}
         directUpi={directUpi ?? null}
         razorpayEnabled={Boolean(razorpayEnabled)}
+        youpiEnabled={Boolean(youpiEnabled)}
       />
     </CartProvider>
   );

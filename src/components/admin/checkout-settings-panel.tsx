@@ -50,8 +50,17 @@ export function CheckoutSettingsPanel({
     rzWebhookSecret: string;
     setRzWebhookSecret: (v: string) => void;
     razorpayConnected: boolean;
+    youpiBaseUrl: string;
+    setYoupiBaseUrl: (v: string) => void;
+    youpiApiKey: string;
+    setYoupiApiKey: (v: string) => void;
+    youpiWebhookSecret: string;
+    setYoupiWebhookSecret: (v: string) => void;
+    youpiMerchantId: string;
+    setYoupiMerchantId: (v: string) => void;
+    youpiConnected: boolean;
     savingGateway: boolean;
-    onSaveGateway: (provider: "direct_upi" | "razorpay") => void;
+    onSaveGateway: (provider: "direct_upi" | "razorpay" | "youpi") => void;
   };
 }) {
   const [pincodeModalOpen, setPincodeModalOpen] = useState(false);
@@ -226,6 +235,7 @@ export function CheckoutSettingsPanel({
                 { key: "allowCashOnDelivery", label: "Cash on Delivery (COD)" },
                 { key: "allowDirectUpi", label: "Direct UPI QR / App" },
                 { key: "allowRazorpay", label: "Razorpay Gateway" },
+                { key: "allowYoupi", label: "YouPI-PG (Verified UPI)" },
                 { key: "requireUpiScreenshot", label: "Require UPI Screenshot" },
               ].map((p) => (
                 <label key={p.key} className="flex items-center justify-between gap-2 rounded-xl border border-line bg-canvas/50 px-3 py-2 text-xs font-bold">
@@ -323,15 +333,18 @@ export function CheckoutSettingsPanel({
         {/* Card 3: Payment Gateways */}
         <Card>
           <CardHeader
-            title="3. Direct UPI &amp; Razorpay Gateways"
-            description="Connect your live UPI VPA and Razorpay keys"
+            title="3. Direct UPI, Razorpay &amp; YouPI-PG Gateways"
+            description="Connect your live UPI VPA, Razorpay keys, or self-hosted YouPI-PG verified UPI server"
             actions={
-              <div className="flex gap-1.5">
+              <div className="flex flex-wrap gap-1.5">
                 <Badge tone={gatewayProps.upiConnected ? "green" : "neutral"}>
                   UPI: {gatewayProps.upiConnected ? "On" : "Off"}
                 </Badge>
                 <Badge tone={gatewayProps.razorpayConnected ? "green" : "neutral"}>
                   Razorpay: {gatewayProps.razorpayConnected ? "On" : "Off"}
+                </Badge>
+                <Badge tone={gatewayProps.youpiConnected ? "green" : "neutral"}>
+                  YouPI-PG: {gatewayProps.youpiConnected ? "On" : "Off"}
                 </Badge>
               </div>
             }
@@ -403,6 +416,61 @@ export function CheckoutSettingsPanel({
                   onClick={() => gatewayProps.onSaveGateway("razorpay")}
                 >
                   Save Razorpay
+                </Button>
+              </div>
+            </div>
+
+            <div className="space-y-3 rounded-xl border border-line bg-canvas/40 p-3.5">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-bold text-ink">YouPI-PG Verified UPI (Zero-Fee Auto-Verify)</p>
+                <span className="font-mono text-[10px] text-muted">Webhook: /api/webhooks/youpi</span>
+              </div>
+              <div className="grid gap-2.5 sm:grid-cols-2">
+                <input
+                  value={gatewayProps.youpiBaseUrl}
+                  onChange={(e) => gatewayProps.setYoupiBaseUrl(e.target.value)}
+                  placeholder="Server URL (e.g. https://pay.yourdomain.com)"
+                  className="h-9 rounded-xl border border-line bg-white px-3 text-xs"
+                />
+                <input
+                  value={gatewayProps.youpiMerchantId}
+                  onChange={(e) => gatewayProps.setYoupiMerchantId(e.target.value)}
+                  placeholder="Merchant ID (optional)"
+                  className="h-9 rounded-xl border border-line bg-white px-3 font-mono text-xs"
+                />
+              </div>
+              <div className="grid gap-2.5 sm:grid-cols-2">
+                <input
+                  type="password"
+                  value={gatewayProps.youpiApiKey}
+                  onChange={(e) => gatewayProps.setYoupiApiKey(e.target.value)}
+                  placeholder="Merchant API Key"
+                  className="h-9 rounded-xl border border-line bg-white px-3 font-mono text-xs"
+                />
+                <input
+                  type="password"
+                  value={gatewayProps.youpiWebhookSecret}
+                  onChange={(e) => gatewayProps.setYoupiWebhookSecret(e.target.value)}
+                  placeholder="Webhook Secret (X-Gateway-Signature)"
+                  className="h-9 rounded-xl border border-line bg-white px-3 font-mono text-xs"
+                />
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[11px] text-muted">
+                  Verifies UPI bank credit alerts via HMAC-SHA256 webhook before confirming orders.
+                </p>
+                <Button
+                  size="sm"
+                  variant="primary"
+                  disabled={
+                    gatewayProps.savingGateway ||
+                    !gatewayProps.youpiBaseUrl.trim() ||
+                    !gatewayProps.youpiApiKey.trim() ||
+                    !gatewayProps.youpiWebhookSecret.trim()
+                  }
+                  onClick={() => gatewayProps.onSaveGateway("youpi")}
+                >
+                  Save YouPI-PG
                 </Button>
               </div>
             </div>

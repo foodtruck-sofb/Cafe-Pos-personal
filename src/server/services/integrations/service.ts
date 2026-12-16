@@ -470,3 +470,37 @@ export async function getRazorpayConfig(db: Db, businessId: string): Promise<Raz
   return null;
 }
 
+export type YoupiStoredConfig = {
+  baseUrl: string;
+  apiKey: string;
+  webhookSecret: string;
+  merchantId?: string;
+};
+
+/** Retrieves configured YouPI-PG server URL & API credentials for verified UPI checkout, or null if not connected. */
+export async function getYoupiConfig(db: Db, businessId: string): Promise<YoupiStoredConfig | null> {
+  const [conn] = await db
+    .select({
+      encryptedCredentials: s.providerConnections.encryptedCredentials,
+      status: s.providerConnections.status,
+    })
+    .from(s.providerConnections)
+    .where(and(eq(s.providerConnections.businessId, businessId), eq(s.providerConnections.provider, "youpi")));
+
+  if (!conn || !conn.encryptedCredentials || conn.status === "disconnected") return null;
+  try {
+    const creds = JSON.parse(decryptSecret(conn.encryptedCredentials));
+    if (creds.baseUrl && creds.apiKey && creds.webhookSecret) {
+      return {
+        baseUrl: String(creds.baseUrl).trim().replace(/\/+$/, ""),
+        apiKey: String(creds.apiKey).trim(),
+        webhookSecret: String(creds.webhookSecret).trim(),
+        merchantId: creds.merchantId ? String(creds.merchantId).trim() : undefined,
+      };
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+

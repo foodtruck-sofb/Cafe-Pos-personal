@@ -67,7 +67,9 @@ export async function lookupCustomerLoyaltyAction(phone: string): Promise<Custom
 }
 
 import {
+  checkWebsiteYoupiPaymentStatus,
   createWebsiteRazorpayPaymentOrder,
+  createWebsiteYoupiPaymentSession,
   verifyWebsiteRazorpayPayment,
 } from "@/server/services/website";
 
@@ -92,6 +94,28 @@ export async function verifyRazorpayCheckoutAction(input: {
     const businessId = await getPrimaryBusinessId(db);
     if (!businessId) return { ok: false as const, error: "Store is not configured." };
     const data = await verifyWebsiteRazorpayPayment(db, businessId, input);
+    return { ok: true as const, data };
+  } catch (err) {
+    return toActionError(err);
+  }
+}
+
+export async function createYoupiCheckoutAction(publicToken: string) {
+  try {
+    const businessId = await getPrimaryBusinessId(db);
+    if (!businessId) return { ok: false as const, error: "Store is not configured." };
+    const data = await createWebsiteYoupiPaymentSession(db, businessId, publicToken);
+    return { ok: true as const, data };
+  } catch (err) {
+    return toActionError(err);
+  }
+}
+
+export async function checkYoupiPaymentStatusAction(publicToken: string) {
+  try {
+    const businessId = await getPrimaryBusinessId(db);
+    if (!businessId) return { ok: false as const, error: "Store is not configured." };
+    const data = await checkWebsiteYoupiPaymentStatus(db, businessId, publicToken);
     return { ok: true as const, data };
   } catch (err) {
     return toActionError(err);

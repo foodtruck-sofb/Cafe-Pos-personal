@@ -42,6 +42,7 @@ export default async function OnlineOrdersLayout({ children }: { children: React
       businessName={bundle.settings.displayName}
       directUpi={bundle.directUpi}
       razorpayEnabled={bundle.razorpayEnabled}
+      youpiEnabled={bundle.youpiEnabled}
     >
       {children}
     </SiteShell>

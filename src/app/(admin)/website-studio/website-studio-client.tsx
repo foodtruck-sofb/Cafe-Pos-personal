@@ -108,6 +108,9 @@ export type GatewayStatus = {
   upiConnected: boolean;
   razorpayKeyId: string;
   razorpayConnected: boolean;
+  youpiBaseUrl?: string;
+  youpiMerchantId?: string;
+  youpiConnected?: boolean;
 };
 
 export function WebsiteStudioClient({
@@ -158,6 +161,10 @@ export function WebsiteStudioClient({
   const [rzKeyId, setRzKeyId] = useState(gatewayStatus.razorpayKeyId);
   const [rzKeySecret, setRzKeySecret] = useState("");
   const [rzWebhookSecret, setRzWebhookSecret] = useState("");
+  const [youpiBaseUrl, setYoupiBaseUrl] = useState(gatewayStatus.youpiBaseUrl ?? "");
+  const [youpiApiKey, setYoupiApiKey] = useState("");
+  const [youpiWebhookSecret, setYoupiWebhookSecret] = useState("");
+  const [youpiMerchantId, setYoupiMerchantId] = useState(gatewayStatus.youpiMerchantId ?? "");
 
   const { run: runSaveConfig, pending: savingConfig } = useAction(saveWebsiteConfigAction, {
     onSuccess: () => toast({ tone: "success", message: "Website changes saved & published live!" }),
@@ -1776,6 +1783,15 @@ export function WebsiteStudioClient({
             rzWebhookSecret,
             setRzWebhookSecret,
             razorpayConnected: gatewayStatus.razorpayConnected,
+            youpiBaseUrl,
+            setYoupiBaseUrl,
+            youpiApiKey,
+            setYoupiApiKey,
+            youpiWebhookSecret,
+            setYoupiWebhookSecret,
+            youpiMerchantId,
+            setYoupiMerchantId,
+            youpiConnected: Boolean(gatewayStatus.youpiConnected),
             savingGateway,
             onSaveGateway: (provider) => {
               if (provider === "direct_upi") {
@@ -1785,6 +1801,16 @@ export function WebsiteStudioClient({
                     upiId: upiId.trim(),
                     payeeName: payeeName.trim(),
                     ...(merchantCode.trim() ? { merchantCode: merchantCode.trim() } : {}),
+                  },
+                });
+              } else if (provider === "youpi") {
+                runSaveGateway({
+                  provider: "youpi",
+                  credentials: {
+                    baseUrl: youpiBaseUrl.trim(),
+                    apiKey: youpiApiKey.trim(),
+                    webhookSecret: youpiWebhookSecret.trim(),
+                    ...(youpiMerchantId.trim() ? { merchantId: youpiMerchantId.trim() } : {}),
                   },
                 });
               } else {
