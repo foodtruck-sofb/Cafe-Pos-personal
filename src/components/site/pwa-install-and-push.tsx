@@ -101,17 +101,43 @@ export function PwaInstallAndPushManager({
       setTimeout(() => setShowInstallBanner(true), 3500);
     }
 
-    // 3. Push Notification capability & delayed opt-in prompt
+    // 3. Push Notification capability, auto-sync if granted, & fast opt-in prompt
     if (canPush) {
       fetch("/api/push/vapid")
         .then((r) => r.json())
         .then(async (data: { configured?: boolean; publicKey?: string | null }) => {
           if (data?.configured && data.publicKey) {
             setVapidPublicKey(data.publicKey);
-            const pushDismissedAt = Number(localStorage.getItem(DISMISS_PUSH_KEY) || 0);
-            const pushDismissed = Date.now() - pushDismissedAt < 5 * 24 * 60 * 60_000;
-            if (Notification.permission === "default" && !pushDismissed) {
-              setTimeout(() => setShowPushPrompt(true), 8000);
+            if (Notification.permission === "granted") {
+              try {
+                const reg = await navigator.serviceWorker.ready;
+                const existing = await reg.pushManager.getSubscription();
+                const sub =
+                  existing ||
+                  (await reg.pushManager.subscribe({
+                    userVisibleOnly: true,
+                    applicationServerKey: urlBase64ToUint8Array(data.publicKey),
+                  }));
+                const json = sub.toJSON();
+                if (json.endpoint && json.keys?.p256dh && json.keys?.auth) {
+                  await fetch("/api/push/subscribe", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                      endpoint: json.endpoint,
+                      keys: { p256dh: json.keys.p256dh, auth: json.keys.auth },
+                    }),
+                  });
+                }
+              } catch {
+                // ignore background sync error
+              }
+            } else if (Notification.permission === "default") {
+              const pushDismissedAt = Number(localStorage.getItem(DISMISS_PUSH_KEY) || 0);
+              const pushDismissed = Date.now() - pushDismissedAt < 3 * 24 * 60 * 60_000;
+              if (!pushDismissed) {
+                setTimeout(() => setShowPushPrompt(true), 2200);
+              }
             }
           }
         })
@@ -220,9 +246,15 @@ export function PwaInstallAndPushManager({
         </div>
       ) : null}
 
-      {/* Smart Delayed Push Notification Opt-In Prompt */}
-      {showPushPrompt && !showInstallBanner && vapidPublicKey ? (
-        <div className="fixed bottom-20 left-3 right-3 z-40 mx-auto max-w-md rounded-2xl border border-stone-200 bg-white p-4 text-stone-900 shadow-2xl sm:bottom-5 sm:left-auto sm:right-5">
+      {/* Push Notification Opt-In Prompt */}
+      {showPushPrompt && vapidPublicKey ? (
+        <div
+          className={`fixed bottom-20 left-3 right-3 z-40 mx-auto max-w-md rounded-2xl border border-stone-200 bg-white p-4 text-stone-900 shadow-2xl sm:bottom-5 ${
+            !isInstalled && showInstallBanner && (deferredPrompt || isIos)
+              ? "hidden sm:block sm:left-5 sm:right-auto"
+              : "sm:left-auto sm:right-5"
+          }`}
+        >
           {pushSuccess ? (
             <div className="flex items-center gap-2.5 text-emerald-700">
               <CheckCircle2 className="size-5 shrink-0" />
