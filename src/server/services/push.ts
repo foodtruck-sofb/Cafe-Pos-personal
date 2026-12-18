@@ -104,10 +104,17 @@ export async function ensurePushTables(db: Db): Promise<void> {
   return p;
 }
 
+function cleanEnvVal(v: string | undefined): string {
+  return (v ?? "").trim().replace(/^["']|["']$/g, "").trim();
+}
+
 export function getVapidConfig() {
-  const publicKey = (process.env.VAPID_PUBLIC_KEY || process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || "").trim();
-  const privateKey = (process.env.VAPID_PRIVATE_KEY || "").trim();
-  const subject = (process.env.VAPID_SUBJECT || "mailto:support@ashflames.com").trim();
+  const publicKey = cleanEnvVal(process.env.VAPID_PUBLIC_KEY || process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY);
+  const privateKey = cleanEnvVal(process.env.VAPID_PRIVATE_KEY);
+  let subject = cleanEnvVal(process.env.VAPID_SUBJECT) || "mailto:support@ashflames.com";
+  if (subject && !subject.startsWith("mailto:") && !subject.startsWith("https://") && !subject.startsWith("http://")) {
+    subject = subject.includes("@") ? `mailto:${subject}` : `https://${subject}`;
+  }
   const configured = Boolean(publicKey && privateKey);
   return { configured, publicKey: publicKey || null, privateKey: privateKey || null, subject };
 }
@@ -345,7 +352,13 @@ export async function dispatchPushCampaignById(db: Db, businessId: string, campa
     throw invalid("VAPID keys are not configured. Set VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY in environment variables.");
   }
 
-  webpush.setVapidDetails(vapid.subject, vapid.publicKey, vapid.privateKey);
+  try {
+    webpush.setVapidDetails(vapid.subject, vapid.publicKey, vapid.privateKey);
+  } catch (err) {
+    throw invalid(
+      `Invalid VAPID configuration: ${err instanceof Error ? err.message : "check VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, and VAPID_SUBJECT."}`,
+    );
+  }
 
   const [campaign] = await db
     .select()
@@ -626,7 +639,11 @@ export async function sendOrderStatusPushToCustomer(
   const orderSubs = subs.filter((sub) => sub.prefs?.orders !== false);
   if (orderSubs.length === 0) return;
 
-  webpush.setVapidDetails(vapid.subject, vapid.publicKey, vapid.privateKey);
+  try {
+    webpush.setVapidDetails(vapid.subject, vapid.publicKey, vapid.privateKey);
+  } catch {
+    return;
+  }
   const payload = JSON.stringify({
     title: opts.title,
     body: opts.body,
