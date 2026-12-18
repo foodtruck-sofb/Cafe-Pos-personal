@@ -149,8 +149,8 @@ export function AssetManagerPanel({
             className="h-9 w-full rounded-lg border border-line bg-surface px-2.5 text-sm text-ink"
           />
         </div>
-        <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" onChange={handleUpload} className="hidden" />
-        <input ref={replaceRef} type="file" accept="image/png,image/jpeg,image/webp" onChange={handleReplace} className="hidden" />
+        <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm" onChange={handleUpload} className="hidden" />
+        <input ref={replaceRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm" onChange={handleReplace} className="hidden" />
         <button
           type="button"
           onClick={() => fileRef.current?.click()}
@@ -382,7 +382,7 @@ export function AssetPickerField({
           placeholder={placeholder}
           className="h-9 min-w-[180px] flex-1 rounded-lg border border-line bg-surface px-2.5 text-sm text-ink"
         />
-        <input ref={quickRef} type="file" accept="image/png,image/jpeg,image/webp" onChange={quickUpload} className="hidden" />
+        <input ref={quickRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm" onChange={quickUpload} className="hidden" />
         <button
           type="button"
           onClick={() => quickRef.current?.click()}

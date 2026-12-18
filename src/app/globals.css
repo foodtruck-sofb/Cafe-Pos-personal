@@ -831,13 +831,93 @@ dialog::backdrop {
   transform: scale(0.94);
 }
 
+@keyframes ft-ember-glow {
+  0%, 100% {
+    opacity: 0.72;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+}
+.ft-ember-glow {
+  animation: ft-ember-glow 3.4s ease-in-out infinite;
+}
+
+@keyframes ft-lantern-sway {
+  0%, 100% {
+    transform: rotate(-3deg) translate3d(0, 0, 0);
+  }
+  50% {
+    transform: rotate(3deg) translate3d(0, 3px, 0);
+  }
+}
+.ft-lantern-sway {
+  transform-origin: top center;
+  animation: ft-lantern-sway 4.2s ease-in-out infinite;
+}
+
+@keyframes ft-diya-flicker {
+  0%, 100% {
+    opacity: 0.85;
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.08) translate3d(0, -1px, 0);
+  }
+}
+.ft-diya-flicker {
+  animation: ft-diya-flicker 2.2s ease-in-out infinite;
+}
+
+@keyframes ft-snow-fall {
+  0% {
+    transform: translate3d(0, -12px, 0);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.85;
+  }
+  85% {
+    opacity: 0.75;
+  }
+  100% {
+    transform: translate3d(8px, 120px, 0);
+    opacity: 0;
+  }
+}
+.ft-snow-fall {
+  animation: ft-snow-fall 5.5s linear infinite;
+}
+
+@keyframes ft-confetti-float {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+    opacity: 0.75;
+  }
+  50% {
+    transform: translate3d(6px, -8px, 0) rotate(12deg);
+    opacity: 1;
+  }
+}
+.ft-confetti-float {
+  animation: ft-confetti-float 4s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ft-page-enter,
   .ft-nav-shimmer,
   .ft-hero-slide,
   .ft-hero-float,
   .ft-stagger-in,
-  .ft-heart-pop {
+  .ft-heart-pop,
+  .ft-ember-glow,
+  .ft-lantern-sway,
+  .ft-diya-flicker,
+  .ft-snow-fall,
+  .ft-confetti-float {
     animation: none !important;
   }
   .ft-card-lift,
@@ -845,4 +925,10 @@ dialog::backdrop {
   .ft-btn-spring {
     transition: none !important;
   }
+}
+
+.af-reduce-motion * {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
 }

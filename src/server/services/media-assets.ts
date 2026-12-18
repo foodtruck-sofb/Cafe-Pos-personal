@@ -24,11 +24,14 @@ export type MediaAssetSummary = {
 };
 
 const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
-const ALLOWED_TYPES = new Set(["png", "jpg", "webp"]);
+const ALLOWED_TYPES = new Set(["png", "jpg", "webp", "gif", "mp4", "webm"]);
 const MIME_MAP: Record<string, string> = {
   png: "image/png",
   jpg: "image/jpeg",
   webp: "image/webp",
+  gif: "image/gif",
+  mp4: "video/mp4",
+  webm: "video/webm",
 };
 
 function toSummary(row: {
@@ -62,16 +65,18 @@ async function processImageFile(file: File) {
   const raw = new Uint8Array(await file.arrayBuffer());
   const detected = sniff(raw);
   if (!detected || !ALLOWED_TYPES.has(detected)) {
-    throw invalid("Unsupported image format. Allowed: PNG, JPG, WebP.");
+    throw invalid("Unsupported format. Allowed: PNG, JPG, WebP, GIF, MP4, WebM.");
   }
   let width: number | null = null;
   let height: number | null = null;
-  try {
-    const meta = await sharp(raw).metadata();
-    width = meta.width ?? null;
-    height = meta.height ?? null;
-  } catch {
-    throw invalid("Invalid or corrupted image file.");
+  if (detected === "png" || detected === "jpg" || detected === "webp" || detected === "gif") {
+    try {
+      const meta = await sharp(raw).metadata();
+      width = meta.width ?? null;
+      height = meta.height ?? null;
+    } catch {
+      throw invalid("Invalid or corrupted image file.");
+    }
   }
   return {
     mimeType: MIME_MAP[detected],
