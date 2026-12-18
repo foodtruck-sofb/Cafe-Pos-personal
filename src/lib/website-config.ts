@@ -188,6 +188,15 @@ export const PunchRewardItemSchema = z.object({
 
 export type PunchRewardItem = z.infer<typeof PunchRewardItemSchema>;
 
+export const CustomLinkSchema = z.object({
+  id: z.string().min(1),
+  label: z.string().trim().max(60).default(""),
+  url: z.string().trim().max(300).default(""),
+  group: z.enum(["social", "footer"]).default("social"),
+});
+
+export type CustomLink = z.infer<typeof CustomLinkSchema>;
+
 export const WebsiteConfigSchema = z.object({
   offlineMode: OfflineModeSchema.default({
     isLive: true,
@@ -239,6 +248,7 @@ export const WebsiteConfigSchema = z.object({
     googleMapsUrl: z.string().trim().max(300).default(""),
     googleReviewUrl: z.string().trim().max(300).default(""),
     cateringEmail: z.string().trim().max(100).default(""),
+    customLinks: z.array(CustomLinkSchema).max(20).default([]),
   }),
   navigation: z.array(WebsiteNavItemSchema).default([]),
   heroSlides: z.array(HeroSlideSchema).default([]),
@@ -472,6 +482,7 @@ export function defaultWebsiteConfig(businessName = "ASH & FLAMES"): WebsiteConf
       googleMapsUrl: "",
       googleReviewUrl: "",
       cateringEmail: "",
+      customLinks: [],
     },
     navigation: [
       { id: "nav-home", label: "Home", href: "/onlineorders", enabled: true },

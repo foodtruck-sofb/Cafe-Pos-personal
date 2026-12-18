@@ -756,6 +756,100 @@ export function WebsiteStudioClient({
                     className="mt-1 h-10 w-full rounded-xl border border-line bg-white px-3 text-sm font-normal"
                   />
                 </label>
+
+                <div className="sm:col-span-2 mt-2 border-t border-line pt-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <div>
+                      <p className="text-sm font-bold text-ink">Custom Social &amp; Footer Links</p>
+                      <p className="text-xs text-muted">
+                        Add extra social profiles (Swiggy, Zomato, Threads, LinkedIn) or extra footer links (Catering, Franchise, Nutrition PDF).
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={(config.contact.customLinks ?? []).length >= 20}
+                      onClick={() =>
+                        setConfig({
+                          ...config,
+                          contact: {
+                            ...config.contact,
+                            customLinks: [
+                              ...(config.contact.customLinks ?? []),
+                              {
+                                id: `link-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                                label: "",
+                                url: "",
+                                group: "social",
+                              },
+                            ],
+                          },
+                        })
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-white px-3 py-1.5 text-xs font-semibold text-ink hover:bg-stone-50 disabled:opacity-50"
+                    >
+                      <Plus className="size-3.5" /> Add Link
+                    </button>
+                  </div>
+
+                  {(config.contact.customLinks ?? []).length === 0 ? (
+                    <div className="rounded-xl border border-dashed border-line bg-stone-50/70 px-4 py-4 text-center text-xs text-muted">
+                      No custom links added yet. Click &ldquo;Add Link&rdquo; to add extra social media or footer links.
+                    </div>
+                  ) : (
+                    <div className="space-y-2.5">
+                      {(config.contact.customLinks ?? []).map((item, idx) => (
+                        <div
+                          key={item.id}
+                          className="grid gap-2 rounded-xl border border-line bg-stone-50/60 p-2.5 sm:grid-cols-[150px_1fr_1.4fr_auto] items-center"
+                        >
+                          <select
+                            value={item.group}
+                            onChange={(e) => {
+                              const next = [...(config.contact.customLinks ?? [])];
+                              next[idx] = { ...item, group: e.target.value as "social" | "footer" };
+                              setConfig({ ...config, contact: { ...config.contact, customLinks: next } });
+                            }}
+                            className="h-9 rounded-lg border border-line bg-white px-2.5 text-xs font-semibold text-ink"
+                          >
+                            <option value="social">Social Media Link</option>
+                            <option value="footer">Footer Link</option>
+                          </select>
+                          <input
+                            value={item.label}
+                            placeholder="Label (e.g. Zomato, Swiggy)"
+                            onChange={(e) => {
+                              const next = [...(config.contact.customLinks ?? [])];
+                              next[idx] = { ...item, label: e.target.value };
+                              setConfig({ ...config, contact: { ...config.contact, customLinks: next } });
+                            }}
+                            className="h-9 rounded-lg border border-line bg-white px-3 text-xs font-normal"
+                          />
+                          <input
+                            value={item.url}
+                            placeholder="https://... or /onlineorders/..."
+                            onChange={(e) => {
+                              const next = [...(config.contact.customLinks ?? [])];
+                              next[idx] = { ...item, url: e.target.value };
+                              setConfig({ ...config, contact: { ...config.contact, customLinks: next } });
+                            }}
+                            className="h-9 rounded-lg border border-line bg-white px-3 text-xs font-normal"
+                          />
+                          <button
+                            type="button"
+                            title="Remove link"
+                            onClick={() => {
+                              const next = (config.contact.customLinks ?? []).filter((l) => l.id !== item.id);
+                              setConfig({ ...config, contact: { ...config.contact, customLinks: next } });
+                            }}
+                            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-white text-rose-600 hover:bg-rose-50"
+                          >
+                            <Trash2 className="size-3.5" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </CardBody>
             </Card>
           </div>

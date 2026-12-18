@@ -722,6 +722,34 @@ function SiteShellInner({
                     <Camera className="size-3.5" /> {config.contact.instagramHandle || "Instagram"}
                   </a>
                 ) : null}
+                {config.contact.facebookUrl ? (
+                  <a href={config.contact.facebookUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-full border border-stone-200 bg-stone-50 px-3 py-1.5 text-xs font-semibold text-stone-700">
+                    Facebook
+                  </a>
+                ) : null}
+                {config.contact.youtubeUrl ? (
+                  <a href={config.contact.youtubeUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-full border border-stone-200 bg-stone-50 px-3 py-1.5 text-xs font-semibold text-stone-700">
+                    YouTube
+                  </a>
+                ) : null}
+                {config.contact.twitterUrl ? (
+                  <a href={config.contact.twitterUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-full border border-stone-200 bg-stone-50 px-3 py-1.5 text-xs font-semibold text-stone-700">
+                    X / Twitter
+                  </a>
+                ) : null}
+                {(config.contact.customLinks ?? [])
+                  .filter((l) => l.group === "social" && l.label.trim() && l.url.trim())
+                  .map((link) => (
+                    <a
+                      key={link.id}
+                      href={link.url}
+                      target={/^https?:\/\//i.test(link.url) ? "_blank" : undefined}
+                      rel={/^https?:\/\//i.test(link.url) ? "noreferrer" : undefined}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-stone-200 bg-stone-50 px-3 py-1.5 text-xs font-semibold text-stone-700 hover:bg-stone-100"
+                    >
+                      {link.label}
+                    </a>
+                  ))}
               </div>
             </div>
 
@@ -733,6 +761,21 @@ function SiteShellInner({
                     <Link href={item.href} className="hover:text-stone-900">{item.label}</Link>
                   </li>
                 ))}
+                {(config.contact.customLinks ?? [])
+                  .filter((l) => l.group === "footer" && l.label.trim() && l.url.trim())
+                  .map((link) => (
+                    <li key={link.id}>
+                      {/^https?:\/\//i.test(link.url) ? (
+                        <a href={link.url} target="_blank" rel="noreferrer" className="hover:text-stone-900">
+                          {link.label}
+                        </a>
+                      ) : (
+                        <Link href={link.url} className="hover:text-stone-900">
+                          {link.label}
+                        </Link>
+                      )}
+                    </li>
+                  ))}
               </ul>
             </div>
 
@@ -1117,6 +1160,16 @@ function SiteShellInner({
                   YouTube
                 </a>
               ) : null}
+              {config.contact.twitterUrl ? (
+                <a
+                  href={config.contact.twitterUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-white/20"
+                >
+                  X / Twitter
+                </a>
+              ) : null}
               {config.contact.googleMapsUrl ? (
                 <a
                   href={config.contact.googleMapsUrl}
@@ -1127,6 +1180,19 @@ function SiteShellInner({
                   <MapPin className="size-3.5" /> Directions
                 </a>
               ) : null}
+              {(config.contact.customLinks ?? [])
+                .filter((l) => l.group === "social" && l.label.trim() && l.url.trim())
+                .map((link) => (
+                  <a
+                    key={link.id}
+                    href={link.url}
+                    target={/^https?:\/\//i.test(link.url) ? "_blank" : undefined}
+                    rel={/^https?:\/\//i.test(link.url) ? "noreferrer" : undefined}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-white/20"
+                  >
+                    {link.label}
+                  </a>
+                ))}
             </div>
           </div>
 
@@ -1140,6 +1206,21 @@ function SiteShellInner({
                   </Link>
                 </li>
               ))}
+              {(config.contact.customLinks ?? [])
+                .filter((l) => l.group === "footer" && l.label.trim() && l.url.trim())
+                .map((link) => (
+                  <li key={link.id}>
+                    {/^https?:\/\//i.test(link.url) ? (
+                      <a href={link.url} target="_blank" rel="noreferrer" className="text-stone-300 hover:text-white">
+                        {link.label}
+                      </a>
+                    ) : (
+                      <Link href={link.url} className="text-stone-300 hover:text-white">
+                        {link.label}
+                      </Link>
+                    )}
+                  </li>
+                ))}
             </ul>
           </div>
 
