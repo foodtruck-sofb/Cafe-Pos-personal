@@ -33,6 +33,7 @@ import { requestPincodeAction } from "@/app/onlineorders/order/actions";
 import { CartProvider, useWebCart } from "./cart-context";
 import { CartDrawer } from "./cart-drawer";
 import { HelpTicketModal } from "./help-ticket-modal";
+import { PwaInstallAndPushManager } from "./pwa-install-and-push";
 import { LiveOrderTrackingCard } from "./live-order-card";
 import { readCustomerSession, SESSION_EVENT, type CustomerSession } from "@/lib/customer-session";
 
@@ -812,6 +813,7 @@ function SiteShellInner({
           </div>
         </footer>
         <HelpTicketModal open={helpOpen} onClose={() => setHelpOpen(false)} primaryColor={effectivePrimary} isLight={true} />
+        <PwaInstallAndPushManager siteTitle={config.brand.siteTitle} primaryColor={effectivePrimary} />
       </div>
     );
   }
@@ -1386,6 +1388,7 @@ function SiteShellInner({
         </div>
       ) : null}
       <HelpTicketModal open={helpOpen} onClose={() => setHelpOpen(false)} primaryColor={config.brand.primaryColor} isLight={!isDark} />
+      <PwaInstallAndPushManager siteTitle={config.brand.siteTitle} primaryColor={config.brand.primaryColor} />
     </div>
   );
 }

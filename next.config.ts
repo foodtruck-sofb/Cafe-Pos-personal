@@ -13,7 +13,7 @@ const nextConfig: NextConfig = {
   // Every screen here is live operational data; Cache Components' static shells add no value.
   cacheComponents: false,
   poweredByHeader: false,
-  serverExternalPackages: ["@electric-sql/pglite", "pg"],
+  serverExternalPackages: ["@electric-sql/pglite", "pg", "web-push"],
   turbopack: {
     rules: {
       "*.css": {
@@ -34,6 +34,14 @@ const nextConfig: NextConfig = {
       { source: "/((?!kiosk(?:/|$)).*)", headers: [{ key: "X-Frame-Options", value: "DENY" }] },
       { source: "/kiosk/:path*", headers: [{ key: "X-Frame-Options", value: "SAMEORIGIN" }] },
       { source: "/kiosk", headers: [{ key: "X-Frame-Options", value: "SAMEORIGIN" }] },
+      {
+        source: "/sw.js",
+        headers: [
+          { key: "Content-Type", value: "application/javascript; charset=utf-8" },
+          { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
+          { key: "Service-Worker-Allowed", value: "/" },
+        ],
+      },
     ];
   },
 };

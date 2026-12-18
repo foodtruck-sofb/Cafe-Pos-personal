@@ -7,6 +7,7 @@ import { generateDueRecurringExpenses, runDailyAlerts } from "../services/recurr
 import { businessDay } from "@/lib/time";
 import { syncDueSheetBackups } from "../services/integrations/google-sheets";
 import { expireAbandonedOrders } from "../services/orders/lifecycle";
+import { processDuePushCampaigns } from "../services/push";
 
 export async function enqueueJob(
   db: Db,
@@ -105,8 +106,9 @@ export async function runDueJobs(db: Db) {
 
   // Periodic automated maintenance sweep if few jobs were executed
   const maintenanceResult = await runMaintenanceSweep(db);
+  const pushCampaignsSent = await processDuePushCampaigns(db).catch(() => 0);
 
-  return { processed: results.length, jobs: results, maintenance: maintenanceResult };
+  return { processed: results.length, jobs: results, maintenance: maintenanceResult, pushCampaignsSent };
 }
 
 async function executeJobHandler(db: Db, job: typeof s.jobs.$inferSelect) {

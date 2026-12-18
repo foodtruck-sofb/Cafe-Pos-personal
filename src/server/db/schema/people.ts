@@ -238,3 +238,101 @@ export const customerReviews = pgTable(
     index("customer_reviews_biz_order_idx").on(t.businessId, t.orderId),
   ],
 );
+
+export type PushPreferences = {
+  offers: boolean;
+  orders: boolean;
+  newDishes: boolean;
+  reminders: boolean;
+};
+
+export const pushSubscriptions = pgTable(
+  "push_subscriptions",
+  {
+    id: id(),
+    businessId: businessRef(),
+    customerId: uuid("customer_id").references(() => customers.id, { onDelete: "set null" }),
+    endpoint: text("endpoint").notNull(),
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    userAgent: text("user_agent"),
+    deviceType: text("device_type").$type<"android" | "ios" | "desktop" | "other">().notNull().default("other"),
+    prefs: jsonb("prefs")
+      .$type<PushPreferences>()
+      .notNull()
+      .default({ offers: true, orders: true, newDishes: true, reminders: true }),
+    isActive: boolean("is_active").notNull().default(true),
+    failureCount: integer("failure_count").notNull().default(0),
+    lastSeenAt: ts("last_seen_at").notNull().defaultNow(),
+    lastPushedAt: ts("last_pushed_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("push_subs_biz_endpoint_uq").on(t.businessId, t.endpoint),
+    index("push_subs_biz_active_idx").on(t.businessId, t.isActive),
+  ],
+);
+
+export const pushTemplates = pgTable(
+  "push_templates",
+  {
+    id: id(),
+    businessId: businessRef(),
+    name: text("name").notNull(),
+    category: text("category").notNull().default("offers"),
+    title: text("title").notNull(),
+    body: text("body").notNull(),
+    imageUrl: text("image_url"),
+    targetUrl: text("target_url").notNull().default("/onlineorders"),
+    createdAt: createdAt(),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [index("push_templates_biz_idx").on(t.businessId)],
+);
+
+export const pushCampaigns = pgTable(
+  "push_campaigns",
+  {
+    id: id(),
+    businessId: businessRef(),
+    title: text("title").notNull(),
+    body: text("body").notNull(),
+    imageUrl: text("image_url"),
+    targetUrl: text("target_url").notNull().default("/onlineorders"),
+    category: text("category").notNull().default("offers"),
+    audience: text("audience")
+      .$type<"all" | "registered" | "guest" | "active_recent" | "inactive">()
+      .notNull()
+      .default("all"),
+    status: text("status")
+      .$type<"draft" | "scheduled" | "sending" | "sent" | "failed">()
+      .notNull()
+      .default("draft"),
+    scheduledAt: ts("scheduled_at"),
+    sentAt: ts("sent_at"),
+    totalTargets: integer("total_targets").notNull().default(0),
+    sentCount: integer("sent_count").notNull().default(0),
+    failedCount: integer("failed_count").notNull().default(0),
+    clickCount: integer("click_count").notNull().default(0),
+    createdAt: createdAt(),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [index("push_campaigns_biz_status_idx").on(t.businessId, t.status, t.createdAt)],
+);
+
+export const pushDeliveryLogs = pgTable(
+  "push_delivery_logs",
+  {
+    id: id(),
+    businessId: businessRef(),
+    campaignId: uuid("campaign_id")
+      .notNull()
+      .references(() => pushCampaigns.id, { onDelete: "cascade" }),
+    subscriptionId: uuid("subscription_id").references(() => pushSubscriptions.id, { onDelete: "set null" }),
+    status: text("status").$type<"sent" | "failed" | "expired">().notNull(),
+    errorMessage: text("error_message"),
+    clickedAt: ts("clicked_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("push_logs_campaign_idx").on(t.campaignId, t.status)],
+);

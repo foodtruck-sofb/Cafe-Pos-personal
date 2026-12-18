@@ -11,6 +11,7 @@ import { deductInventoryForOrder, reverseOrderConsumption } from "../inventory";
 import { raiseNotification } from "../notifications";
 import { reverseLoyaltyForOrder } from "../customers";
 import { releaseCouponRedemptions } from "../promotions";
+import { sendOrderStatusPushToCustomer } from "../push";
 
 const KITCHEN_TARGETS: OrderStatus[] = ["accepted", "preparing", "ready"];
 
@@ -123,7 +124,31 @@ export async function transitionOrder(
     return { ...order, status: to };
   };
   // Inside an existing transaction this becomes a savepoint.
-  return (db as Db).transaction(run);
+  const updated = await (db as Db).transaction(run);
+  if (
+    updated.customerId &&
+    (to === "accepted" || to === "preparing" || to === "ready" || to === "completed")
+  ) {
+    const titleMap: Record<string, string> = {
+      accepted: `Order #${updated.orderNumber} Accepted!`,
+      preparing: `🔥 Firing Up Order #${updated.orderNumber}`,
+      ready: updated.fulfillment === "pickup" ? `✅ Order #${updated.orderNumber} Ready for Pickup!` : `🛵 Order #${updated.orderNumber} Out / Ready!`,
+      completed: `🎉 Order #${updated.orderNumber} Completed — Enjoy!`,
+    };
+    const bodyMap: Record<string, string> = {
+      accepted: "Our kitchen received your order and will start grilling shortly.",
+      preparing: "Your fresh charcoal items are on the grill right now.",
+      ready: updated.fulfillment === "pickup" ? "Your order is packed hot and waiting at the counter." : "Your order is packed hot and heading your way.",
+      completed: "Thank you for ordering from Ash & Flames! Tap to rate your meal.",
+    };
+    sendOrderStatusPushToCustomer(db as Db, actor.businessId, updated.customerId, {
+      title: titleMap[to],
+      body: bodyMap[to],
+      url: updated.publicToken ? `/o/${updated.publicToken}` : "/onlineorders/rewards",
+      tag: `af-order-${updated.id}`,
+    }).catch(() => undefined);
+  }
+  return updated;
 }
 
 /** Item-level prep status for kitchen stations; bumps the order to "ready" when every item is ready. */

@@ -32,6 +32,7 @@ import type { SpecialOccasion } from "@/server/db/schema/people";
 import { useWebCart } from "@/components/site/cart-context";
 import { HelpTicketModal } from "@/components/site/help-ticket-modal";
 import { OrderReceiptModal, type ReceiptOrderData } from "@/components/site/order-receipt-modal";
+import { PushPreferencesCard } from "@/components/site/pwa-install-and-push";
 import {
   changeCustomerPasswordAction,
   getAuthenticatedPortalAction,
@@ -963,6 +964,9 @@ export function RewardsClient({
                 {savingPassword ? "Updating…" : "Update Password"}
               </button>
             </form>
+            <div className="md:col-span-2">
+              <PushPreferencesCard primaryColor={themePrimary} />
+            </div>
           </div>
           ) : null}
 
