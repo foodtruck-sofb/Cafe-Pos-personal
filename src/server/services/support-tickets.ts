@@ -9,11 +9,12 @@ import { enforceRateLimit } from "../rate-limit";
 import { normalizePhone } from "./customers";
 import { raiseNotification, resolveNotification } from "./notifications";
 
-let ensurePromise: Promise<void> | null = null;
+const ensuredDbs = new WeakMap<object, Promise<void>>();
 
 export async function ensureSupportTicketsTable(db: Db): Promise<void> {
-  if (!ensurePromise) {
-    ensurePromise = (async () => {
+  let p = ensuredDbs.get(db);
+  if (!p) {
+    p = (async () => {
       try {
         await db.execute(sql`
           CREATE TABLE IF NOT EXISTS "support_tickets" (
@@ -45,12 +46,13 @@ export async function ensureSupportTicketsTable(db: Db): Promise<void> {
         `);
         await db.execute(sql`ALTER TABLE "support_tickets" ENABLE ROW LEVEL SECURITY`);
       } catch (err) {
-        ensurePromise = null;
+        ensuredDbs.delete(db);
         throw err;
       }
     })();
+    ensuredDbs.set(db, p);
   }
-  return ensurePromise;
+  return p;
 }
 
 export async function createPublicSupportTicket(

@@ -1,10 +1,13 @@
 import { and, desc, eq, getTableColumns, is, sql } from "drizzle-orm";
 import { PgTable, type PgColumn } from "drizzle-orm/pg-core";
-import type { DbOrTx } from "../db/create";
+import type { Db, DbOrTx } from "../db/create";
 import * as s from "../db/schema";
 import { audit } from "../audit";
 import type { Actor } from "../actor";
 import { SENSITIVE } from "./integrations/google-sheets";
+import { ensureSupportTicketsTable } from "./support-tickets";
+import { ensureCustomerReviewsTable } from "./reviews";
+import { ensurePushTables } from "./push";
 
 export type BackupRunRecord = {
   id: string;
@@ -121,6 +124,11 @@ async function childRows(db: DbOrTx, table: PgTable, hops: Hops, businessId: str
  * stream per table if a business outgrows a few hundred MB.
  */
 export async function exportBackupSnapshot(db: DbOrTx, businessId: string) {
+  await Promise.all([
+    ensureSupportTicketsTable(db as Db),
+    ensureCustomerReviewsTable(db as Db),
+    ensurePushTables(db as Db),
+  ]);
   const tables: Record<string, unknown[]> = {};
   tables.businesses = await db.select(safeColumns(s.businesses)).from(s.businesses).where(eq(s.businesses.id, businessId));
   for (const [name, table] of Object.entries(s)) {
