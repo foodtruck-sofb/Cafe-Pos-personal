@@ -1,4 +1,3 @@
-import "server-only";
 import webpush from "web-push";
 import { and, desc, eq, gte, isNotNull, isNull, lte, sql } from "drizzle-orm";
 import type { Db } from "../db/create";

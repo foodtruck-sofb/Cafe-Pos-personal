@@ -62,21 +62,6 @@ export function StorefrontFooter({
         style={{ backgroundColor: primaryColor }}
       />
 
-      {/* Right-edge grilled kebab skewer (desktop) */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute right-2 bottom-14 hidden w-52 overflow-hidden lg:block xl:w-64"
-      >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src="/brand/footer-kebab.webp"
-          alt=""
-          loading="lazy"
-          decoding="async"
-          className="h-auto w-full object-contain opacity-90 drop-shadow-[0_14px_28px_rgba(0,0,0,0.9)]"
-        />
-      </div>
-
       {/* Bottom full-width glowing charcoal ember coal bed */}
       <div
         aria-hidden="true"
@@ -307,7 +292,7 @@ export function StorefrontFooter({
           </div>
 
           {/* Col 4: Order Now */}
-          <div className="space-y-3.5 lg:pl-8 lg:pr-12">
+          <div className="space-y-3.5 lg:pl-8">
             <div>
               <p className="font-display text-base font-extrabold text-white">Order Now</p>
               <div className="mt-1.5 h-[2.5px] w-8 rounded-full" style={{ backgroundColor: primaryColor }} />
