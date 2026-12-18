@@ -7,6 +7,7 @@ import { TasteHouseStorefront } from "@/components/site/tastehouse-storefront";
 import { EmberGrillStorefront } from "@/components/site/ember-grill-storefront";
 import { BurgryGoldStorefront } from "@/components/site/burgry-gold-storefront";
 import { WebsiteSectionRenderer } from "@/components/site/section-renderer";
+import { FestiveDealsStrip } from "@/components/site/festive-deals-strip";
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +29,7 @@ export default async function OnlineOrdersHome() {
 
   return (
     <>
+      <FestiveDealsStrip config={bundle.config} />
       {bundle.config.brand.layoutTemplate === "ash_flames" ? (
         <AshFlamesStorefront
           config={bundle.config}

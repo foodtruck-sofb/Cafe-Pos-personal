@@ -262,7 +262,7 @@ export function EmberGrillStorefront({
                   >
                     {firstImg ? (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={firstImg} alt={cat.name} className="h-full w-full object-cover" />
+                      <img src={firstImg} alt={cat.name} loading="lazy" decoding="async" className="h-full w-full object-cover" />
                     ) : (
                       <UtensilsCrossed className="size-6 text-orange-500" />
                     )}
@@ -317,6 +317,8 @@ export function EmberGrillStorefront({
                         <img
                           src={p.imageUrl}
                           alt={p.displayName}
+                          loading="lazy"
+                          decoding="async"
                           className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
                         />
                       ) : (

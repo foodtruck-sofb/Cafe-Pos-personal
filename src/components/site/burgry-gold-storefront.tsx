@@ -231,7 +231,7 @@ export function BurgryGoldStorefront({
                   <div className="size-16 shrink-0 overflow-hidden rounded-lg bg-black/15">
                     {img ? (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={img} alt={cat.name} className="h-full w-full object-cover" />
+                      <img src={img} alt={cat.name} loading="lazy" decoding="async" className="h-full w-full object-cover" />
                     ) : (
                       <div className="grid h-full w-full place-items-center">
                         <UtensilsCrossed className="size-7 opacity-80" />
@@ -294,7 +294,7 @@ export function BurgryGoldStorefront({
               <div className="size-24 shrink-0 self-end overflow-hidden rounded-xl bg-black/40 sm:size-28 sm:self-center">
                 {promo.img ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={promo.img} alt={promo.title} className="h-full w-full object-cover" />
+                  <img src={promo.img} alt={promo.title} loading="lazy" decoding="async" className="h-full w-full object-cover" />
                 ) : (
                   <div className="grid h-full w-full place-items-center text-[#ffba00]">
                     <Tag className="size-8" />
@@ -315,6 +315,8 @@ export function BurgryGoldStorefront({
               <img
                 src={config.brand.heroImageUrl || featuredDish?.imageUrl || ""}
                 alt={config.brand.siteTitle}
+                loading="lazy"
+                decoding="async"
                 className="aspect-[16/10] w-full rounded-2xl object-cover shadow-xl ring-1 ring-white/10"
               />
             ) : (
@@ -408,6 +410,8 @@ export function BurgryGoldStorefront({
                       <img
                         src={p.imageUrl}
                         alt={p.displayName}
+                        loading="lazy"
+                        decoding="async"
                         className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
                       />
                     ) : (

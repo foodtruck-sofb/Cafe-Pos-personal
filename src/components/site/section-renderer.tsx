@@ -446,7 +446,7 @@ export function WebsiteSectionRenderer({
             {section.body ? <p className="mt-4 whitespace-pre-line text-sm leading-relaxed" style={{ color: mutedCol }}>{section.body}</p> : null}
             {section.imageUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={section.imageUrl} alt={section.title} className="mt-6 max-h-80 w-full rounded-2xl object-cover" style={{ border: `1px solid ${borderCol}` }} />
+              <img src={section.imageUrl} alt={section.title} loading="lazy" decoding="async" className="mt-6 max-h-80 w-full rounded-2xl object-cover" style={{ border: `1px solid ${borderCol}` }} />
             ) : null}
             {(section.ctaLabel || section.secondaryCtaLabel) ? (
               <div className="mt-6 flex flex-wrap gap-3">

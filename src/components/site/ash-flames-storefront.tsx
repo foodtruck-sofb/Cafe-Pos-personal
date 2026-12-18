@@ -17,6 +17,7 @@ import type { WebsiteConfig, WebsiteSection } from "@/lib/website-config";
 import type { ChannelMenu, MenuProduct } from "@/server/services/menu";
 import { formatMoney } from "@/lib/money";
 import { useWebCart } from "./cart-context";
+import { VegQuickFilterBar } from "./festive-deals-strip";
 import { StorefrontReviewsSection, type StorefrontReviewItem } from "./storefront-reviews-section";
 
 export type AshFlamesStorefrontProps = {
@@ -94,6 +95,7 @@ function AshProductCard({
               src={product.imageUrl}
               alt={product.displayName}
               loading="lazy"
+              decoding="async"
               className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
             />
           ) : (
@@ -217,6 +219,8 @@ export function AshFlamesStorefront({
   const allProducts = visibleCategories.flatMap((c) => c.products);
   const [selectedCatId, setSelectedCatId] = useState<string>("all");
   const [query, setQuery] = useState("");
+  const [vegOnly, setVegOnly] = useState(false);
+  const [quickFilter, setQuickFilter] = useState<"all" | "under199" | "bestsellers">("all");
   const [openFaqId, setOpenFaqId] = useState<string | null>(null);
 
   const [nowMs] = useState(() => Date.now());
@@ -236,11 +240,18 @@ export function AshFlamesStorefront({
     selectedCatId === "all"
       ? allProducts
       : visibleCategories.find((c) => c.id === selectedCatId)?.products ?? [];
-  const filteredCatalogue = q
-    ? baseCatalogue.filter((p) =>
-        `${p.displayName} ${p.shortDescription ?? ""} ${p.description ?? ""}`.toLowerCase().includes(q),
-      )
-    : baseCatalogue;
+  const filteredCatalogue = baseCatalogue.filter((p) => {
+    if (vegOnly && !p.dietaryLabels.some((l) => l.toLowerCase() === "veg")) return false;
+    if (quickFilter === "bestsellers" && !p.isBestseller && !p.isSignature) return false;
+    if (quickFilter === "under199") {
+      const minPrice = Math.min(...p.variants.filter((v) => v.available && v.pricePaise > 0).map((v) => v.pricePaise));
+      if (!Number.isFinite(minPrice) || minPrice > 19900) return false;
+    }
+    if (q && !`${p.displayName} ${p.shortDescription ?? ""} ${p.description ?? ""}`.toLowerCase().includes(q)) {
+      return false;
+    }
+    return true;
+  });
 
   const primary = config.brand.primaryColor || "#F36A18";
   const accent = config.brand.accentColor || "#B85B2A";
@@ -368,7 +379,7 @@ export function AshFlamesStorefront({
                 <div className="aspect-[16/10] w-full overflow-hidden bg-[#141210]">
                   {cat.imageUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={cat.imageUrl} alt={cat.name} className="h-full w-full object-cover transition duration-300 group-hover:scale-105" />
+                    <img src={cat.imageUrl} alt={cat.name} loading="lazy" decoding="async" className="h-full w-full object-cover transition duration-300 group-hover:scale-105" />
                   ) : (
                     <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#1B1917] to-[#26160c] text-[#F36A18]">
                       <UtensilsCrossed className="size-6 opacity-80" />
@@ -436,7 +447,7 @@ export function AshFlamesStorefront({
           </div>
 
           {visibleCategories.length > 0 ? (
-            <div className="mb-6 flex gap-2 overflow-x-auto pb-2">
+            <div className="mb-4 flex gap-2 overflow-x-auto pb-2">
               <button
                 type="button"
                 onClick={() => setSelectedCatId("all")}
@@ -462,6 +473,19 @@ export function AshFlamesStorefront({
               ))}
             </div>
           ) : null}
+
+          <div className="mb-6">
+            <VegQuickFilterBar
+              vegOnly={vegOnly}
+              onToggleVeg={() => setVegOnly((v) => !v)}
+              quickFilter={quickFilter}
+              onChangeQuickFilter={setQuickFilter}
+              showVegToggle={config.brand.showVegToggle ?? true}
+              showQuickFilters={config.brand.showQuickFilters ?? true}
+              isDark={true}
+              primaryColor={primary}
+            />
+          </div>
 
           {filteredCatalogue.length === 0 ? (
             <div className="rounded-2xl border border-white/10 bg-[#1B1917] p-8 text-center text-sm text-[#F2E8D8]/70">

@@ -33,8 +33,10 @@ import { useAction, useToast } from "@/components/ui/client";
 import { formatMoney } from "@/lib/money";
 import {
   defaultWebsiteConfig,
+  FESTIVE_MODE_PRESETS,
   OFFLINE_TEMPLATES,
   type CustomWebsitePage,
+  type FestiveMode,
   type HeroSlide,
   type OfflineTemplate,
   type WebsiteConfig,
@@ -415,6 +417,162 @@ export function WebsiteStudioClient({
                     );
                   })}
                 </div>
+              </div>
+
+              {/* Festive & Seasonal Theme + Quick Filters */}
+              <div className="rounded-2xl border border-line bg-canvas/50 p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="text-xs font-extrabold text-ink">Festive &amp; Seasonal Theme Mode (Applies to All 5 Templates)</p>
+                    <p className="text-[11px] text-muted">
+                      Switch on a seasonal banner &amp; 4-tile deal strip like Swiggy without changing your core menu or breaking layout.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-3 text-xs font-semibold text-ink">
+                    <label className="inline-flex items-center gap-1.5">
+                      <input
+                        type="checkbox"
+                        checked={config.brand.showVegToggle ?? true}
+                        onChange={(e) => setConfig({ ...config, brand: { ...config.brand, showVegToggle: e.target.checked } })}
+                      />
+                      VEG Filter Switch
+                    </label>
+                    <label className="inline-flex items-center gap-1.5">
+                      <input
+                        type="checkbox"
+                        checked={config.brand.showQuickFilters ?? true}
+                        onChange={(e) => setConfig({ ...config, brand: { ...config.brand, showQuickFilters: e.target.checked } })}
+                      />
+                      Quick Filter Chips
+                    </label>
+                  </div>
+                </div>
+
+                <div className="grid gap-2 sm:grid-cols-3 lg:grid-cols-6">
+                  {(Object.keys(FESTIVE_MODE_PRESETS) as FestiveMode[]).map((mode) => {
+                    const preset = FESTIVE_MODE_PRESETS[mode];
+                    const selected = (config.brand.festiveMode ?? "none") === mode;
+                    return (
+                      <button
+                        key={mode}
+                        type="button"
+                        onClick={() =>
+                          setConfig({
+                            ...config,
+                            brand: {
+                              ...config.brand,
+                              festiveMode: mode,
+                              festiveBadgeText: mode === "none" ? "" : config.brand.festiveBadgeText || preset.badgeText,
+                              festiveHeadline: mode === "none" ? "" : config.brand.festiveHeadline || preset.headline,
+                              festiveDeals:
+                                mode !== "none" && (config.brand.festiveDeals ?? []).length === 0
+                                  ? [
+                                      { id: "fd-1", title: "Signature Combos", subtitle: "Save on boxes", badge: "BEST VALUE", href: "/onlineorders/order" },
+                                      { id: "fd-2", title: "Under ₹199", subtitle: "Wraps & Loaded Fries", badge: "QUICK BITE", href: "/onlineorders/order" },
+                                      { id: "fd-3", title: "Use Rewards", subtitle: "Redeem points", badge: "LOYALTY", href: "/onlineorders/rewards" },
+                                      { id: "fd-4", title: "Active Offers", subtitle: "Promo codes live", badge: "DEALS", href: "/onlineorders/offers" },
+                                    ]
+                                  : config.brand.festiveDeals,
+                            },
+                          })
+                        }
+                        className={`rounded-xl border px-3 py-2 text-left text-xs transition-colors ${
+                          selected
+                            ? "border-brand-700 bg-brand-50 font-bold text-ink"
+                            : "border-line bg-white text-muted hover:text-ink"
+                        }`}
+                      >
+                        <span>{preset.emoji ? `${preset.emoji} ` : ""}{preset.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {(config.brand.festiveMode ?? "none") !== "none" ? (
+                  <div className="space-y-3 pt-2 border-t border-line">
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <label className="block text-xs font-bold text-ink">
+                        Festive Eyebrow / Badge
+                        <input
+                          value={config.brand.festiveBadgeText ?? ""}
+                          onChange={(e) => setConfig({ ...config, brand: { ...config.brand, festiveBadgeText: e.target.value } })}
+                          placeholder="e.g. 'TIS THE SEASON"
+                          className="mt-1 h-9 w-full rounded-xl border border-line bg-white px-3 text-xs font-normal"
+                        />
+                      </label>
+                      <label className="block text-xs font-bold text-ink">
+                        Festive Headline
+                        <input
+                          value={config.brand.festiveHeadline ?? ""}
+                          onChange={(e) => setConfig({ ...config, brand: { ...config.brand, festiveHeadline: e.target.value } })}
+                          placeholder="e.g. Merriest Charcoal Feast & Holiday Combos"
+                          className="mt-1 h-9 w-full rounded-xl border border-line bg-white px-3 text-xs font-normal"
+                        />
+                      </label>
+                    </div>
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <p className="text-xs font-bold text-ink">Festive Deal Tiles (up to 4)</p>
+                        {(config.brand.festiveDeals ?? []).length < 4 ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setConfig({
+                                ...config,
+                                brand: {
+                                  ...config.brand,
+                                  festiveDeals: [
+                                    ...(config.brand.festiveDeals ?? []),
+                                    { id: `fd-${Date.now()}`, title: "Special Deal", subtitle: "Limited time", badge: "HOT", href: "/onlineorders/order" },
+                                  ],
+                                },
+                              })
+                            }
+                            className="inline-flex items-center gap-1 rounded-lg border border-line bg-white px-2.5 py-1 text-[11px] font-bold text-ink"
+                          >
+                            <Plus className="size-3" /> Add Tile
+                          </button>
+                        ) : null}
+                      </div>
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        {(config.brand.festiveDeals ?? []).map((tile, idx) => (
+                          <div key={tile.id} className="grid grid-cols-[1fr_1fr_auto] gap-1.5 rounded-xl border border-line bg-white p-2">
+                            <input
+                              value={tile.title}
+                              placeholder="Title"
+                              onChange={(e) => {
+                                const next = [...(config.brand.festiveDeals ?? [])];
+                                next[idx] = { ...tile, title: e.target.value };
+                                setConfig({ ...config, brand: { ...config.brand, festiveDeals: next } });
+                              }}
+                              className="h-8 rounded-lg border border-line px-2 text-xs"
+                            />
+                            <input
+                              value={tile.subtitle}
+                              placeholder="Subtitle"
+                              onChange={(e) => {
+                                const next = [...(config.brand.festiveDeals ?? [])];
+                                next[idx] = { ...tile, subtitle: e.target.value };
+                                setConfig({ ...config, brand: { ...config.brand, festiveDeals: next } });
+                              }}
+                              className="h-8 rounded-lg border border-line px-2 text-xs"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const next = (config.brand.festiveDeals ?? []).filter((d) => d.id !== tile.id);
+                                setConfig({ ...config, brand: { ...config.brand, festiveDeals: next } });
+                              }}
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-line text-rose-600 hover:bg-rose-50"
+                            >
+                              <Trash2 className="size-3.5" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                ) : null}
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="block text-xs font-bold text-ink">

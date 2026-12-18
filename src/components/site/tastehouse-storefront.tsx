@@ -300,7 +300,7 @@ export function TasteHouseStorefront({
                 >
                   {firstImg ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={firstImg} alt={cat.name} className="size-16 rounded-full object-cover shadow-xs" />
+                    <img src={firstImg} alt={cat.name} loading="lazy" decoding="async" className="size-16 rounded-full object-cover shadow-xs" />
                   ) : (
                     <div className="grid size-16 place-items-center rounded-full bg-white text-orange-500 shadow-xs">
                       <UtensilsCrossed className="size-6" />
@@ -360,7 +360,7 @@ export function TasteHouseStorefront({
                     <div className="mx-auto my-3 aspect-square w-28 overflow-hidden rounded-full bg-stone-50">
                       {p.imageUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element
-                        <img src={p.imageUrl} alt={p.displayName} className="h-full w-full object-cover transition group-hover:scale-105" />
+                        <img src={p.imageUrl} alt={p.displayName} loading="lazy" decoding="async" className="h-full w-full object-cover transition group-hover:scale-105" />
                       ) : (
                         <div className="grid h-full w-full place-items-center text-stone-300">
                           <UtensilsCrossed className="size-8" />

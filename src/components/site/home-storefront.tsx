@@ -334,7 +334,7 @@ export function HomeStorefront({
                 >
                   {firstImg ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={firstImg} alt={cat.name} className="size-6 rounded-full object-cover" />
+                    <img src={firstImg} alt={cat.name} loading="lazy" decoding="async" className="size-6 rounded-full object-cover" />
                   ) : null}
                   <span className="whitespace-nowrap">{cat.name}</span>
                 </button>
@@ -397,6 +397,8 @@ export function HomeStorefront({
                         <img
                           src={p.imageUrl}
                           alt={p.displayName}
+                          loading="lazy"
+                          decoding="async"
                           className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
                         />
                       ) : (

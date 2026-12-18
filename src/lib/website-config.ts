@@ -188,6 +188,75 @@ export const PunchRewardItemSchema = z.object({
 
 export type PunchRewardItem = z.infer<typeof PunchRewardItemSchema>;
 
+export const FestiveDealTileSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().trim().max(48).default(""),
+  subtitle: z.string().trim().max(60).default(""),
+  badge: z.string().trim().max(24).default(""),
+  href: z.string().trim().max(180).default("/onlineorders/order"),
+});
+
+export type FestiveDealTile = z.infer<typeof FestiveDealTileSchema>;
+
+export const FESTIVE_MODE_PRESETS = {
+  none: {
+    label: "Standard (Off)",
+    badgeText: "",
+    headline: "",
+    bgGradient: "",
+    accentHex: "#F36A18",
+    pillTextHex: "#FFFFFF",
+    emoji: "",
+  },
+  christmas: {
+    label: "Christmas & Winter",
+    badgeText: "'TIS THE SEASON",
+    headline: "Merriest Charcoal Feast & Holiday Combos",
+    bgGradient: "linear-gradient(135deg, #07331E 0%, #0D4B2B 55%, #165B33 100%)",
+    accentHex: "#F5B700",
+    pillTextHex: "#07331E",
+    emoji: "🎄",
+  },
+  diwali: {
+    label: "Diwali & Festive Gold",
+    badgeText: "FESTIVE FEAST",
+    headline: "Light Up Dinner with Signature Charcoal Boxes",
+    bgGradient: "linear-gradient(135deg, #3B071E 0%, #5B0F2E 55%, #781D3A 100%)",
+    accentHex: "#FBBF24",
+    pillTextHex: "#3B071E",
+    emoji: "🪔",
+  },
+  eid: {
+    label: "Eid & Ramadan",
+    badgeText: "EID MUBARAK FEAST",
+    headline: "Royal Charcoal Platters & Family Boxes",
+    bgGradient: "linear-gradient(135deg, #042F2E 0%, #0B4F4A 55%, #115E59 100%)",
+    accentHex: "#FCD34D",
+    pillTextHex: "#042F2E",
+    emoji: "🌙",
+  },
+  new_year: {
+    label: "New Year Celebration",
+    badgeText: "NEW YEAR SPECIALS",
+    headline: "Ring In The New Year With Hot Grill Combos",
+    bgGradient: "linear-gradient(135deg, #111033 0%, #1E1B4B 55%, #312E81 100%)",
+    accentHex: "#FBBF24",
+    pillTextHex: "#111033",
+    emoji: "✨",
+  },
+  match_night: {
+    label: "Match Night / Cricket",
+    badgeText: "MATCH DAY COMBOS",
+    headline: "Loaded Fries, Wings & Game-Night Boxes",
+    bgGradient: "linear-gradient(135deg, #0A1833 0%, #132C5C 55%, #1D4ED8 100%)",
+    accentHex: "#FB923C",
+    pillTextHex: "#0A1833",
+    emoji: "🏏",
+  },
+} as const;
+
+export type FestiveMode = keyof typeof FESTIVE_MODE_PRESETS;
+
 export const CustomLinkSchema = z.object({
   id: z.string().min(1),
   label: z.string().trim().max(60).default(""),
@@ -227,6 +296,12 @@ export const WebsiteConfigSchema = z.object({
     searchPlaceholder: z.string().trim().max(80).default("Search tikka, wraps, loaded fries, drinks..."),
     popularTitle: z.string().trim().max(60).default("Signature Dishes"),
     bestSellingTitle: z.string().trim().max(60).default("Customer Favorites"),
+    festiveMode: z.enum(["none", "christmas", "diwali", "eid", "new_year", "match_night"]).default("none"),
+    festiveBadgeText: z.string().trim().max(40).default(""),
+    festiveHeadline: z.string().trim().max(120).default(""),
+    festiveDeals: z.array(FestiveDealTileSchema).max(4).default([]),
+    showVegToggle: z.boolean().default(true),
+    showQuickFilters: z.boolean().default(true),
   }),
   announcementBar: z.object({
     enabled: z.boolean().default(true),
@@ -461,6 +536,12 @@ export function defaultWebsiteConfig(businessName = "ASH & FLAMES"): WebsiteConf
       searchPlaceholder: "Search tikka, wraps, loaded fries, drinks...",
       popularTitle: "Signature Dishes",
       bestSellingTitle: "Customer Favorites",
+      festiveMode: "none",
+      festiveBadgeText: "",
+      festiveHeadline: "",
+      festiveDeals: [],
+      showVegToggle: true,
+      showQuickFilters: true,
     },
     announcementBar: {
       enabled: true,

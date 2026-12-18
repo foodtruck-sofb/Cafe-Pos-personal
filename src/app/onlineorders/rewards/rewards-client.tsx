@@ -999,9 +999,33 @@ export function RewardsClient({
                             {ord.fulfillment}
                           </span>
                         </div>
-                        <p className="text-xs text-muted">
-                          {ord.items.map((i) => `${i.quantity}× ${i.name}`).join(", ")}
-                        </p>
+                        <div className="flex flex-wrap gap-1.5 pt-0.5">
+                          {ord.items.map((item, idx) => (
+                            <button
+                              key={`${ord.id}-${item.variantId}-${idx}`}
+                              type="button"
+                              disabled={!cart}
+                              onClick={() => {
+                                if (!cart) return;
+                                cart.addItem({
+                                  productId: item.productId,
+                                  variantId: item.variantId,
+                                  name: item.name,
+                                  variantName: item.variantName || "Regular",
+                                  unitPricePaise: item.unitPricePaise,
+                                  modifierOptionIds: item.modifierOptionIds,
+                                  modifierNames: [],
+                                });
+                                cart.openDrawer();
+                              }}
+                              title="1-tap add this item to cart"
+                              className="inline-flex items-center gap-1 rounded-lg border border-line bg-canvas/70 px-2 py-1 text-[11px] font-semibold text-ink transition-colors hover:border-brand-500 hover:bg-brand-50"
+                            >
+                              <Plus className="size-3 text-emerald-600" />
+                              {item.quantity}× {item.name}
+                            </button>
+                          ))}
+                        </div>
                         <p className="text-[11px] text-muted">
                           Placed {new Date(ord.placedAt).toLocaleString()}
                         </p>
