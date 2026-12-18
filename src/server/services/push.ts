@@ -1,3 +1,4 @@
+import { generateKeyPairSync } from "node:crypto";
 import webpush from "web-push";
 import { and, desc, eq, gte, isNotNull, isNull, lte, sql } from "drizzle-orm";
 import type { Db } from "../db/create";
@@ -700,5 +701,15 @@ export async function listAdminPushDashboard(db: Db, actor: Actor) {
 }
 
 export function generateFreshVapidKeys() {
-  return webpush.generateVAPIDKeys();
+  const { privateKey } = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
+  const jwk = privateKey.export({ format: "jwk" }) as { x: string; y: string; d: string };
+  const pubBytes = Buffer.concat([
+    Buffer.from([0x04]),
+    Buffer.from(jwk.x, "base64url"),
+    Buffer.from(jwk.y, "base64url"),
+  ]);
+  return {
+    publicKey: pubBytes.toString("base64url"),
+    privateKey: jwk.d,
+  };
 }
