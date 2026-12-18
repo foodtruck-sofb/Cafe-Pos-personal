@@ -138,6 +138,17 @@ function SiteShellInner({
   }, []);
 
   useEffect(() => {
+    const href = config.brand.faviconUrl || "/brand/profile.png";
+    const links = document.querySelectorAll<HTMLLinkElement>('link[rel="icon"], link[rel="shortcut icon"]');
+    links.forEach((link) => {
+      link.href = href;
+      if (link.type === "image/svg+xml" && !href.endsWith(".svg")) {
+        link.removeAttribute("type");
+      }
+    });
+  }, [config.brand.faviconUrl]);
+
+  useEffect(() => {
     const onLinkClick = (e: MouseEvent) => {
       const a = (e.target as HTMLElement | null)?.closest("a[href]");
       if (!a) return;
