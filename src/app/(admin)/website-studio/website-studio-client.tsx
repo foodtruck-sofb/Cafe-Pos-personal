@@ -534,9 +534,9 @@ export function WebsiteStudioClient({
                           </button>
                         ) : null}
                       </div>
-                      <div className="grid gap-2 sm:grid-cols-2">
+                      <div className="grid gap-2.5 md:grid-cols-2">
                         {(config.brand.festiveDeals ?? []).map((tile, idx) => (
-                          <div key={tile.id} className="grid grid-cols-[1fr_1fr_auto] gap-1.5 rounded-xl border border-line bg-white p-2">
+                          <div key={tile.id} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-1.5 rounded-xl border border-line bg-white p-2 overflow-hidden">
                             <input
                               value={tile.title}
                               placeholder="Title"
@@ -545,7 +545,7 @@ export function WebsiteStudioClient({
                                 next[idx] = { ...tile, title: e.target.value };
                                 setConfig({ ...config, brand: { ...config.brand, festiveDeals: next } });
                               }}
-                              className="h-8 rounded-lg border border-line px-2 text-xs"
+                              className="h-8 min-w-0 w-full rounded-lg border border-line px-2.5 text-xs"
                             />
                             <input
                               value={tile.subtitle}
@@ -555,7 +555,7 @@ export function WebsiteStudioClient({
                                 next[idx] = { ...tile, subtitle: e.target.value };
                                 setConfig({ ...config, brand: { ...config.brand, festiveDeals: next } });
                               }}
-                              className="h-8 rounded-lg border border-line px-2 text-xs"
+                              className="h-8 min-w-0 w-full rounded-lg border border-line px-2.5 text-xs"
                             />
                             <button
                               type="button"
