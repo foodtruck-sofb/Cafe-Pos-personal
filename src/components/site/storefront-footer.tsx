@@ -58,28 +58,22 @@ export function StorefrontFooter({
       {/* Left warm ember radial aura */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -left-24 bottom-16 size-80 rounded-full opacity-20 blur-3xl"
+        className="pointer-events-none absolute -left-24 bottom-16 size-72 rounded-full opacity-10 blur-3xl"
         style={{ backgroundColor: primaryColor }}
       />
 
-      {/* Right-edge smoky grilled kebab skewer (desktop & large tablet) */}
+      {/* Right-edge grilled kebab skewer (desktop) */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute right-0 top-0 bottom-16 hidden w-56 overflow-hidden lg:block xl:w-72"
+        className="pointer-events-none absolute right-2 bottom-14 hidden w-52 overflow-hidden lg:block xl:w-64"
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src="/brand/footer-smoke-kebab.webp"
+          src="/brand/footer-kebab.webp"
           alt=""
           loading="lazy"
           decoding="async"
-          className="h-full w-full object-cover object-right opacity-95"
-        />
-        <div
-          className="absolute inset-0"
-          style={{
-            background: "linear-gradient(90deg, #0A0503 0%, rgba(10,5,3,0.45) 35%, transparent 70%)",
-          }}
+          className="h-auto w-full object-contain opacity-90 drop-shadow-[0_14px_28px_rgba(0,0,0,0.9)]"
         />
       </div>
 
