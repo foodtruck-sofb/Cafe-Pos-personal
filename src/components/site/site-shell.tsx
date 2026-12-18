@@ -7,7 +7,6 @@ import {
   ArrowRight,
   Award,
   Bell,
-  Camera,
   Flame,
   Heart,
   Home,
@@ -15,8 +14,6 @@ import {
   LifeBuoy,
   MapPin,
   Menu,
-  MessageCircle,
-  Phone,
   Search,
   ShoppingBag,
   SlidersHorizontal,
@@ -34,6 +31,7 @@ import { CartProvider, useWebCart } from "./cart-context";
 import { CartDrawer } from "./cart-drawer";
 import { HelpTicketModal } from "./help-ticket-modal";
 import { PwaInstallAndPushManager } from "./pwa-install-and-push";
+import { StorefrontFooter } from "./storefront-footer";
 import { LiveOrderTrackingCard } from "./live-order-card";
 import { readCustomerSession, SESSION_EVENT, type CustomerSession } from "@/lib/customer-session";
 
@@ -694,124 +692,13 @@ function SiteShellInner({
           })}
         </nav>
 
-        {/* TasteHouse Clean Light 5-Column Footer */}
-        <footer className="border-t border-stone-200 bg-white text-stone-600">
-          <div className="mx-auto grid max-w-[1400px] gap-8 px-4 py-12 sm:px-6 md:grid-cols-5">
-            <div className="md:col-span-2 space-y-3">
-              <div className="flex items-center gap-2">
-                {config.brand.logoUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={config.brand.logoUrl} alt={config.brand.siteTitle} className="size-8 rounded-full object-cover" />
-                ) : (
-                  <span className="grid size-8 place-items-center rounded-full text-white" style={{ backgroundColor: effectivePrimary }}>
-                    <UtensilsCrossed className="size-4" />
-                  </span>
-                )}
-                <p className="font-display text-lg font-extrabold text-stone-900">{config.brand.siteTitle}</p>
-              </div>
-              <p className="max-w-sm text-xs leading-relaxed text-stone-500">
-                {config.brand.footerTagline || config.brand.tagline}
-              </p>
-              <div className="flex flex-wrap gap-2 pt-1">
-                {whatsappHref ? (
-                  <a href={whatsappHref} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white">
-                    <MessageCircle className="size-3.5" /> WhatsApp
-                  </a>
-                ) : null}
-                {config.contact.instagramUrl ? (
-                  <a href={config.contact.instagramUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-full border border-stone-200 bg-stone-50 px-3 py-1.5 text-xs font-semibold text-stone-700">
-                    <Camera className="size-3.5" /> {config.contact.instagramHandle || "Instagram"}
-                  </a>
-                ) : null}
-                {config.contact.facebookUrl ? (
-                  <a href={config.contact.facebookUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-full border border-stone-200 bg-stone-50 px-3 py-1.5 text-xs font-semibold text-stone-700">
-                    Facebook
-                  </a>
-                ) : null}
-                {config.contact.youtubeUrl ? (
-                  <a href={config.contact.youtubeUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-full border border-stone-200 bg-stone-50 px-3 py-1.5 text-xs font-semibold text-stone-700">
-                    YouTube
-                  </a>
-                ) : null}
-                {config.contact.twitterUrl ? (
-                  <a href={config.contact.twitterUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-full border border-stone-200 bg-stone-50 px-3 py-1.5 text-xs font-semibold text-stone-700">
-                    X / Twitter
-                  </a>
-                ) : null}
-                {(config.contact.customLinks ?? [])
-                  .filter((l) => l.group === "social" && l.label.trim() && l.url.trim())
-                  .map((link) => (
-                    <a
-                      key={link.id}
-                      href={link.url}
-                      target={/^https?:\/\//i.test(link.url) ? "_blank" : undefined}
-                      rel={/^https?:\/\//i.test(link.url) ? "noreferrer" : undefined}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-stone-200 bg-stone-50 px-3 py-1.5 text-xs font-semibold text-stone-700 hover:bg-stone-100"
-                    >
-                      {link.label}
-                    </a>
-                  ))}
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <p className="text-xs font-bold uppercase tracking-wider text-stone-900">Explore</p>
-              <ul className="space-y-1.5 text-xs">
-                {navLinks.map((item) => (
-                  <li key={item.id}>
-                    <Link href={item.href} className="hover:text-stone-900">{item.label}</Link>
-                  </li>
-                ))}
-                {(config.contact.customLinks ?? [])
-                  .filter((l) => l.group === "footer" && l.label.trim() && l.url.trim())
-                  .map((link) => (
-                    <li key={link.id}>
-                      {/^https?:\/\//i.test(link.url) ? (
-                        <a href={link.url} target="_blank" rel="noreferrer" className="hover:text-stone-900">
-                          {link.label}
-                        </a>
-                      ) : (
-                        <Link href={link.url} className="hover:text-stone-900">
-                          {link.label}
-                        </Link>
-                      )}
-                    </li>
-                  ))}
-              </ul>
-            </div>
-
-            <div className="space-y-2">
-              <p className="text-xs font-bold uppercase tracking-wider text-stone-900">Support &amp; Legal</p>
-              <ul className="space-y-1.5 text-xs">
-                <li><Link href="/onlineorders/order" className="hover:text-stone-900">Order Menu</Link></li>
-                <li><Link href="/onlineorders/offers" className="hover:text-stone-900">Offers &amp; Combos</Link></li>
-                <li><Link href="/onlineorders/rewards" className="hover:text-stone-900">Loyalty Rewards</Link></li>
-                <li><Link href="/onlineorders/p/terms" className="hover:text-stone-900">Terms &amp; Conditions</Link></li>
-                <li><Link href="/onlineorders/p/privacy" className="hover:text-stone-900">Privacy Policy</Link></li>
-              </ul>
-            </div>
-
-            <div className="space-y-2">
-              <p className="text-xs font-bold uppercase tracking-wider text-stone-900">Contact &amp; Pickup</p>
-              <ul className="space-y-1.5 text-xs">
-                {config.contact.phone ? <li className="flex items-center gap-1.5"><Phone className="size-3.5" /> {config.contact.phone}</li> : null}
-                {config.contact.address ? <li className="flex items-start gap-1.5"><MapPin className="mt-0.5 size-3.5 shrink-0" /> <span>{config.contact.address}</span></li> : null}
-                <li className="pt-2">
-                  <Link
-                    href="/onlineorders/order"
-                    className="inline-flex items-center rounded-full px-4 py-2 text-xs font-bold text-white"
-                    style={{ backgroundColor: effectivePrimary }}
-                  >
-                    Order Pickup →
-                  </Link>
-                </li>
-              </ul>
-            </div>
-          </div>
-          <div className="border-t border-stone-200 px-4 py-4 text-center text-xs text-stone-400">
-            {config.brand.copyrightText}
-          </div>
-        </footer>
+        {/* Redesigned Charcoal-Ember 4-Column Footer */}
+        <StorefrontFooter
+          config={config}
+          navLinks={navLinks}
+          whatsappHref={whatsappHref}
+          primaryColor={effectivePrimary}
+        />
         <HelpTicketModal open={helpOpen} onClose={() => setHelpOpen(false)} primaryColor={effectivePrimary} isLight={true} />
         <PwaInstallAndPushManager siteTitle={config.brand.siteTitle} primaryColor={effectivePrimary} />
       </div>
@@ -920,8 +807,8 @@ function SiteShellInner({
                   key={item.id}
                   href={item.href}
                   className={cn(
-                    "whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-bold uppercase tracking-wider transition",
-                    active ? "text-white shadow-xs" : "opacity-75 hover:opacity-100",
+                    "ft-pill-spring relative whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-bold uppercase tracking-wider transition",
+                    active ? "text-white shadow-sm" : "opacity-80 hover:opacity-100 hover:bg-white/5",
                   )}
                   style={active ? { backgroundColor: config.brand.primaryColor } : undefined}
                 >
@@ -1096,173 +983,12 @@ function SiteShellInner({
         })}
       </nav>
 
-      <footer
-        className="mt-10"
-        style={{
-          backgroundColor: isDark ? "#080706" : "#141210",
-          color: "#e7e5e4",
-          borderTop: `1px solid ${borderCol}`,
-        }}
-      >
-        <div className="mx-auto grid max-w-6xl gap-8 px-4 py-12 sm:px-6 md:grid-cols-4">
-          <div className="md:col-span-2 space-y-3">
-            <div className="flex items-center gap-2.5">
-              {config.brand.logoUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={config.brand.logoUrl} alt={config.brand.siteTitle} className="h-9 w-auto rounded-lg object-contain" />
-              ) : (
-                <span
-                  className="grid size-8 place-items-center rounded-lg text-white"
-                  style={{ backgroundColor: config.brand.primaryColor }}
-                >
-                  <Flame className="size-4" />
-                </span>
-              )}
-              <p className="font-display text-lg font-extrabold text-white">{config.brand.siteTitle}</p>
-            </div>
-            <p className="max-w-md text-sm text-stone-400">{config.brand.footerTagline || config.brand.tagline}</p>
-            <div className="flex flex-wrap gap-2 pt-2">
-              {whatsappHref ? (
-                <a
-                  href={whatsappHref}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-emerald-500"
-                >
-                  <MessageCircle className="size-3.5" /> WhatsApp
-                </a>
-              ) : null}
-              {config.contact.instagramUrl ? (
-                <a
-                  href={config.contact.instagramUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-white/20"
-                >
-                  <Camera className="size-3.5" /> {config.contact.instagramHandle || "Instagram"}
-                </a>
-              ) : null}
-              {config.contact.facebookUrl ? (
-                <a
-                  href={config.contact.facebookUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-white/20"
-                >
-                  Facebook
-                </a>
-              ) : null}
-              {config.contact.youtubeUrl ? (
-                <a
-                  href={config.contact.youtubeUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-white/20"
-                >
-                  YouTube
-                </a>
-              ) : null}
-              {config.contact.twitterUrl ? (
-                <a
-                  href={config.contact.twitterUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-white/20"
-                >
-                  X / Twitter
-                </a>
-              ) : null}
-              {config.contact.googleMapsUrl ? (
-                <a
-                  href={config.contact.googleMapsUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-white/20"
-                >
-                  <MapPin className="size-3.5" /> Directions
-                </a>
-              ) : null}
-              {(config.contact.customLinks ?? [])
-                .filter((l) => l.group === "social" && l.label.trim() && l.url.trim())
-                .map((link) => (
-                  <a
-                    key={link.id}
-                    href={link.url}
-                    target={/^https?:\/\//i.test(link.url) ? "_blank" : undefined}
-                    rel={/^https?:\/\//i.test(link.url) ? "noreferrer" : undefined}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-white/20"
-                  >
-                    {link.label}
-                  </a>
-                ))}
-            </div>
-          </div>
-
-          <div className="space-y-2.5">
-            <p className="text-xs font-bold uppercase tracking-wider text-stone-400">Quick Links</p>
-            <ul className="space-y-1.5 text-sm">
-              {navLinks.map((item) => (
-                <li key={item.id}>
-                  <Link href={item.href} className="text-stone-300 hover:text-white">
-                    {item.label}
-                  </Link>
-                </li>
-              ))}
-              {(config.contact.customLinks ?? [])
-                .filter((l) => l.group === "footer" && l.label.trim() && l.url.trim())
-                .map((link) => (
-                  <li key={link.id}>
-                    {/^https?:\/\//i.test(link.url) ? (
-                      <a href={link.url} target="_blank" rel="noreferrer" className="text-stone-300 hover:text-white">
-                        {link.label}
-                      </a>
-                    ) : (
-                      <Link href={link.url} className="text-stone-300 hover:text-white">
-                        {link.label}
-                      </Link>
-                    )}
-                  </li>
-                ))}
-            </ul>
-          </div>
-
-          <div className="space-y-2.5">
-            <p className="text-xs font-bold uppercase tracking-wider text-stone-400">Visit &amp; Order</p>
-            <ul className="space-y-1.5 text-sm text-stone-300">
-              {config.contact.phone ? (
-                <li className="flex items-center gap-1.5">
-                  <Phone className="size-3.5 shrink-0 text-stone-400" /> {config.contact.phone}
-                </li>
-              ) : null}
-              {config.contact.operatingHours ? (
-                <li className="text-xs text-stone-400">
-                  Hours: <span className="text-stone-200">{config.contact.operatingHours}</span>
-                </li>
-              ) : null}
-              {config.contact.email ? (
-                <li className="text-xs text-stone-300">{config.contact.email}</li>
-              ) : null}
-              {config.contact.address ? (
-                <li className="flex items-start gap-1.5">
-                  <MapPin className="mt-0.5 size-3.5 shrink-0 text-stone-400" /> <span>{config.contact.address}</span>
-                </li>
-              ) : null}
-              <li className="pt-2">
-                <Link
-                  href="/onlineorders/order"
-                  className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold text-white"
-                  style={{ backgroundColor: config.brand.primaryColor }}
-                >
-                  Order Pickup Online →
-                </Link>
-              </li>
-            </ul>
-          </div>
-        </div>
-        <div className="border-t border-white/10 px-4 py-4 text-center text-xs text-stone-500">
-          {config.brand.copyrightText}
-        </div>
-      </footer>
+      <StorefrontFooter
+        config={config}
+        navLinks={navLinks}
+        whatsappHref={whatsappHref}
+        primaryColor={config.brand.primaryColor}
+      />
 
       {locModalOpen ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs">
