@@ -194,7 +194,7 @@ export function StorefrontReviewsSection({
                         }`}
                       >
                         <ShieldCheck className="size-3" />
-                        {rev.orderNumber ? `Order #${rev.orderNumber}` : rev.source === "google" ? "Google Review" : "Verified"}
+                        {rev.source === "google" ? "Google Review" : "Verified Order"}
                       </span>
                     ) : null}
                   </div>

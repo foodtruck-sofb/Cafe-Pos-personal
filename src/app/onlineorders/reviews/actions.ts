@@ -24,8 +24,8 @@ export async function submitPublicStoreReviewAction(input: {
       ok: true as const,
       review: {
         id: review.id,
-        orderId: review.orderId,
-        orderNumber: review.orderNumber,
+        orderId: null,
+        orderNumber: null,
         customerName: review.customerName,
         foodRating: review.foodRating,
         deliveryRating: review.deliveryRating,

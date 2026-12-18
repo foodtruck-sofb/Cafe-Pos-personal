@@ -311,8 +311,8 @@ export async function listPublicReviews(
   return {
     reviews: rows.map((r) => ({
       id: r.id,
-      orderId: r.orderId,
-      orderNumber: r.orderNumber,
+      orderId: null,
+      orderNumber: null,
       customerName: r.customerName,
       foodRating: r.foodRating,
       deliveryRating: r.deliveryRating,
