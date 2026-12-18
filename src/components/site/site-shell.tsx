@@ -120,9 +120,11 @@ function SiteShellInner({
   const [searchFocused, setSearchFocused] = useState(false);
   const [activeIdx, setActiveIdx] = useState(-1);
   const [pendingFromPath, setPendingFromPath] = useState<string | null>(null);
+  const [pendingTargetPath, setPendingTargetPath] = useState<string | null>(null);
   const [customerSession, setCustomerSession] = useState<CustomerSession | null>(null);
   const [helpOpen, setHelpOpen] = useState(false);
   const navPending = pendingFromPath === pathname;
+  const activeNavPath = navPending && pendingTargetPath ? pendingTargetPath : pathname;
   const searchBoxRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -153,14 +155,58 @@ function SiteShellInner({
       if (!a) return;
       const href = a.getAttribute("href");
       if (!href || href.startsWith("http") || href.startsWith("mailto:") || href.startsWith("#")) return;
-      if (href !== pathname && !e.metaKey && !e.ctrlKey && !e.shiftKey) {
-        setPendingFromPath(pathname);
+      if (!e.metaKey && !e.ctrlKey && !e.shiftKey) {
+        try {
+          const target = new URL(href, window.location.origin);
+          if (target.pathname !== pathname) {
+            setPendingFromPath(pathname);
+            setPendingTargetPath(target.pathname);
+          }
+        } catch {
+          // ignore malformed href
+        }
         setMobileOpen(false);
       }
     };
     document.addEventListener("click", onLinkClick);
     return () => document.removeEventListener("click", onLinkClick);
   }, [pathname]);
+
+  useEffect(() => {
+    if (!navPending) return;
+    const timer = window.setTimeout(() => {
+      setPendingFromPath(null);
+      setPendingTargetPath(null);
+    }, 8000);
+    return () => window.clearTimeout(timer);
+  }, [navPending]);
+
+  useEffect(() => {
+    const coreRoutes = [
+      "/onlineorders",
+      "/onlineorders/order",
+      "/onlineorders/offers",
+      "/onlineorders/rewards",
+      "/onlineorders/find-us",
+    ];
+    const run = () => {
+      for (const route of coreRoutes) {
+        if (route !== pathname) {
+          router.prefetch(route);
+        }
+      }
+    };
+    const w = window as unknown as {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof w.requestIdleCallback === "function") {
+      const id = w.requestIdleCallback(run, { timeout: 1500 });
+      return () => w.cancelIdleCallback?.(id);
+    }
+    const tid = window.setTimeout(run, 400);
+    return () => window.clearTimeout(tid);
+  }, [pathname, router]);
 
   useEffect(() => {
     const onDocClick = (e: MouseEvent) => {
@@ -601,11 +647,12 @@ function SiteShellInner({
             <nav className="space-y-1 rounded-2xl border border-stone-200/80 bg-white p-2.5 shadow-2xs" aria-label="Sidebar navigation">
               {navLinks.map((item) => {
                 const Icon = sidebarIconFor(item.href);
-                const active = pathname === item.href;
+                const active = activeNavPath === item.href;
                 return (
                   <Link
                     key={item.id}
                     href={item.href}
+                    prefetch={true}
                     className={cn(
                       "flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-bold transition",
                       active ? "text-white shadow-xs" : "text-stone-600 hover:bg-stone-50 hover:text-stone-900",
@@ -652,7 +699,7 @@ function SiteShellInner({
             { href: "/onlineorders/rewards", label: customerSession ? "Account" : "Account", icon: UserRound, center: false },
           ].map((item) => {
             const Icon = item.icon;
-            const active = pathname === item.href;
+            const active = activeNavPath === item.href;
             if (item.center) {
               return (
                 <button
@@ -682,7 +729,8 @@ function SiteShellInner({
               <Link
                 key={item.label}
                 href={item.href}
-                className="flex flex-col items-center justify-center gap-0.5 rounded-xl py-1 text-[10px] font-bold"
+                prefetch={true}
+                className="flex flex-col items-center justify-center gap-0.5 rounded-xl py-1 text-[10px] font-bold active:scale-95 transition-transform"
                 style={{ color: active ? effectivePrimary : "#78716c" }}
               >
                 <Icon className="size-4" />
@@ -801,11 +849,12 @@ function SiteShellInner({
 
           <nav className="hidden items-center gap-1 md:flex" aria-label="Main navigation">
             {navLinks.map((item) => {
-              const active = pathname === item.href;
+              const active = activeNavPath === item.href;
               return (
                 <Link
                   key={item.id}
                   href={item.href}
+                  prefetch={true}
                   className={cn(
                     "ft-pill-spring relative whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-bold uppercase tracking-wider transition",
                     active ? "text-white shadow-sm" : "opacity-80 hover:opacity-100 hover:bg-white/5",
@@ -963,12 +1012,13 @@ function SiteShellInner({
           { href: "/onlineorders/rewards", label: "Account", icon: UserRound },
         ].map((item) => {
           const Icon = item.icon;
-          const active = pathname === item.href;
+          const active = activeNavPath === item.href;
           return (
             <Link
               key={item.href}
               href={item.href}
-              className="flex flex-col items-center justify-center gap-0.5 rounded-xl py-1 text-[10px] font-bold transition"
+              prefetch={true}
+              className="flex flex-col items-center justify-center gap-0.5 rounded-xl py-1 text-[10px] font-bold active:scale-95 transition-transform"
               style={{ color: active ? config.brand.accentColor : mutedCol }}
             >
               <span

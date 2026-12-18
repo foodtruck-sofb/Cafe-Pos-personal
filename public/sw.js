@@ -1,5 +1,7 @@
 /* Ash & Flames Customer PWA Service Worker */
-const CACHE_NAME = "af-pwa-v1";
+const CACHE_NAME = "af-pwa-v2";
+const MEDIA_CACHE = "af-pwa-media-v2";
+const MAX_MEDIA_ENTRIES = 80;
 const OFFLINE_URL = "/offline";
 const PRECACHE_ASSETS = [
   OFFLINE_URL,
@@ -7,6 +9,15 @@ const PRECACHE_ASSETS = [
   "/pwa-icons/icon-512.png",
   "/brand/profile.png",
 ];
+
+async function trimCache(cacheName, maxEntries) {
+  const cache = await caches.open(cacheName);
+  const keys = await cache.keys();
+  if (keys.length > maxEntries) {
+    const removeCount = keys.length - maxEntries;
+    await Promise.all(keys.slice(0, removeCount).map((key) => cache.delete(key)));
+  }
+}
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -18,13 +29,14 @@ self.addEventListener("install", (event) => {
 });
 
 self.addEventListener("activate", (event) => {
+  const validCaches = new Set([CACHE_NAME, MEDIA_CACHE]);
   event.waitUntil(
-    caches
-      .keys()
-      .then((keys) =>
-        Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))),
-      )
-      .then(() => self.clients.claim()),
+    Promise.all([
+      caches
+        .keys()
+        .then((keys) => Promise.all(keys.filter((k) => !validCaches.has(k)).map((k) => caches.delete(k)))),
+      self.registration.navigationPreload ? self.registration.navigationPreload.enable().catch(() => undefined) : Promise.resolve(),
+    ]).then(() => self.clients.claim()),
   );
 });
 
@@ -41,9 +53,10 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  // Never intercept API calls, auth, admin, POS, KDS, or media streams
+  // Never intercept operational API calls, auth, admin, POS, KDS, or media streams
+  const isPublicMediaApi = url.pathname.startsWith("/api/media/");
   if (
-    url.pathname.startsWith("/api/") ||
+    (!isPublicMediaApi && url.pathname.startsWith("/api/")) ||
     url.pathname.startsWith("/dashboard") ||
     url.pathname.startsWith("/pos") ||
     url.pathname.startsWith("/kitchen") ||
@@ -54,29 +67,53 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // HTML navigations: Network first with offline fallback
+  // HTML navigations: Network first with Navigation Preload + offline fallback
   if (req.mode === "navigate") {
     event.respondWith(
-      fetch(req).catch(async () => {
-        const cached = await caches.match(OFFLINE_URL);
-        return cached || new Response("Offline", { status: 503, headers: { "Content-Type": "text/plain" } });
+      (async () => {
+        try {
+          const preload = await event.preloadResponse;
+          if (preload) return preload;
+          return await fetch(req);
+        } catch {
+          const cached = await caches.match(OFFLINE_URL);
+          return cached || new Response("Offline", { status: 503, headers: { "Content-Type": "text/plain" } });
+        }
+      })(),
+    );
+    return;
+  }
+
+  // Immutable hashed Next.js static chunks: Cache-First
+  if (url.pathname.startsWith("/_next/static/")) {
+    event.respondWith(
+      caches.open(CACHE_NAME).then(async (cache) => {
+        const cached = await cache.match(req);
+        if (cached) return cached;
+        const res = await fetch(req);
+        if (res && res.ok) cache.put(req, res.clone());
+        return res;
       }),
     );
     return;
   }
 
-  // Static PWA assets & brand icons: Stale-while-revalidate
+  // Brand icons, optimized food images & uploaded media: Stale-While-Revalidate (bounded)
   if (
     url.pathname.startsWith("/pwa-icons/") ||
     url.pathname.startsWith("/brand/") ||
-    url.pathname.startsWith("/_next/static/")
+    url.pathname.startsWith("/_next/image") ||
+    url.pathname.startsWith("/uploads/") ||
+    isPublicMediaApi
   ) {
     event.respondWith(
-      caches.open(CACHE_NAME).then(async (cache) => {
+      caches.open(MEDIA_CACHE).then(async (cache) => {
         const cached = await cache.match(req);
         const networkFetch = fetch(req)
           .then((res) => {
-            if (res && res.ok) cache.put(req, res.clone());
+            if (res && res.ok) {
+              cache.put(req, res.clone()).then(() => trimCache(MEDIA_CACHE, MAX_MEDIA_ENTRIES)).catch(() => undefined);
+            }
             return res;
           })
           .catch(() => cached);
