@@ -15,7 +15,10 @@ export async function GET(req: Request) {
   const localList: PincodeEntry[] = cityEntry?.pincodes ?? [];
 
   if (!city.trim()) {
-    return NextResponse.json({ pincodes: localList });
+    return NextResponse.json(
+    { pincodes: localList },
+    { headers: { "Cache-Control": "public, max-age=86400, stale-while-revalidate=604800" } },
+  );
   }
 
   // Try live India Post lookup and merge with built-in list
@@ -42,14 +45,20 @@ export async function GET(req: Request) {
             byPin.set(po.Pincode, { pincode: po.Pincode, area: po.Name });
           }
         }
-        return NextResponse.json({
-          pincodes: [...byPin.values()].sort((a, b) => a.pincode.localeCompare(b.pincode)),
-        });
+        return NextResponse.json(
+          {
+            pincodes: [...byPin.values()].sort((a, b) => a.pincode.localeCompare(b.pincode)),
+          },
+          { headers: { "Cache-Control": "public, max-age=86400, stale-while-revalidate=604800" } },
+        );
       }
     }
   } catch {
     // Fall back gracefully to local directory
   }
 
-  return NextResponse.json({ pincodes: localList });
+  return NextResponse.json(
+    { pincodes: localList },
+    { headers: { "Cache-Control": "public, max-age=86400, stale-while-revalidate=604800" } },
+  );
 }

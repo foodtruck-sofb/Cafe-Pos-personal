@@ -13,7 +13,6 @@ import {
   Plus,
   ShieldCheck,
   Sparkles,
-  Star,
   UtensilsCrossed,
 } from "lucide-react";
 import type { WebsiteConfig } from "@/lib/website-config";
@@ -338,9 +337,7 @@ export function EmberGrillStorefront({
                       {p.displayName}
                     </h3>
                     <div className="mt-0.5 flex items-center gap-1 text-[10px] font-semibold text-stone-500">
-                      <Star className="size-3 fill-amber-400 text-amber-400" />
-                      <span className="font-bold text-stone-700">4.8</span>
-                      <span>· {p.calories ? `${p.calories} kcal` : p.categoryName}</span>
+                      <span>{p.calories ? `${p.calories} kcal` : p.categoryName}</span>
                     </div>
                   </div>
 

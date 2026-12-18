@@ -15,7 +15,6 @@ import {
   Plus,
   ShieldCheck,
   Sparkles,
-  Star,
   Tag,
   UtensilsCrossed,
 } from "lucide-react";
@@ -386,9 +385,6 @@ export function TasteHouseStorefront({
                   <div className="mt-3 flex items-center justify-between border-t border-stone-100 pt-2.5">
                     <div>
                       <span className="font-display text-sm font-extrabold text-stone-900">{fmt(price)}</span>
-                      <span className="ml-1.5 inline-flex items-center gap-0.5 text-[10px] font-bold text-amber-500">
-                        <Star className="size-3 fill-amber-400" /> 4.8
-                      </span>
                     </div>
                     <button
                       type="button"

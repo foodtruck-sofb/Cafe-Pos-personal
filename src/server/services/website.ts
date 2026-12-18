@@ -1178,8 +1178,9 @@ export async function verifyWebsiteRazorpayPayment(
       await transitionOrder(tx, { kind: "provider", businessId, provider: "razorpay" }, order.id, "confirmed", {
         reason: "Online payment verified via Razorpay Checkout",
       });
+      return { paid: true, status: "confirmed" };
     }
-    return { paid: st.status === "paid", status: "confirmed" };
+    return { paid: st.status === "paid", status: order.status };
   });
 }
 

@@ -1,35 +1,29 @@
-import { Skeleton } from "@/components/ui/skeleton";
-
-export default function AdminLoading() {
+export default function AdminRouteLoading() {
   return (
-    <div className="space-y-6" aria-busy="true" aria-label="Loading module">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+    <div className="space-y-6 animate-pulse" aria-busy="true" aria-label="Loading module">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-2">
-          <Skeleton width="12rem" height="1.75rem" />
-          <Skeleton width="22rem" height="0.875rem" className="max-w-full" />
+          <div className="h-7 w-48 rounded-xl bg-line/70" />
+          <div className="h-4 w-72 rounded-lg bg-line/50" />
         </div>
-        <Skeleton width="8.5rem" height="2.5rem" className="rounded-full" />
+        <div className="h-10 w-32 rounded-full bg-line/70" />
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Skeleton height="6.25rem" className="rounded-2xl" />
-        <Skeleton height="6.25rem" className="rounded-2xl" />
-        <Skeleton height="6.25rem" className="rounded-2xl" />
-        <Skeleton height="6.25rem" className="rounded-2xl" />
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} className="h-28 rounded-3xl bg-surface ring-1 ring-line p-5 space-y-3">
+            <div className="h-3 w-24 rounded bg-line/60" />
+            <div className="h-7 w-20 rounded-lg bg-line/80" />
+          </div>
+        ))}
       </div>
 
-      <div className="rounded-2xl border border-line bg-surface p-4 space-y-3">
-        <div className="flex flex-wrap gap-2">
-          <Skeleton width="14rem" height="2.25rem" className="rounded-full" />
-          <Skeleton width="8rem" height="2.25rem" className="rounded-full" />
-          <Skeleton width="8rem" height="2.25rem" className="rounded-full" />
-        </div>
-        <div className="space-y-2 pt-2">
-          <Skeleton height="2.75rem" />
-          <Skeleton height="2.75rem" />
-          <Skeleton height="2.75rem" />
-          <Skeleton height="2.75rem" />
-          <Skeleton height="2.75rem" />
+      <div className="rounded-3xl bg-surface ring-1 ring-line p-6 space-y-4">
+        <div className="h-5 w-40 rounded bg-line/70" />
+        <div className="space-y-3">
+          {[0, 1, 2, 3, 4].map((row) => (
+            <div key={row} className="h-12 rounded-2xl bg-canvas/80" />
+          ))}
         </div>
       </div>
     </div>

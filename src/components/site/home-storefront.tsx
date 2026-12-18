@@ -14,7 +14,6 @@ import {
   Search,
   SlidersHorizontal,
   Sparkles,
-  Star,
   Tag,
   UtensilsCrossed,
 } from "lucide-react";
@@ -426,9 +425,6 @@ export function HomeStorefront({
                     <div className="mt-3.5 space-y-1">
                       <div className="flex items-center justify-between gap-2">
                         <h3 className="font-display text-base font-extrabold line-clamp-1">{p.displayName}</h3>
-                        <span className="inline-flex items-center gap-0.5 text-xs font-bold text-amber-400 shrink-0">
-                          <Star className="size-3.5 fill-amber-400" /> 4.9
-                        </span>
                       </div>
                       <p className="line-clamp-2 text-xs leading-relaxed" style={{ color: mutedCol }}>
                         {p.description || (p.calories ? `${p.calories} kcal · Freshly prepared to order` : "Freshly prepared to order")}
