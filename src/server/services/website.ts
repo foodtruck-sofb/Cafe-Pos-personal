@@ -452,9 +452,16 @@ async function buildCustomerPortal(db: Db, businessId: string, cust: PortalCusto
       publicToken: s.orders.publicToken,
       fulfillment: s.orders.fulfillment,
       paymentStatus: s.orders.paymentStatus,
+      subtotalPaise: s.orders.subtotalPaise,
+      discountPaise: s.orders.discountPaise,
+      chargesPaise: s.orders.chargesPaise,
+      taxPaise: s.orders.taxPaise,
       totalPaise: s.orders.totalPaise,
+      couponCode: s.orders.couponCode,
+      deliveryAddress: s.orders.deliveryAddress,
       status: s.orders.status,
       placedAt: s.orders.placedAt,
+      completedAt: s.orders.completedAt,
     })
     .from(s.orders)
     .where(and(eq(s.orders.businessId, businessId), eq(s.orders.customerId, cust.id), sql`${s.orders.status} != 'cancelled'`))
@@ -519,6 +526,17 @@ async function buildCustomerPortal(db: Db, businessId: string, cust: PortalCusto
     modsByItem.set(m.orderItemId, arr);
   }
 
+  const chargeRows = recentOrderIds.length
+    ? await db
+        .select({
+          orderId: s.orderCharges.orderId,
+          name: s.orderCharges.name,
+          amountPaise: s.orderCharges.amountPaise,
+        })
+        .from(s.orderCharges)
+        .where(inArray(s.orderCharges.orderId, recentOrderIds))
+    : [];
+
   const passes = await db
     .select({
       id: s.customerMealPasses.id,
@@ -571,6 +589,10 @@ async function buildCustomerPortal(db: Db, businessId: string, cust: PortalCusto
     recentOrders: recentOrderRows.map((o) => ({
       ...o,
       placedAt: o.placedAt.toISOString(),
+      completedAt: o.completedAt ? o.completedAt.toISOString() : null,
+      charges: chargeRows
+        .filter((c) => c.orderId === o.id)
+        .map((c) => ({ name: c.name, amountPaise: c.amountPaise })),
       items: itemRows
         .filter((i) => i.orderId === o.id && i.variantId)
         .map((i) => ({

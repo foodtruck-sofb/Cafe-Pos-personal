@@ -30,6 +30,7 @@ import type { WebsiteConfig } from "@/lib/website-config";
 import type { SpecialOccasion } from "@/server/db/schema/people";
 import { useWebCart } from "@/components/site/cart-context";
 import { HelpTicketModal } from "@/components/site/help-ticket-modal";
+import { OrderReceiptModal, type ReceiptOrderData } from "@/components/site/order-receipt-modal";
 import {
   changeCustomerPasswordAction,
   getAuthenticatedPortalAction,
@@ -90,6 +91,19 @@ export function RewardsClient({
   const [sessionName, setSessionName] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [helpOrderNum, setHelpOrderNum] = useState<string | null>(null);
+  const [receiptOrder, setReceiptOrder] = useState<ReceiptOrderData | null>(null);
+  const [accountTab, setAccountTab] = useState<"orders" | "rewards" | "occasions" | "profile">("rewards");
+
+  const cardSurface = themeIsLight
+    ? "border-stone-200 bg-white text-stone-900"
+    : "border-white/10 bg-[#1B1917] text-[#F2E8D8]";
+  const subSurface = themeIsLight
+    ? "border-stone-200 bg-stone-50 text-stone-700"
+    : "border-white/10 bg-[#121110] text-[#F2E8D8]/85";
+  const mutedCls = themeIsLight ? "text-stone-500" : "text-[#F2E8D8]/60";
+  const inputThemeCls = themeIsLight
+    ? "border-stone-200 bg-stone-50 text-stone-900 placeholder:text-stone-400"
+    : "border-white/15 bg-[#121110] text-[#F2E8D8] placeholder:text-[#F2E8D8]/40";
 
   const [birthday, setBirthday] = useState("");
   const [anniversary, setAnniversary] = useState("");
@@ -440,21 +454,63 @@ export function RewardsClient({
         </div>
       ) : (
         <div className="space-y-6">
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-200 bg-emerald-50/80 px-4 py-2.5 text-xs">
-            <div className="flex items-center gap-2 font-semibold text-emerald-900">
-              <span className="size-2 rounded-full bg-emerald-500" />
-              Signed in as <span className="font-bold">{sessionName || data.fullName}</span> ({data.phone})
+          {/* Swiggy-style Account Header Card */}
+          <div className={`rounded-3xl border p-5 sm:p-6 shadow-xs ${cardSurface}`}>
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="size-2.5 rounded-full bg-emerald-500" />
+                  <h2 className="font-display text-xl font-extrabold">{sessionName || data.fullName}</h2>
+                </div>
+                <p className={`mt-0.5 text-xs ${mutedCls}`}>
+                  {data.phone}
+                  {data.email ? ` · ${data.email}` : ""}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setHelpOrderNum("")}
+                  className="inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-bold transition hover:opacity-85"
+                  style={{ borderColor: themePrimary, color: themePrimary }}
+                >
+                  <LifeBuoy className="size-3.5" /> Help
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSignOut}
+                  className={`inline-flex items-center gap-1 rounded-full border px-3.5 py-1.5 text-xs font-bold transition ${subSurface}`}
+                >
+                  <LogOut className="size-3.5" /> Sign Out
+                </button>
+              </div>
             </div>
-            <button
-              type="button"
-              onClick={handleSignOut}
-              className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-white px-2.5 py-1 text-[11px] font-bold text-emerald-900 hover:bg-emerald-100"
-            >
-              <LogOut className="size-3" />
-              Sign Out
-            </button>
+
+            {/* Segmented Account Tabs */}
+            <div className={`mt-5 flex flex-wrap gap-1.5 rounded-2xl border p-1.5 ${subSurface}`}>
+              {[
+                { id: "rewards", label: `Rewards & Punch (${data.pointsBalance} pts)` },
+                { id: "orders", label: `My Orders (${data.recentOrders.length})` },
+                { id: "occasions", label: "Special Days" },
+                { id: "profile", label: "Profile & Security" },
+              ].map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setAccountTab(t.id as typeof accountTab)}
+                  className={`flex-1 min-w-[120px] rounded-xl px-3 py-2 text-xs font-extrabold transition ${
+                    accountTab === t.id ? "text-white shadow-xs" : mutedCls
+                  }`}
+                  style={accountTab === t.id ? { backgroundColor: themePrimary } : undefined}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
           </div>
 
+          {accountTab === "rewards" ? (
+          <>
           {/* Points & Punch Card */}
           <div className="grid gap-5 md:grid-cols-2">
             <div className="rounded-3xl border border-brand-200 bg-gradient-to-br from-brand-900 to-brand-800 p-6 text-white shadow-lg">
@@ -595,7 +651,11 @@ export function RewardsClient({
           ) : null}
 
           {/* Special Days & Surprise Celebrations */}
-          <div className="rounded-3xl border border-amber-200 bg-gradient-to-br from-amber-50/70 to-orange-50/40 p-6 shadow-xs space-y-4">
+          </>
+          ) : null}
+
+          {accountTab === "occasions" ? (
+          <div className={`rounded-3xl border p-6 shadow-xs space-y-4 ${cardSurface}`}>
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-orange-700">
@@ -745,8 +805,10 @@ export function RewardsClient({
             {celebrationsMsg ? <p className="text-xs font-semibold text-emerald-700">{celebrationsMsg}</p> : null}
             {celebrationsErr ? <p className="text-xs font-semibold text-red-600">{celebrationsErr}</p> : null}
           </div>
+          ) : null}
 
           {/* Account Details & Password */}
+          {accountTab === "profile" ? (
           <div className="grid gap-5 md:grid-cols-2">
             <form
               onSubmit={async (e) => {
@@ -787,7 +849,7 @@ export function RewardsClient({
                   required
                   value={profileName}
                   onChange={(e) => setProfileName(e.target.value)}
-                  className="mt-1 h-10 w-full rounded-xl border border-line bg-canvas px-3 text-xs font-medium text-ink"
+                  className={`mt-1 h-10 w-full rounded-xl border px-3 text-xs font-medium ${inputThemeCls}`}
                 />
               </div>
               <div>
@@ -900,9 +962,11 @@ export function RewardsClient({
               </button>
             </form>
           </div>
+          ) : null}
 
           {/* Order History with Status, Live Tracking & Working Reorder */}
-          <div className="rounded-3xl border border-line bg-surface p-6 shadow-xs">
+          {accountTab === "orders" ? (
+          <div className={`rounded-3xl border p-6 shadow-xs ${cardSurface}`}>
             <div className="flex items-center justify-between">
               <h2 className="font-display text-lg font-extrabold text-ink">Your Orders</h2>
               <Link href="/onlineorders/order" className="text-xs font-bold text-brand-700 hover:underline">
@@ -941,32 +1005,39 @@ export function RewardsClient({
                         </p>
                       </div>
                       <div className="flex flex-wrap items-center gap-2">
-                        {ord.publicToken ? (
+                        {active && ord.publicToken ? (
                           <Link
                             href={`/o/${ord.publicToken}`}
-                            className={
-                              active
-                                ? "inline-flex items-center gap-1.5 rounded-xl bg-brand-800 px-3.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-brand-900"
-                                : "inline-flex items-center gap-1.5 rounded-xl border border-line bg-canvas px-3.5 py-2 text-xs font-bold text-ink hover:bg-brand-50"
-                            }
+                            className="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold text-white shadow-xs"
+                            style={{ backgroundColor: themePrimary }}
                           >
                             <ExternalLink className="size-3.5" />
-                            {active ? "Track Live →" : "View Receipt"}
+                            Track Live →
                           </Link>
-                        ) : null}
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setReceiptOrder(ord as ReceiptOrderData)}
+                            className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-bold ${subSurface}`}
+                          >
+                            <ExternalLink className="size-3.5" />
+                            View Receipt
+                          </button>
+                        )}
                         {!active && ord.items.length > 0 ? (
                           <button
                             type="button"
                             onClick={() => handleReorder(ord)}
-                            className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-canvas px-3.5 py-2 text-xs font-bold text-ink hover:bg-brand-50"
+                            className="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold text-white"
+                            style={{ backgroundColor: themePrimary }}
                           >
-                            <ShoppingBag className="size-3.5" /> Order Again
+                            <ShoppingBag className="size-3.5" /> Reorder
                           </button>
                         ) : null}
                         <button
                           type="button"
                           onClick={() => setHelpOrderNum(ord.orderNumber)}
-                          className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-canvas px-3 py-2 text-xs font-bold text-muted hover:text-ink hover:bg-brand-50"
+                          className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold ${subSurface}`}
                         >
                           <LifeBuoy className="size-3.5" /> Need Help
                         </button>
@@ -977,6 +1048,7 @@ export function RewardsClient({
               </div>
             )}
           </div>
+          ) : null}
         </div>
       )}
 
@@ -1001,6 +1073,16 @@ export function RewardsClient({
         open={helpOrderNum !== null}
         onClose={() => setHelpOrderNum(null)}
         prefillOrderNumber={helpOrderNum ?? ""}
+        primaryColor={themePrimary}
+        isLight={themeIsLight}
+      />
+      <OrderReceiptModal
+        order={receiptOrder}
+        businessName={businessName}
+        fmt={fmt}
+        onClose={() => setReceiptOrder(null)}
+        onReorder={(ord) => handleReorder(ord as PortalData["recentOrders"][number])}
+        onHelp={(num) => setHelpOrderNum(num)}
         primaryColor={themePrimary}
         isLight={themeIsLight}
       />

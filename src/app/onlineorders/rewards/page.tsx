@@ -33,9 +33,11 @@ export default async function RewardsPage() {
 
   return (
     <>
-      <section className="px-4 py-12 text-center sm:px-6" style={{ borderBottom: "1px solid var(--site-border)" }}>
-        <h1 className="font-display text-3xl font-extrabold sm:text-4xl">{cfg.title}</h1>
-        <p className="mx-auto mt-2 max-w-2xl text-sm sm:text-base" style={{ color: "var(--site-muted)" }}>{cfg.subtitle}</p>
+      <section className="px-4 py-8 text-center sm:px-6" style={{ borderBottom: "1px solid var(--site-border)" }}>
+        <h1 className="font-display text-3xl font-extrabold sm:text-4xl">My Account &amp; Rewards</h1>
+        <p className="mx-auto mt-2 max-w-2xl text-sm sm:text-base" style={{ color: "var(--site-muted)" }}>
+          View your orders &amp; receipts, loyalty points, punch card rewards, special days, and account settings.
+        </p>
       </section>
       <RewardsClient
         rewardsConfig={cfg}
