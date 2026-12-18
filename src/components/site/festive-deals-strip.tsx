@@ -162,8 +162,12 @@ export function FestiveDealsStrip({ config }: { config: WebsiteConfig }) {
           ? "grid-cols-1 sm:grid-cols-3"
           : "grid-cols-2 sm:grid-cols-4";
 
+  const isTasteHouse = config.brand.layoutTemplate === "tastehouse";
+
   return (
-    <section className={`mx-auto max-w-6xl px-4 pt-4 pb-2 sm:px-6 ${reduceAnimations ? "af-reduce-motion" : ""}`}>
+    <section
+      className={`${isTasteHouse ? "mb-4 pt-1" : "mx-auto max-w-6xl px-4 pt-4 pb-2 sm:px-6"} ${reduceAnimations ? "af-reduce-motion" : ""}`}
+    >
       <div
         className="ft-page-enter relative overflow-hidden rounded-3xl p-5 text-white shadow-lg sm:p-6"
         style={{ background: preset.bgGradient }}

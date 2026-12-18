@@ -257,7 +257,7 @@ function SiteShellInner({
             <div className="h-full w-1/3 rounded-full ft-nav-shimmer" style={{ backgroundColor: effectivePrimary }} />
           </div>
         ) : null}
-        <header className="sticky top-0 z-40 border-b border-stone-200/80 bg-white/95 backdrop-blur-md">
+        <header className="sticky top-0 z-40 border-b border-stone-200/80 bg-white/95 pt-[env(safe-area-inset-top,0px)] backdrop-blur-md">
           {/* Mobile App-Style Header (matching Ember & Grill layout) */}
           <div className="flex items-center justify-between px-4 py-2.5 md:hidden">
             <button
@@ -768,7 +768,7 @@ function SiteShellInner({
 
       {/* Crisp Single-Row Header */}
       <header
-        className="sticky top-0 z-40 backdrop-blur-xl"
+        className="sticky top-0 z-40 pt-[env(safe-area-inset-top,0px)] backdrop-blur-xl"
         style={{
           backgroundColor: isDark ? "rgba(12, 11, 10, 0.86)" : "rgba(255, 255, 255, 0.88)",
           borderBottom: `1px solid ${borderCol}`,

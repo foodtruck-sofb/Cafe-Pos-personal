@@ -15,7 +15,7 @@ export async function generateMetadata(): Promise<Metadata> {
       return {
         title: "ASH & FLAMES",
         manifest: "/onlineorders/manifest.webmanifest",
-        appleWebApp: { capable: true, title: "ASH & FLAMES", statusBarStyle: "black-translucent" },
+        appleWebApp: { capable: true, title: "ASH & FLAMES", statusBarStyle: "default" },
       };
     }
     const { brand, checkout } = bundle.config;
@@ -31,7 +31,7 @@ export async function generateMetadata(): Promise<Metadata> {
       appleWebApp: {
         capable: true,
         title: brand.siteTitle,
-        statusBarStyle: "black-translucent",
+        statusBarStyle: "default",
       },
       icons: {
         icon,
