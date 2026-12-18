@@ -20,6 +20,7 @@ import {
   ShoppingBag,
   Sparkles,
   Stamp,
+  Star,
   Trash2,
   UserCog,
   UserPlus,
@@ -37,6 +38,7 @@ import {
   loginCustomerAction,
   logoutCustomerAction,
   registerCustomerAction,
+  submitOrderReviewAction,
   updateCustomerCelebrationsAction,
   updateCustomerProfileAction,
 } from "./actions";
@@ -1042,6 +1044,17 @@ export function RewardsClient({
                           <LifeBuoy className="size-3.5" /> Need Help
                         </button>
                       </div>
+
+                      {!active && ord.status !== "cancelled" ? (
+                        <OrderRatingRow
+                          order={ord}
+                          primaryColor={themePrimary}
+                          subSurface={subSurface}
+                          onUpdated={(updatedPortal) => {
+                            if (updatedPortal) setData(updatedPortal);
+                          }}
+                        />
+                      ) : null}
                     </div>
                   );
                 })}
@@ -1086,6 +1099,184 @@ export function RewardsClient({
         primaryColor={themePrimary}
         isLight={themeIsLight}
       />
+    </div>
+  );
+}
+
+function OrderRatingRow({
+  order,
+  primaryColor,
+  subSurface,
+  onUpdated,
+}: {
+  order: PortalData["recentOrders"][number];
+  primaryColor: string;
+  subSurface: string;
+  onUpdated: (portal: PortalData | null) => void;
+}) {
+  const existing = order.review ?? null;
+  const [foodRating, setFoodRating] = useState<number>(existing?.foodRating ?? 0);
+  const [deliveryRating, setDeliveryRating] = useState<number>(existing?.deliveryRating ?? 0);
+  const [comment, setComment] = useState<string>(existing?.comment ?? "");
+  const [expanded, setExpanded] = useState<boolean>(false);
+  const [saving, setSaving] = useState(false);
+  const [savedMsg, setSavedMsg] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const deliveryLabel = order.fulfillment === "pickup" ? "Pickup Rating" : "Delivery Rating";
+
+  const handleStarClick = async (type: "food" | "delivery", stars: number) => {
+    setErrorMsg(null);
+    setSavedMsg(null);
+    const nextFood = type === "food" ? stars : foodRating || 5;
+    const nextDelivery = type === "delivery" ? stars : deliveryRating || undefined;
+    if (type === "food") setFoodRating(stars);
+    if (type === "delivery") {
+      setDeliveryRating(stars);
+      if (!foodRating) setFoodRating(5);
+    }
+    setExpanded(true);
+    setSaving(true);
+    try {
+      const res = await submitOrderReviewAction({
+        orderId: order.id,
+        foodRating: nextFood,
+        deliveryRating: nextDelivery ?? null,
+        comment: comment.trim() || undefined,
+      });
+      if (res.ok) {
+        setSavedMsg("Rating saved!");
+        onUpdated(res.data ?? null);
+      } else {
+        setErrorMsg(res.error);
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSaveComment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!foodRating) {
+      setErrorMsg("Please tap a star rating for Food first.");
+      return;
+    }
+    setSaving(true);
+    setErrorMsg(null);
+    setSavedMsg(null);
+    try {
+      const res = await submitOrderReviewAction({
+        orderId: order.id,
+        foodRating,
+        deliveryRating: deliveryRating || null,
+        comment: comment.trim(),
+      });
+      if (res.ok) {
+        setSavedMsg("Thank you! Your review is live.");
+        setExpanded(false);
+        onUpdated(res.data ?? null);
+      } else {
+        setErrorMsg(res.error);
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="mt-2.5 w-full rounded-2xl border border-line/80 bg-canvas/50 px-3.5 py-2.5">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:divide-x sm:divide-line">
+        <div className="flex items-center justify-between sm:pr-3">
+          <span className="text-xs font-semibold text-ink">Food Rating</span>
+          <div className="flex items-center gap-1">
+            {[1, 2, 3, 4, 5].map((n) => (
+              <button
+                key={n}
+                type="button"
+                disabled={saving}
+                onClick={() => handleStarClick("food", n)}
+                aria-label={`Rate food ${n} stars`}
+                className="p-0.5 transition-transform hover:scale-110"
+              >
+                <Star
+                  className={`size-4 ${
+                    n <= foodRating ? "fill-amber-400 text-amber-400" : "text-stone-300"
+                  }`}
+                />
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="flex items-center justify-between sm:pl-3">
+          <span className="text-xs font-semibold text-ink">{deliveryLabel}</span>
+          <div className="flex items-center gap-1">
+            {[1, 2, 3, 4, 5].map((n) => (
+              <button
+                key={n}
+                type="button"
+                disabled={saving}
+                onClick={() => handleStarClick("delivery", n)}
+                aria-label={`Rate ${deliveryLabel.toLowerCase()} ${n} stars`}
+                className="p-0.5 transition-transform hover:scale-110"
+              >
+                <Star
+                  className={`size-4 ${
+                    n <= deliveryRating ? "fill-amber-400 text-amber-400" : "text-stone-300"
+                  }`}
+                />
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {existing && !expanded ? (
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-line/60 pt-2 text-[11px] text-muted">
+          <span className="truncate">
+            {existing.comment ? `“${existing.comment}”` : "✓ Rated — thank you for your feedback!"}
+          </span>
+          <button
+            type="button"
+            onClick={() => setExpanded(true)}
+            className="font-bold text-brand-700 hover:underline shrink-0"
+          >
+            {existing.comment ? "Edit Review" : "+ Add Written Review"}
+          </button>
+        </div>
+      ) : null}
+
+      {expanded ? (
+        <form onSubmit={handleSaveComment} className="mt-2.5 flex flex-col gap-2 border-t border-line/60 pt-2.5 sm:flex-row sm:items-center">
+          <input
+            type="text"
+            value={comment}
+            onChange={(e) => setComment(e.target.value)}
+            placeholder="Share what you loved about the food or delivery..."
+            maxLength={400}
+            className={`h-9 flex-1 rounded-xl border px-3 text-xs ${subSurface}`}
+          />
+          <div className="flex items-center gap-1.5">
+            <button
+              type="submit"
+              disabled={saving}
+              className="h-9 rounded-xl px-3.5 text-xs font-bold text-white disabled:opacity-60"
+              style={{ backgroundColor: primaryColor }}
+            >
+              {saving ? "Saving..." : "Save Review"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setExpanded(false)}
+              className="h-9 rounded-xl border border-line px-2.5 text-xs font-semibold text-muted hover:text-ink"
+            >
+              Close
+            </button>
+          </div>
+        </form>
+      ) : null}
+
+      {savedMsg ? <p className="mt-1.5 text-[11px] font-semibold text-emerald-600">{savedMsg}</p> : null}
+      {errorMsg ? <p className="mt-1.5 text-[11px] font-semibold text-rose-600">{errorMsg}</p> : null}
     </div>
   );
 }

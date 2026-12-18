@@ -1,8 +1,10 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { db } from "@/server/db/client";
 import { requestIp } from "@/server/auth/context";
 import { toActionError } from "@/server/actions/safe-action";
+import { submitCustomerOrderReview } from "@/server/services/reviews";
 import {
   changeCustomerPassword,
   clearCustomerSessionCookie,
@@ -141,6 +143,39 @@ export async function joinRewardsAction(input: { name: string; phone: string }) 
     const portal = await joinPublicRewards(db, businessId, ip, input);
     if (!portal) return { ok: false as const, error: "Could not create rewards profile." };
     return { ok: true as const, data: portal };
+  } catch (err) {
+    return toActionError(err);
+  }
+}
+
+export async function submitOrderReviewAction(input: {
+  orderId: string;
+  foodRating: number;
+  deliveryRating?: number | null;
+  comment?: string;
+}) {
+  try {
+    const businessId = await getPrimaryBusinessId(db);
+    if (!businessId) return { ok: false as const, error: "Store is not configured." };
+    const session = await readAuthenticatedCustomerCookie(businessId);
+    if (!session) return { ok: false as const, error: "Please sign in to submit your review." };
+    const portal = await getCustomerPortalById(db, businessId, session.customerId);
+    if (!portal) return { ok: false as const, error: "Account not found." };
+    const ip = (await requestIp()) ?? "unknown";
+
+    await submitCustomerOrderReview(db, businessId, ip, {
+      customerId: session.customerId,
+      customerName: portal.fullName,
+      orderId: input.orderId,
+      foodRating: input.foodRating,
+      deliveryRating: input.deliveryRating,
+      comment: input.comment,
+    });
+
+    revalidatePath("/onlineorders");
+    revalidatePath("/onlineorders/rewards");
+    const updatedPortal = await getCustomerPortalById(db, businessId, session.customerId);
+    return { ok: true as const, data: updatedPortal };
   } catch (err) {
     return toActionError(err);
   }

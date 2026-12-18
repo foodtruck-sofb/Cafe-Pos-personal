@@ -207,3 +207,34 @@ export const supportTickets = pgTable(
     index("support_tickets_biz_status_idx").on(t.businessId, t.status),
   ],
 );
+
+export const customerReviews = pgTable(
+  "customer_reviews",
+  {
+    id: id(),
+    businessId: businessRef(),
+    orderId: uuid("order_id"),
+    orderNumber: text("order_number"),
+    customerId: uuid("customer_id").references(() => customers.id, { onDelete: "set null" }),
+    customerName: text("customer_name").notNull(),
+    foodRating: integer("food_rating").notNull(),
+    deliveryRating: integer("delivery_rating"),
+    rating: integer("rating").notNull(),
+    comment: text("comment").notNull().default(""),
+    source: text("source")
+      .$type<"website" | "qr" | "google" | "whatsapp" | "admin">()
+      .notNull()
+      .default("website"),
+    isVerified: boolean("is_verified").notNull().default(true),
+    isPublished: boolean("is_published").notNull().default(true),
+    isFeatured: boolean("is_featured").notNull().default(false),
+    adminReply: text("admin_reply"),
+    repliedAt: ts("replied_at"),
+    createdAt: createdAt(),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    index("customer_reviews_biz_pub_idx").on(t.businessId, t.isPublished, t.createdAt),
+    index("customer_reviews_biz_order_idx").on(t.businessId, t.orderId),
+  ],
+);

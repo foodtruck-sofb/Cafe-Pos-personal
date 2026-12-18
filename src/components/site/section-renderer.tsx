@@ -3,6 +3,7 @@ import { Award, Calendar, Clock, Dumbbell, Flame, Gift, HelpCircle, MapPin, Shar
 import { isDarkHex, type WebsiteConfig, type WebsiteSection } from "@/lib/website-config";
 import type { ChannelMenu } from "@/server/services/menu";
 import { formatMoney } from "@/lib/money";
+import { StorefrontReviewsSection, type StorefrontReviewItem } from "./storefront-reviews-section";
 
 export type SectionRenderContext = {
   config: WebsiteConfig;
@@ -13,7 +14,7 @@ export type SectionRenderContext = {
   events: { id: string; name: string; startsAt: Date; locationName: string | null }[];
   coupons: { id: string; code: string; name: string; kind: string; value: number; minOrderPaise: number }[];
   mealPassPlans: { id: string; name: string; mealsCount: number; pricePaise: number; savingsText: string | null; badgeText: string | null }[];
-  recentFeedback: { id: string; rating: number; comment: string | null; customerName: string | null }[];
+  recentFeedback: StorefrontReviewItem[];
 };
 
 function ItemIcon({ name }: { name: string }) {
@@ -361,46 +362,18 @@ export function WebsiteSectionRenderer({
       );
 
     case "testimonials": {
-      const reviews =
-        ctx.recentFeedback.length > 0
-          ? ctx.recentFeedback.map((f) => ({
-              id: f.id,
-              title: f.customerName || "Verified Customer",
-              description: f.comment || "",
-              badge: `${f.rating}★ Order`,
-            }))
-          : section.items;
-
       return (
-        <section className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
-          {section.eyebrow ? (
-            <p className="text-xs font-bold uppercase tracking-wider" style={{ color: ctx.config.brand.accentColor }}>
-              {section.eyebrow}
-            </p>
-          ) : null}
-          <h2 className="mt-1 font-display text-2xl font-extrabold sm:text-3xl">{section.title}</h2>
-          {section.subtitle ? <p className="mt-1 text-sm" style={{ color: mutedCol }}>{section.subtitle}</p> : null}
-          <div className="mt-6 grid gap-4 sm:grid-cols-3">
-            {reviews.slice(0, 3).map((rev) => (
-              <div key={rev.id} className="rounded-3xl p-5 shadow-xs" style={cardStyle}>
-                <div className="flex items-center justify-between">
-                  <div className="flex gap-0.5 text-amber-400">
-                    {[1, 2, 3, 4, 5].map((n) => (
-                      <Star key={n} className="size-4 fill-amber-400" />
-                    ))}
-                  </div>
-                  {rev.badge ? (
-                    <span className="text-[11px] font-bold" style={{ color: ctx.config.brand.accentColor }}>
-                      {rev.badge}
-                    </span>
-                  ) : null}
-                </div>
-                <p className="mt-3 text-sm leading-relaxed" style={{ color: mutedCol }}>&ldquo;{rev.description}&rdquo;</p>
-                <p className="mt-3 text-xs font-bold">— {rev.title}</p>
-              </div>
-            ))}
-          </div>
-        </section>
+        <StorefrontReviewsSection
+          eyebrow={section.eyebrow}
+          title={section.title}
+          subtitle={section.subtitle}
+          reviews={ctx.recentFeedback}
+          fallbackItems={section.items}
+          accentColor={ctx.config.brand.accentColor}
+          primaryColor={ctx.config.brand.primaryColor}
+          surfaceColor={ctx.config.brand.surfaceColor}
+          isDark={isDark}
+        />
       );
     }
 

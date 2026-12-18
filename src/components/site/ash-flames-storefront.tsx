@@ -10,7 +10,6 @@ import {
   MapPin,
   Search,
   Sparkles,
-  Star,
   Tag,
   UtensilsCrossed,
 } from "lucide-react";
@@ -18,6 +17,7 @@ import type { WebsiteConfig, WebsiteSection } from "@/lib/website-config";
 import type { ChannelMenu, MenuProduct } from "@/server/services/menu";
 import { formatMoney } from "@/lib/money";
 import { useWebCart } from "./cart-context";
+import { StorefrontReviewsSection, type StorefrontReviewItem } from "./storefront-reviews-section";
 
 export type AshFlamesStorefrontProps = {
   config: WebsiteConfig;
@@ -27,7 +27,7 @@ export type AshFlamesStorefrontProps = {
   locations: { id: string; name: string; address: string | null; notes: string | null }[];
   events: { id: string; name: string; locationName: string | null; locationAddress: string | null; startsAt: Date | string }[];
   coupons: { code: string; name: string; kind: string; value: number; minOrderPaise: number }[];
-  recentFeedback: { id: string; rating: number; comment: string | null; customerName: string | null; createdAt: Date | string }[];
+  recentFeedback: StorefrontReviewItem[];
 };
 
 function isSlideScheduled(slide: WebsiteConfig["heroSlides"][number], nowMs: number) {
@@ -581,36 +581,19 @@ export function AshFlamesStorefront({
     }
 
     if (sec.type === "testimonials") {
-      const hasReviews = recentFeedback.length > 0 || sec.items.length > 0;
-      if (!hasReviews) return null;
       return (
-        <section key={sec.id} className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
-          <div className="mb-6">
-            {sec.eyebrow ? <p className="text-xs font-bold uppercase tracking-[0.2em]" style={{ color: accent }}>{sec.eyebrow}</p> : null}
-            <h2 className="mt-1 font-display text-2xl font-extrabold text-[#F2E8D8]">{sec.title}</h2>
-          </div>
-          <div className="grid gap-4 sm:grid-cols-3">
-            {recentFeedback.length > 0
-              ? recentFeedback.slice(0, 3).map((fb) => (
-                  <div key={fb.id} className="rounded-2xl border border-white/10 p-5" style={{ backgroundColor: surface }}>
-                    <div className="flex gap-1 text-[#FF8A24]">
-                      {Array.from({ length: fb.rating }).map((_, idx) => (
-                        <Star key={idx} className="size-4 fill-current" />
-                      ))}
-                    </div>
-                    {fb.comment ? <p className="mt-3 text-sm text-[#F2E8D8]/85">&ldquo;{fb.comment}&rdquo;</p> : null}
-                    <p className="mt-3 text-xs font-bold text-[#F2E8D8]/60">— {fb.customerName || "Verified Guest"}</p>
-                  </div>
-                ))
-              : sec.items.slice(0, 3).map((item) => (
-                  <div key={item.id} className="rounded-2xl border border-white/10 p-5" style={{ backgroundColor: surface }}>
-                    <p className="text-xs font-bold text-[#FF8A24]">{item.badge}</p>
-                    <p className="mt-2 text-sm text-[#F2E8D8]/85">&ldquo;{item.description}&rdquo;</p>
-                    <p className="mt-3 text-xs font-bold text-[#F2E8D8]/60">— {item.title}</p>
-                  </div>
-                ))}
-          </div>
-        </section>
+        <StorefrontReviewsSection
+          key={sec.id}
+          eyebrow={sec.eyebrow}
+          title={sec.title}
+          subtitle={sec.subtitle}
+          reviews={recentFeedback}
+          fallbackItems={sec.items}
+          accentColor={accent}
+          primaryColor={primary}
+          surfaceColor={surface}
+          isDark={true}
+        />
       );
     }
 

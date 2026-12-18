@@ -22,6 +22,7 @@ import { transitionOrder } from "./orders/lifecycle";
 import { evaluateCoupon } from "./promotions";
 import { normalizePhone, upsertCustomerByPhone } from "./customers";
 import { syncAndAwardCompletedPunchCards } from "./punch-rewards";
+import { listOrderReviewsMap, listPublicReviews } from "./reviews";
 import { createOrder, OrderItemInput } from "./orders/create";
 
 export async function getPrimaryBusinessId(db: DbOrTx): Promise<string | null> {
@@ -287,7 +288,7 @@ async function loadPublicWebsiteBundleUncached(db: Db) {
     qrChannel = fallback ?? null;
   }
 
-  const [menu, directUpi, razorpayCfg, youpiCfg, activeLocations, upcomingEvents, activeCoupons, plans, recentFeedback] = await Promise.all([
+  const [menu, directUpi, razorpayCfg, youpiCfg, activeLocations, upcomingEvents, activeCoupons, plans, legacyFeedback, publicReviewsData] = await Promise.all([
     qrChannel ? loadChannelMenu(db, businessId, qrChannel.id, { includeUnavailable: true }) : Promise.resolve(null),
     getDirectUpiConfig(db, businessId),
     getRazorpayConfig(db, businessId),
@@ -345,6 +346,7 @@ async function loadPublicWebsiteBundleUncached(db: Db) {
       .where(and(eq(s.feedback.businessId, businessId), gte(s.feedback.rating, 4)))
       .orderBy(desc(s.feedback.createdAt))
       .limit(6),
+    listPublicReviews(db, businessId, 12),
   ]);
 
   const hiddenCats = new Set(config.menuVisibility.hiddenCategoryIds);
@@ -384,7 +386,27 @@ async function loadPublicWebsiteBundleUncached(db: Db) {
     events: upcomingEvents,
     coupons: activeCoupons,
     mealPassPlans: plans,
-    recentFeedback: recentFeedback.filter((f) => f.comment && f.comment.trim().length > 0),
+    recentFeedback:
+      publicReviewsData.reviews.length > 0
+        ? publicReviewsData.reviews
+        : legacyFeedback
+            .filter((f) => f.comment && f.comment.trim().length > 0)
+            .map((f) => ({
+              id: f.id,
+              orderId: null,
+              orderNumber: null,
+              customerName: f.customerName || "Verified Guest",
+              foodRating: f.rating,
+              deliveryRating: null,
+              rating: f.rating,
+              comment: f.comment || "",
+              source: "qr" as const,
+              isVerified: true,
+              isFeatured: false,
+              adminReply: null,
+              createdAt: f.createdAt.toISOString(),
+            })),
+    reviewStats: publicReviewsData.stats,
   };
 }
 
@@ -559,6 +581,12 @@ async function buildCustomerPortal(db: Db, businessId: string, cust: PortalCusto
     .from(s.loyaltyLedger)
     .where(and(eq(s.loyaltyLedger.customerId, cust.id), eq(s.loyaltyLedger.reason, "referral")));
 
+  const orderReviewsMap = await listOrderReviewsMap(
+    db,
+    businessId,
+    recentOrderRows.map((o) => o.id),
+  );
+
   return {
     customerId: cust.id,
     fullName: cust.name ?? "Customer",
@@ -590,6 +618,7 @@ async function buildCustomerPortal(db: Db, businessId: string, cust: PortalCusto
       ...o,
       placedAt: o.placedAt.toISOString(),
       completedAt: o.completedAt ? o.completedAt.toISOString() : null,
+      review: orderReviewsMap.get(o.id) ?? null,
       charges: chargeRows
         .filter((c) => c.orderId === o.id)
         .map((c) => ({ name: c.name, amountPaise: c.amountPaise })),
